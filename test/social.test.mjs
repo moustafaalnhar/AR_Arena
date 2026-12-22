@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import * 
 const with_ = (o, f) => async () => { const s = await serve(o); s.go = (a, path, body = {}) => s.call('/v1/' + path, body, a); s.fr = a => s.go(a, 'social/friends'); try { await f(s); } finally { await s.close(); } };
 const pair = async (s, a, b) => { await s.go(a, 'social/add', { code: b.me.code }); return s.go(b, 'social/answer', { id: a.me.id, yes: true }); };
 test('names: many languages pass, tricks and rude words do not', () => {
-  for (const n of ['Layla', 'مصطفى', 'سه‌روه‌ر', 'Zoë-7', 'さくら', '김민준', 'Дмитрий', 'प्रिया', 'Mr. Fox', 'Scunthorpe', 'Cassandra', 'Dickens', 'Essex Boy', 'Shiitake', 'Nazir', 'Brandi', 'Asuka', 'Miranda', madeUp()]) assert(checkName(n).ok, n);
+  for (const n of ['Layla', 'مصطفى', 'سه‌روه‌ر', 'Zoë-7', 'さくら', '김민준', 'Дмитрий', 'प्रिया', 'Mr. Fox', 'Scunthorpe', 'Cassandra', 'Dickens', 'Essex Boy', 'Shiitake', 'Nazir', 'Brandi', 'Asuka', 'Miranda', 'Omar 455', ...Array.from({ length: 3000 }, madeUp)]) assert(checkName(n).ok, n);
   for (const n of ['fuck you', 'F.u.c.k', 'fuuuck', 'fսck\u0000', 'sh1t', 'sh!t', 'fuсk', 'admin', 'AR-Arena', 'ass', 'a s s', 'сука', 'كس م', 'orospu', '<b>x</b>', 'call 07701234567', 'site.com', 'x\u202Eabc', 'Z̴̧̢͓a̷̛͖l', '🙂🙂🙂', '...', 'Аdmin', 'x'.repeat(17)]) assert.equal(checkName(n).ok, false, n); for (const n of ['ab', '', null, 5, {}, '   a   ']) assert.equal(checkName(n).code, 'short');
   assert.equal(nameKey('Red  Lions'), nameKey('r3d_Iions')); assert.notEqual(nameKey('Red Lions'), nameKey('Red Lynx'));
 });
