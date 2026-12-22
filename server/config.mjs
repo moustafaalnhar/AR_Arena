@@ -7,11 +7,15 @@ export function readConfig(env = process.env) {
   if (raw) { try { account = JSON.parse(raw); } catch { } if (!account?.client_email || !account?.private_key) throw Error('the Google service account is not a valid key file'); }
   if (env.APPLE_APP_ID && !/^\d{5,15}$/.test(env.APPLE_APP_ID)) throw Error('APPLE_APP_ID must be the numeric Apple ID of the app');
   if (!!env.GOOGLE_PUSH_AUDIENCE !== !!env.GOOGLE_PUSH_EMAIL) throw Error('set both GOOGLE_PUSH_AUDIENCE and GOOGLE_PUSH_EMAIL, or neither');
+  const url = (env.PUBLIC_URL || '').replace(/\/$/, ''), wantG = env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET, A = ['APPLE_SERVICES_ID', 'APPLE_TEAM_ID', 'APPLE_KEY_ID'], key = env.APPLE_KEY || (env.APPLE_KEY_FILE ? readFileSync(env.APPLE_KEY_FILE, 'utf8') : ''), wantA = key || A.some(k => env[k]);
+  if ((wantG || wantA) && !/^https:\/\/[^/]+$/.test(url)) throw Error('PUBLIC_URL must be the https address of this server, for example https://api.example.com');
+  if (wantG && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) throw Error('set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'); if (wantA && !(key && A.every(k => env[k]))) throw Error('Sign in with Apple needs ' + A.join(', ') + ' and APPLE_KEY or APPLE_KEY_FILE');
   const id = env.APP_ID || 'com.ararena.game', allowSandbox = env.ALLOW_SANDBOX === '1';
   return {
     port: whole(env, 'PORT', 8787), host: env.HOST || '127.0.0.1', file: env.DB_FILE || 'ararena.db', secret: env.TICKET_SECRET, proxies: whole(env, 'TRUST_PROXY', 0), allowSandbox,
     // The two apps, plus any web address listed by the owner. https://localhost and capacitor://localhost are what Capacitor uses on Android and iPhone.
     origins: ['https://localhost', 'capacitor://localhost', ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)],
+    signIn: wantG || wantA ? { publicUrl: url, secret: env.TICKET_SECRET, google: wantG ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET, scope: env.GOOGLE_SCOPE } : null, apple: wantA ? { id: env.APPLE_SERVICES_ID, team: env.APPLE_TEAM_ID, keyId: env.APPLE_KEY_ID, key } : null } : null,
     apple: env.APPLE_APP_ID ? { bundleId: id, appId: env.APPLE_APP_ID, allowSandbox } : null,
     google: account ? { packageName: id, account, pushAudience: env.GOOGLE_PUSH_AUDIENCE, pushEmail: env.GOOGLE_PUSH_EMAIL, allowSandbox } : null,
   };

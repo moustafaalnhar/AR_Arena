@@ -1,5 +1,5 @@
 // Small pieces every menu screen shares: DOM helpers, lazy weapon pictures, the confirm box and the toast.
-import * as E from './economy.js'; import { medalSvg } from './medals.js'; import { sfx } from './audio.js'; import { t, num } from './i18n.js'; export { t, num };
+import * as E from './economy.js'; import * as Art from './medals.js'; import { sfx } from './audio.js'; import { t, num } from './i18n.js'; export { t, num };
 export const $ = id => document.getElementById(id);
 /** Filled in by main.js: acct, W (world.js), S (settings), save(), go(screen), awake(on) */
 export const U = { acct: null, t, W: null, S: null, go() { }, save() { }, awake() { } };
@@ -17,7 +17,11 @@ export function ico(name, cls = '') { const s = el('span', 'ico ' + cls); s.aria
 export const lpTag = (n, plus) => { const s = el('span', 'lpn', ico('lp'), el('b', '', ltr((plus ? '+' : '') + num(n)))); s.ariaLabel = `${plus ? '+' : ''}${num(n)} ${U.t('lp')}`; return s; };
 export const badge = (n, cls = '') => { const s = el('span', 'lvl ' + cls, el('b', '', num(n))); s.ariaLabel = U.t('lv', n); return s; };
 /** id may come from another phone: anything that is not a known medal draws nothing */
-export function medal(id, cls = '') { if (!has(E.MEDALS, id)) return null; const s = el('span', 'medal ' + cls); s.innerHTML = medalSvg(id); s.title = U.t('m_' + id); return s; }
+export function medal(id, cls = '') { if (!has(E.MEDALS, id)) return null; const s = el('span', 'medal ' + cls); s.innerHTML = Art.medalSvg(id); s.title = U.t('m_' + id); return s; }
+/** Season emblem */
+export function emblem(n, cls = '') { const s = el('span', 'medal ' + cls); if (Art.seasonSvg) s.innerHTML = Art.seasonSvg(n); else s.append(badge(n)); return s; }
+/** The season that gives this skin: the one running now or the next one */
+export function seasonOf(skin) { const a = E.seasonOn(E.dayOf(Date.now())); return a.skins.includes(skin) ? a.n : a.n + 1; }
 export function bar(v, cls = '') { const i = el('i', 'bar ' + cls), b = el('b'); b.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; i.append(b); return i; }
 
 /* Weapon pictures are 3D renders. Each is made once, when it first scrolls into view, one per frame and never during a match. */

@@ -29,7 +29,7 @@ export const SIEGE = { base: 600, perPlayer: 150, plant: 4000, fuse: 25000, blas
 
 const modeId = x => x === 'team' ? 'tdm' : typeof x === 'string' && Object.hasOwn(MODES, x) ? x : null;
 export function createMatch(mode = 'last', settings) {
-  const m = { mode: modeId(mode) || 'last', phase: 'lobby', startAt: 0, endsAt: 0, players: Object.create(null), winner: null, teamScore: [0, 0], log: [], options: { teamSize: 0, goal: 0, minutes: 10, marker: 'a4' }, siege: null, events: [] };
+  const m = { mode: modeId(mode) || 'last', phase: 'lobby', startAt: 0, endsAt: 0, players: Object.create(null), winner: null, teamScore: [0, 0], log: [], options: { teamSize: 0, goal: 0, minutes: 10, marker: 'a4', bands: 'off' }, siege: null, events: [] };
   setOptions(m, settings); return m;
 }
 // News for single players or for everyone (to: null). Whoever runs the match collects it with drain() after each call.
@@ -37,9 +37,16 @@ const tell = (m, to, msg) => m.events.push({ to, msg }); export const drain = m 
 /** Lobby only. goal and minutes are for tdm; teamSize is for both team battles. Wrong values are ignored. Returns whether anything was accepted. */
 export function setOptions(m, o) {
   if (m.phase !== 'lobby' || !o || typeof o !== 'object') return false; let ok = false;
-  if (modeId(o.mode)) { m.mode = modeId(o.mode); ok = true; } if (['a4', 'tablet', 'phone'].includes(o.marker)) { m.options.marker = o.marker; ok = true; } if (Number.isInteger(o.teamSize) && o.teamSize >= 0 && o.teamSize <= OPTIONS.maxTeam) { m.options.teamSize = o.teamSize; ok = true; }
+  if (modeId(o.mode)) { m.mode = modeId(o.mode); ok = true; } if (['a4', 'tablet', 'phone'].includes(o.marker)) { m.options.marker = o.marker; ok = true; } if (o.bands === 'on' || o.bands === 'off') { m.options.bands = o.bands; ok = true; } if (Number.isInteger(o.teamSize) && o.teamSize >= 0 && o.teamSize <= OPTIONS.maxTeam) { m.options.teamSize = o.teamSize; ok = true; }
   for (const k of ['goal', 'minutes']) if (OPTIONS[k].includes(o[k])) { m.options[k] = o[k]; ok = true; } if (ok) seat(m); return ok;
 }
+/* Armbands: with the option on, everyone wears a colour on both upper arms, so the camera can tell sides or people apart. */
+export const BANDS = ['red', 'blue', 'green', 'yellow', 'orange', 'purple'];
+// Teams wear red (0) or blue (1). Otherwise each player keeps one of six colours; the seventh shares one, and the camera then needs the clothes too.
+export function bandOf(m, p) { if (m.options.bands !== 'on') return null; return isTeams(m) ? BANDS[p.team] : BANDS[p.hue % BANDS.length]; }
+function freeHue(m) { const n = BANDS.map(() => 0); for (const p of Object.values(m.players)) n[p.hue % 6]++; return n.indexOf(Math.min(...n)); }
+/** Must clothes be scanned before the start? Not with two players, and not when bands leave only one player per side. */
+export const mustScan = m => { const ps = active(m); return ps.length > 2 && !(m.options.bands === 'on' && isTeams(m) && size(m, 0) <= 1 && size(m, 1) <= 1); };
 /** Back to the lobby after a match. */
 export function toLobby(m) { m.phase = 'lobby'; m.winner = m.siege = null; seat(m); }
 const isTeams = m => !!MODES[m.mode].teams, size = (m, t, not) => Object.values(m.players).reduce((n, p) => n + (p !== not && !p.waiting && p.team === t), 0), full = (m, t, not) => m.options.teamSize > 0 && size(m, t, not) >= m.options.teamSize;
@@ -63,7 +70,7 @@ export function addPlayer(m, id, name, weapon = 'rifle', medal = null) {
   const waiting = m.phase !== 'lobby';                       // late arrivals sit out until the next round
   const n = [0, 0]; Object.values(m.players).forEach(p => n[p.team] += !p.waiting || waiting);
   m.players[id] = { id, name: String(name || 'Player').slice(0, 14), weapon: PRIMARY.includes(weapon) ? weapon : 'rifle', medal: medalId(medal), team: n[0] <= n[1] ? 0 : 1, sig: null,
-    waiting, voice: null, floor: 0, ...fresh(), alive: !waiting, score: 0, kills: 0, deaths: 0, infected: false, used: {} };
+    hue: freeHue(m), waiting, voice: null, floor: 0, ...fresh(), alive: !waiting, score: 0, kills: 0, deaths: 0, infected: false, used: {} };
   if (!waiting && isTeams(m) && full(m, m.players[id].team, m.players[id])) { m.players[id].waiting = true; seat(m); }
   return true;
 }
@@ -221,7 +228,7 @@ function checkEnd(m, now) {
 export function snapshot(m, now) {
   const left = t => Math.max(0, t - now), g = m.siege, n = [size(m, 0), size(m, 1)];
   return { mode: m.mode, phase: m.phase, startIn: left(m.startAt), endIn: left(m.endsAt), winner: m.winner, teamScore: m.teamScore, goal: goalOf(m), log: m.log.map(l => ({ a: l.a, b: l.b, zone: l.zone })),
-    canStart: canStart(m), options: { ...m.options }, uneven: isTeams(m) && n[0] !== n[1],
+    canStart: canStart(m), mustScan: mustScan(m), options: { ...m.options }, uneven: isTeams(m) && n[0] !== n[1],
     siege: g && { round: g.round, score: [...g.score], attackers: g.attackers, tower: { hp: Math.ceil(g.tower.hp), max: g.tower.max }, charge: g.charge && { in: left(g.charge.at) }, holds: Object.entries(g.holds).map(([id, h]) => ({ id, action: h.action, done: +Math.min(1, h.action === 'repair' ? g.tower.hp / (g.tower.max * SIEGE.repairTo) : (now - h.since) / NEED[h.action]).toFixed(2) })) },
-    players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, medal: p.medal, team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, voice: p.voice, floor: !!p.floor, lootable: down(m, p, now) && !p.looted, mags: +p.mags.toFixed(2), respawnIn: left(p.respawnAt), downIn: p.alive ? 0 : left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
+    players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, medal: p.medal, band: bandOf(m, p), team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, voice: p.voice, floor: !!p.floor, lootable: down(m, p, now) && !p.looted, mags: +p.mags.toFixed(2), respawnIn: left(p.respawnAt), downIn: p.alive ? 0 : left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
 }

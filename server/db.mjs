@@ -25,6 +25,24 @@ const MIGRATIONS = [`
   CREATE TABLE ops (account TEXT NOT NULL, op TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, op)) STRICT;
   CREATE INDEX ops_at ON ops(at);
   CREATE TABLE notices (id TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
+`, `
+  ALTER TABLE accounts ADD COLUMN code_hash TEXT;                                       -- recovery code, only as a hash
+  CREATE UNIQUE INDEX accounts_code ON accounts(code_hash) WHERE code_hash IS NOT NULL;
+  CREATE TABLE links (method TEXT NOT NULL, person TEXT NOT NULL, account TEXT NOT NULL REFERENCES accounts(id), refresh TEXT, created INTEGER NOT NULL, PRIMARY KEY (method, person)) STRICT;
+  CREATE UNIQUE INDEX links_account ON links(account, method);
+  CREATE TABLE flows (id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id), method TEXT NOT NULL, ret TEXT NOT NULL, verifier TEXT NOT NULL, nonce TEXT NOT NULL, pkce TEXT NOT NULL,
+    code TEXT, person TEXT, refresh TEXT, created INTEGER NOT NULL) STRICT;             -- a sign-in under way, for ten minutes
+  CREATE INDEX flows_created ON flows(created);
+  CREATE TABLE cards (account TEXT PRIMARY KEY REFERENCES accounts(id), pid TEXT NOT NULL UNIQUE, friend_code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,   -- what other players may see
+    level INTEGER NOT NULL DEFAULT 1, medal TEXT, season INTEGER NOT NULL DEFAULT 0, season_xp INTEGER NOT NULL DEFAULT 0, kills INTEGER NOT NULL DEFAULT 0, wave INTEGER NOT NULL DEFAULT 0) STRICT;
+  CREATE INDEX cards_season ON cards(season, season_xp DESC); CREATE INDEX cards_kills ON cards(kills DESC); CREATE INDEX cards_wave ON cards(wave DESC);
+  CREATE TABLE friends (a TEXT NOT NULL REFERENCES accounts(id), b TEXT NOT NULL REFERENCES accounts(id), state TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b)) STRICT;   -- state: asked (a asked b), yes (both rows), block (a blocked b)
+  CREATE INDEX friends_b ON friends(b, state);
+  CREATE TABLE clans (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, tag TEXT NOT NULL UNIQUE, code TEXT NOT NULL UNIQUE, owner TEXT NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL) STRICT;
+  CREATE TABLE members (account TEXT PRIMARY KEY REFERENCES accounts(id), clan INTEGER NOT NULL REFERENCES clans(id), joined INTEGER NOT NULL) STRICT;
+  CREATE INDEX members_clan ON members(clan);
+  CREATE TABLE reports (by_account TEXT NOT NULL REFERENCES accounts(id), about TEXT NOT NULL REFERENCES accounts(id), name TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (by_account, about)) STRICT;
+  CREATE INDEX reports_about ON reports(about);
 `];
 
 export function openDb(file = ':memory:') {

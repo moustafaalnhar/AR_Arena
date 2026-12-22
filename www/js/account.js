@@ -11,6 +11,15 @@
 //   await acct.store.products()                       -> [{ id, price }] price is the store's own localised text, only products the store returned
 //   await acct.store.purchase(productId)              -> { ok, got } | { ok:false, code: 'cancelled'|'pending'|'failed'|'unavailable' }
 //   await acct.store.restore()                        -> { ok, count }
+//   acct.link = { available, methods, linked, hasCode, createCode(), useCode(code, keep), signIn(method, keep), signOut() }
+//       createCode -> { ok, code }. useCode and signIn -> { ok } | { ok:false, code:'conflict', there:{level,lp}, here:{level,lp} }: ask the player, then call
+//       again with keep 'there' or 'here'. Other codes: wrong | limit | offline | cancelled | fail
+//   acct.social = { available, me:{id,name,code}, setName(name), friends(), addFriend(code), answer(id, yes), removeFriend(id), block(id), report(id),
+//                   clan(), createClan(name, tag), joinClan(code), leaveClan(), kick(id), board(kind, scope, page) }
+//       -> { ok, ... } | { ok:false, code } with also rude | short | taken | full | self
+//   await acct.deleteAccount() (also acct.remove())   deletes everything, here and on the server -> { ok } | { ok:false, code:'offline' }
+//   acct.backup() -> text, await acct.restore(text) -> { ok }    only without a server
+//   acct.moved                                        true when this account now lives on another phone, or was deleted
 // Also there, not needed by the game: acct.debt (LP that was refunded after it had been spent; earned LP pays it back first).
 // store.available can turn true or false later, when the server or the shop answers: onChange runs then too.
 //
@@ -18,6 +27,7 @@
 // a restart, and the profile shown is base plus that queue. The server decides what everything was really worth.
 import * as E from './economy.js';
 import { SERVER } from './config.js';
+import { trusted, toText, fromText } from './import.js';
 
 const KEY = 'ararena.profile', ACC = 'ararena.account', PLUGIN = 'NativePurchases', own = Object.hasOwn;
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
@@ -34,29 +44,35 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
   const local = r => { if (r.ok && r.profile) { p = r.profile; write(KEY, p); changes++; onChange(p); } return r; }; let changes = 0;
   const phone = { finishMatch: async r => local(E.applyMatch(p, r, Date.now())), buy: async (k, i) => local(E.buy(p, k, i)), equip: async (s, i, w) => local(E.equip(p, s, i, w)) };
   if (url && !usable(url)) console.warn('The server address must start with https://');
-  if (!usable(url)) return { get profile() { return p; }, online: false, debt: 0, ...phone, store: noStore(native ? 'setup' : 'web') };
+  const clear = () => { p = E.newProfile(); changes++; try { localStorage.removeItem(ACC); localStorage.removeItem(KEY); } catch { } onChange(p); };
+  if (!usable(url)) {
+    const remove = async () => { clear(); return { ok: true }; };
+    return { get profile() { return p; }, online: false, debt: 0, moved: false, ...phone, store: noStore(native ? 'setup' : 'web'), link: { available: false, methods: [], linked: [], hasCode: false }, social: { available: false, me: {} }, remove, deleteAccount: remove,
+      backup: () => toText(p), restore: async text => { const x = fromText(text); let q; try { q = x && trusted(x, Date.now()); } catch { } return q ? local({ ok: true, profile: q }) : { ok: false, code: 'wrong' }; } };
+  }
 
   // ---- the server's side of the story, and what it has not heard yet
   let st = read(ACC); if (!(st && typeof st.id === 'string' && typeof st.secret === 'string' && st.base)) st = null; else { st.base = heal(st.base); st.queue = Array.isArray(st.queue) ? st.queue : []; st.eq ||= {}; }
-  let up = false, fresh = false, locked = false; const answers = new WeakMap(), ops = {};
+  let up = false, fresh = false, locked = false, crowded = false; const answers = new WeakMap(), ops = {};
   const keep = () => write(ACC, st), show = () => {
     if (st) { let q = st.base; for (const e of st.queue) q = E.applyMatch(q, e.result, e.at).profile; for (const e of Object.values(st.eq)) { const r = E.equip(q, e.slot, e.id, e.weapon); if (r.ok) q = r.profile; } p = q; } onChange(p);
   };
   // Answers can overtake each other, so an older version is ignored unless we are sure.
-  const take = (b, sure) => { if (!b?.profile || (b.version < st.version && !sure)) return; st.base = E.sanitize(b.profile); st.version = b.version; st.debt = b.debt || 0; if (b.stores) st.stores = b.stores; };
+  const take = (b, sure) => { if (!b?.profile || (b.version < st.version && !sure)) return; st.base = E.sanitize(b.profile); st.version = b.version; st.debt = b.debt || 0; if (b.stores) st.stores = b.stores; know(b); };
+  const know = b => { if (b.link) st.link = b.link; if (b.me) st.me = b.me; };
   /** Returns the server's JSON, or null when it did not answer properly: no signal, a Wi-Fi login page, an overloaded server. */
   async function call(path, body, method = 'POST') {
     try {
       const r = await fetch(url + path, { method, headers: { ...(body && { 'content-type': 'application/json' }), ...(st && { authorization: `Bearer ${st.id}.${st.secret}` }) }, ...(body && { body: JSON.stringify(body) }), signal: limit(12000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
-      const b = await r.json(); if (typeof b?.ok !== 'boolean') throw 0; if (!b.ok && (r.status >= 500 || r.status === 429)) { up = r.status === 429; return null; }
+      crowded = r.status === 429; const b = await r.json(); if (typeof b?.ok !== 'boolean') throw 0; if (!b.ok && (r.status >= 500 || r.status === 429)) { up = r.status === 429; return null; }
       up = true; if (b.code === 'auth') { locked = true; up = false; return null; } return b;                     // locked: this server does not know us. Keep the key and keep playing; asking again will not help before a restart
-    } catch { up = false; return null; }
+    } catch { up = crowded = false; return null; }
   }
   async function join() {
     for (let i = 0; i < 3 && !st; i++) {
       const mark = changes, b = await call('/v1/accounts', { profile: p }); if (!b?.ok) return false;
       if (mark !== changes) continue;                                                                       // a match ended meanwhile: this account does not know about it, so ask for another
-      st = { id: b.id, secret: b.secret, base: E.sanitize(b.profile), version: b.version, debt: b.debt || 0, stores: b.stores || {}, ticket: b.ticket, queue: [], eq: {} }; fresh = true; keep(); show();
+      st = { id: b.id, secret: b.secret, base: E.sanitize(b.profile), version: b.version, debt: b.debt || 0, stores: b.stores || {}, ticket: b.ticket, queue: [], eq: {} }; know(b); fresh = true; keep(); show();
     }
     return !!st;
   }
@@ -137,14 +153,53 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
 
   const openShop = once(async () => { if (await shop.open()) till.reset(); else till.later(); }), till = retry(() => openShop());
 
+  /* ---- keeping the account, and other people ---- */
+  const refused = () => ({ ok: false, code: crowded ? 'limit' : 'offline' }), CODES = ['wrong', 'limit', 'conflict', 'cancelled', 'rude', 'short', 'taken', 'full', 'self'], said = b => !b ? refused() : b.ok || CODES.includes(b.code) ? b : { ok: false, code: ['ticket', 'expired', 'unavailable', 'bad_request'].includes(b.code) ? 'wrong' : 'fail' };
+  /** A request that needs an account. Waits for one if it is just being made. */
+  async function send(path, body = {}) { if (!st) await sync(); if (!st || locked) return { ok: false, code: 'offline' }; const b = await call(path, body); if (b?.ok) { know(b); keep(); } return said(b); }
+  /** The server gave this phone another account: everything waiting here belonged to the old one, so that was sent first. */
+  function become(b) { if (!b.ok) return b; if (b.secret) { st = { id: b.id, secret: b.secret, base: heal(b.profile), version: b.version, debt: b.debt || 0, stores: b.stores || {}, ticket: b.ticket, queue: [], eq: {} }; know(b); locked = false; fresh = false; } keep(); show(); sync(); return { ok: true }; }
+  /** This phone's account moved away: begin with an empty one, so that another can be brought in. */
+  async function anew() { if (!locked) return; st = null; locked = false; p = E.newProfile(); changes++; write(KEY, p); await sync(); }
+  let waiting = null; const RET = 'com.ararena.game://link';
+  const plug = (name, m, o = {}) => cap.nativePromise(name, m, o);
+  /** Opens the provider's own page and waits for the one-time code it leads to. */
+  async function visit(method) {
+    const win = native ? null : globalThis.open('about:blank', 'arena', 'popup,width=480,height=680'); if (!native && !win) return { ok: false, code: 'fail' };             // must happen inside the tap, before anything is awaited
+    await anew(); if (st?.queue.length) await push(); const b = await send('/v1/links/begin', { method, ret: native ? RET : location.origin }); if (!b.ok) { win?.close(); return b; }
+    const got = await new Promise(done => {
+      let t = 0; const end = x => { clearInterval(t); globalThis.removeEventListener?.('message', page); done(x); }, page = e => { if (e.origin === url && e.data?.arArenaLink?.flow === b.flow) end(e.data.arArenaLink); };
+      if (native) { waiting = { flow: b.flow, end }; hear(); plug('Browser', 'open', { url: b.url }).catch(() => end({ error: 'failed' })); } else { globalThis.addEventListener('message', page); win.location.href = b.url; t = setInterval(() => { if (win.closed) { clearInterval(t); setTimeout(() => end({ error: 'cancelled' }), 1500); } }, 500); }
+    }); waiting = null; if (native) plug('Browser', 'close').catch(() => { }); if (!got.code) return { ok: false, code: got.error === 'failed' ? 'fail' : 'cancelled' }; return { ok: true, proof: { flow: b.flow, verifier: b.verifier, code: String(got.code) } };
+  }
+  let hearing = false; function hear() {
+    if (hearing) return; hearing = true; cap.nativeCallback('App', 'addListener', { eventName: 'appUrlOpen' }, e => { if (!waiting || !e?.url?.startsWith(RET)) return; const q = new URLSearchParams(e.url.split('?')[1] || ''); if (q.get('flow') === waiting.flow) waiting.end({ code: q.get('code'), error: q.get('error') }); });
+    cap.nativeCallback('Browser', 'addListener', { eventName: 'browserFinished' }, () => { const w = waiting; if (w) setTimeout(() => w.end({ error: 'cancelled' }), 1500); });
+  }
+  let proof = null; const link = {
+    get available() { return true; }, get linked() { return st?.link?.linked || []; }, get hasCode() { return !!st?.link?.hasCode; },
+    // Apple asks for its own sign-in wherever another one is offered.
+    get methods() { const m = st?.link?.methods || []; return side === 'apple' && !m.includes('apple') ? [] : [...m]; },
+    async createCode() { const b = await send('/v1/links/code'); if (b.ok) { st.link = { ...st.link, hasCode: true }; keep(); } return b; },
+    async useCode(text, choice) { await anew(); if (!choice && st?.queue.length) await push(); return become(await send('/v1/links/use', { code: String(text).slice(0, 60), ...(choice && { keep: choice }) })); },
+    async signIn(method, choice) {
+      if (!choice || proof?.method !== method) { proof = null; const v = await visit(method); if (!v.ok) return v; proof = { method, ...v.proof }; } const { method: _, ...x } = proof, b = await send('/v1/links/finish', { ...x, ...(choice && { keep: choice }) }); if (b.code !== 'conflict' && b.code !== 'offline') proof = null; return become(b);
+    },
+    signOut: () => send('/v1/links/drop'),
+  };
+  const social = { get available() { return !!st && up && !locked; }, get me() { return st?.me || {}; }, async setName(name) { const b = await send('/v1/social/name', { name }); if (b.ok) { st.me = { ...st.me, name: b.name }; keep(); onChange(p); } return b; },
+    friends: () => send('/v1/social/friends'), addFriend: c => send('/v1/social/add', { code: String(c).slice(0, 60) }), answer: (id, yes) => send('/v1/social/answer', { id, yes: !!yes }), removeFriend: id => send('/v1/social/unfriend', { id }), block: id => send('/v1/social/block', { id }), report: id => send('/v1/social/report', { id }),
+    clan: () => send('/v1/clan'), createClan: (name, tag) => send('/v1/clan/create', { name, tag }), joinClan: c => send('/v1/clan/join', { code: String(c).slice(0, 60) }), leaveClan: () => send('/v1/clan/leave'), kick: id => send('/v1/clan/kick', { id }), board: (kind, scope, page = 0) => send('/v1/social/board', { kind, scope, page }) };
+  const remove = async () => { if (st && !locked) { const b = await send('/v1/account/delete'); if (!b.ok) return b; } st = null; locked = false; fresh = false; clear(); return { ok: true }; };
+
   globalThis.addEventListener?.('online', () => { net.reset(); sync(); }); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) { fresh = false; sync(); } });
   if (st) show(); sync();
   return {
-    get profile() { return p; }, get online() { return !!st; }, get debt() { return st?.debt || 0; }, store: shop.face,
+    get profile() { return p; }, get online() { return !!st; }, get debt() { return st?.debt || 0; }, store: shop.face, link, social, remove, deleteAccount: remove, get moved() { return locked; },
     async finishMatch(raw) {
       const result = clean(raw); if (!st) { const r = await phone.finishMatch(result); sync(); return r; }
       const guess = E.applyMatch(p, result, Date.now()), e = { result, at: Date.now() }; st.queue.push(e); if (st.queue.length > 100) st.queue.shift(); keep(); show();
-      await Promise.race([push(), sleep(waitMs)]); const b = answers.get(e); return b ? { ok: true, profile: p, xp: b.xp, lp: b.lp, levels: b.levels, got: b.got, missions: b.missions } : { ...guess, profile: p };
+      await Promise.race([push(), sleep(waitMs)]); const b = answers.get(e); return b ? { ok: true, profile: p, xp: b.xp, lp: b.lp, levels: b.levels, tiers: b.tiers || [], got: b.got, missions: b.missions } : { ...guess, profile: p };
     },
     async buy(kind, id) {
       if (!st) return phone.buy(kind, id); if (st.queue.length) await push();

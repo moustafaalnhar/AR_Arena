@@ -1,13 +1,13 @@
 import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js';
 import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, GADGETS, MODES, HP, SHIELD_MS } from './rules.js';
 import { U, el, btn, grip, ico, fill, medal, stage, toast, dismiss } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
-import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import { sfx, unlock, snd, buzz } from './audio.js';
+import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, unlock, snd, buzz } from './audio.js';
 const $ = id => document.getElementById(id), hooks = window.claude, preview = !!hooks || (window.top !== window && !window.Capacitor);
 const ICON = { shield: 'M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z', ammo: 'M6 12c0-4 1-6 3-8 2 2 3 4 3 8v12H6zM13 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM20 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM5 27h22', flash: 'M18 2L7 18h8l-2 12 12-17h-8z', medkit: 'M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z', rocket: 'M16 2c6 5 7 12 5 19H11C9 14 10 7 16 2zM11 17l-5 7 6-1M21 17l5 7-6-1M14 25l2 5 2-5' };
 const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${ICON[g]}"/></svg>`;
 
 /* Saved on the phone */
-const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, mode: 'last', battle: 'tdm', tips: [] };
+const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, mode: 'last', battle: 'tdm', tips: [], clips: false };
 try { const o = JSON.parse(localStorage.shuaa || '{}'); for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch { }
 S.gads = S.gads.filter(g => GADGETS[g]).slice(0, 2); if (S.gads.length < 2) S.gads = ['shield', 'rocket']; S.tips = S.tips.filter(x => typeof x === 'string');
 const FFA = ['last', 'dm', 'infect'], TEAMS = ['tdm', 'siege']; if (!FFA.includes(S.mode)) S.mode = 'last'; if (!TEAMS.includes(S.battle)) S.battle = 'tdm'; if (!LANGS.some(l => l.id === S.lang)) S.lang = detect();
@@ -17,20 +17,20 @@ const save = () => { try { localStorage.shuaa = JSON.stringify(S); } catch { } }
 let acct = { profile: E.newProfile(), online: false, finishMatch: async () => ({ ok: false, code: 'offline' }), buy: async () => ({ ok: false, code: 'offline' }), equip: async () => ({ ok: false, code: 'offline' }), store: { available: false, reason: 'offline', products: async () => [], purchase: async () => ({ ok: false, code: 'unavailable' }), restore: async () => ({ ok: false, count: 0 }) } };
 const primary = () => acct.profile.eq.weapon, skinOf = k => E.skinOf(acct.profile, k), thumb = k => W.thumb(k, skinOf(k));
 Object.assign(U, { t, W, S, save, go: s => show(s), awake: on => stayAwake(on || !!G || !!room) }); Object.defineProperty(U, 'acct', { get: () => acct }); setGadIcon(icon);
-let due = false, booted = false; const ready = openAccount({ onChange: () => refresh() }).then(a => { acct = a; refresh(); }).catch(e => console.warn('account', e));
-function refresh() { if (due || !booted) return; due = true; queueMicrotask(() => { due = false; if (screen !== 'hud') draw(); }); }   // one redraw however many changes arrive together
+let due = false, booted = false, told = false; const ready = openAccount({ onChange: () => refresh() }).then(a => { acct = a; refresh(); }).catch(e => console.warn('account', e));
+function refresh() { if (due || !booted) return; due = true; queueMicrotask(() => { due = false; if (acct.moved && !told) toast(t('acc_moved'), true); told = !!acct.moved; if (screen !== 'hud') draw(); }); }   // one redraw however many changes arrive together
 
 /* Screens */
-const SCREENS = ['home', 'gear', 'store', 'career', 'friends', 'lobby', 'marker', 'hud', 'over'];
+const SCREENS = ['home', 'gear', 'store', 'career', 'friends', 'lobby', 'marker', 'account', 'social', 'hud', 'over'];
 let screen = 'home', earned = false;                     // earned: the results screen is showing rewards, not the pause menu
 function show(s) {
-  if (screen === 'over' && s !== 'over') { stopRewards(); earned = false; } dismiss(); screen = s; const c = document.body.classList, page = s === 'store' || s === 'career' || s === 'marker'; SCREENS.forEach(x => $(x).hidden = x !== s);
+  if (screen === 'over' && s !== 'over') { stopRewards(); earned = false; } dismiss(); screen = s; const c = document.body.classList, page = ['store', 'career', 'marker', 'account', 'social'].includes(s); SCREENS.forEach(x => $(x).hidden = x !== s);
   $('title').hidden = $('me').hidden = $('gunTag').hidden = s !== 'home'; $('bar').hidden = s !== 'gear' && !page; $('gunName').hidden = s !== 'gear'; c.toggle('menu', s !== 'hud'); c.toggle('ar', s === 'gear'); c.toggle('pg', page); c.toggle('solo', G?.kind === 'solo');
   W.showBlaster(s === 'hud'); W.showDisplay(['home', 'gear', 'friends'].includes(s) || (s === 'over' && earned)); if (s !== 'hud') { $('scope').hidden = true; } draw();
 }
 function draw() {                                                     // fill the open screen from the profile
   playerBar(); if (screen === 'home' || screen === 'friends') { stage(primary(), skinOf(primary())); $('gunTag').replaceChildren(el('b', '', t(primary())), el('span', '', t(primary() + '_d'))); }
-  if (screen === 'gear') { $('barT').textContent = t('armory'); armory(); } if (screen === 'store') { $('barT').textContent = t('store'); store(); } if (screen === 'career') { $('barT').textContent = t('career'); career(); } if (screen === 'marker') { $('barT').textContent = t('marker'); Room.marker($('markIn')); } $('barLp').hidden = screen === 'marker';
+  if (screen === 'gear') { $('barT').textContent = t('armory'); armory(); } if (screen === 'store') { $('barT').textContent = t('store'); store(); } if (screen === 'career') { $('barT').textContent = t('career'); career(); } if (screen === 'marker') { $('barT').textContent = t('marker'); Room.marker($('markIn')); } if (screen === 'account') { $('barT').textContent = t('account'); Account.draw(); } if (screen === 'social') { $('barT').textContent = t('social'); Social.draw(); } $('barLp').hidden = ['marker', 'account', 'social'].includes(screen); $('bSocial').hidden = !acct.social?.available;
 }
 function texts() {
   document.documentElement.lang = langTag(); document.documentElement.dir = rtl() ? 'rtl' : 'ltr'; document.documentElement.dataset.l = S.lang;
@@ -108,7 +108,7 @@ function tag(kind, quiet) {                                            // quiet:
   const h = target(); if (!h) return null;
   if (G.cur === 'shotgun' && kind === 'hit' && h.far) return null;
   if (G.kind === 'range') { G.hits++; mark(h.b.zone === 'head' ? '#ffd23f' : undefined); sfx.hit(); G.score += h.b.zone === 'head' ? 150 : h.b.zone === 'torso' ? 100 : 60; return null; }
-  const p = Vis.identify(h.b.sig, st.players.filter(p => p.id !== st.me && !p.waiting));
+  const p = Vis.identify(h.b.sig, st.players.filter(p => p.id !== st.me && !p.waiting)) || Battle.atCrosshair();
   if (!p) { if (!quiet) { msg('', t('who'), 1800); Tips.tip('scan'); } return null; }
   const me = mine(), R = MODES[st.mode]; if (R.teams && p.team === me.team) { if (kind === 'hit' && !quiet) msg('', t('teammate'), 700); return null; } if (R.teams && !p.alive) { if (kind === 'hit' && !quiet) msg('', t('is_down', p.name), 700); return null; }
   if (kind === 'hit') room.send({ t: 'hit', to: p.id, zone: h.b.zone, side: G.cur === SIDEARM }); return p.id;
@@ -130,8 +130,10 @@ const white = o => { $('white').animate([{ opacity: o }, { opacity: 0 }], 700); 
 /* Solo: drone waves */
 function needCam(again) { results(t('camT'), '', [], t('retry'), () => { cam.denied = false; again(); }); const p = document.createElement('p'); p.textContent = t(preview ? 'camP' : 'camB'); $('ovL').replaceChildren(p); }
 async function solo() {
-  await sensors(); await ready; if (!cam.on) return needCam(solo); W.look.base = null; W.clearField(); G = reset('solo'); G.live = true; show('hud'); stayAwake(true); nextWave();
+  await sensors(); await ready; if (!cam.on) return needCam(solo); W.look.base = null; W.clearField(); G = reset('solo'); G.live = true; show('hud'); stayAwake(true); nextWave(); hideBehind(G); Clips.begin();
 }
+// Drones pass behind real people once the detector has loaded. It loads quietly: the run does not wait for it, and a phone that cannot run it plays as before.
+async function hideBehind(g) { try { await Vis.loadCrowd(); } catch (e) { console.warn(e); return; } if (G === g && !g.done) Battle.lookout(true); }
 function nextWave() {
   const n = ++G.wave; G.queue = []; const q = (k, c) => { for (let i = 0; i < c; i++) G.queue.push(k); };
   if (n % 5 === 0) { q('boss', 1); q('scout', Math.floor(n / 2.5)); sfx.boss(); msg(t('wave', n), t('boss'), 2600); }
@@ -154,15 +156,15 @@ function soloStep(dt) {
 }
 const acc = () => Math.min(100, Math.round(G.hits / Math.max(1, G.shots) * 100)) + '%', soloCells = () => [[t('score'), num(G.score)], [t('waves'), G.wave], [t('acc'), acc()]];
 function soloEnd() {
-  G.done = true; sfx.lose(); held = false; const g = G, best = G.score > acct.profile.stats.bestScore, pay = report(true);
+  G.done = true; Battle.lookout(false); sfx.lose(); held = false; const g = G, best = G.score > acct.profile.stats.bestScore, pay = report(true);
   setTimeout(() => { if (G !== g) return; const cells = soloCells(); W.clearField(); results(t('over'), best ? t('newbest') : '', cells, t('again'), solo, [], pay); }, 900);
 }
 function endRun() {                                                   // leaving a run early still pays for what was done
-  const g = G; g.done = true; const pay = report(true); if (now - g.t0 < 10000) { quit(); return; } const cells = soloCells(); W.clearField(); results(t('runover'), '', cells, t('again'), solo, [], pay);
+  const g = G; g.done = true; Battle.lookout(false); const pay = report(true); if (now - g.t0 < 10000) { quit(); return; } const cells = soloCells(); W.clearField(); results(t('runover'), '', cells, t('again'), solo, [], pay);
 }
 /** Hands the match to the account, once. Resolves to { before, r } for the rewards, or null when it could not be saved. */
 function report(solo, won = false, kills = G.kills) {
-  if (!G || G.sent || G.kind === 'range' || G.kind === 'scan') return null; G.sent = true; const before = acct.profile;
+  if (!G || G.sent || G.kind === 'range' || G.kind === 'scan') return null; G.sent = true; Clips.finish(); const before = acct.profile;
   const result = { mode: solo ? 'solo' : st?.mode || 'last', score: solo ? G.score : 0, wave: solo ? G.wave : 0, kills, heads: Math.min(kills, G.heads), bosses: G.bosses, gadgets: G.used, won, seconds: Math.round((now - (G.startAt ?? G.t0)) / 1000) };
   return ready.then(() => acct.finishMatch(result)).then(r => r?.ok ? { before, r } : null).catch(e => { console.warn(e); return null; });
 }
@@ -170,12 +172,12 @@ function results(title, sub, cells, label, fn, rows = [], pay = null) {
   stopRewards(); earned = !!pay; const solo = G?.kind === 'solo', paused = !!G?.paused; $('over').classList.toggle('rw', earned); $('ovW').replaceChildren(...(pay ? [el('p', 'note', t('saving'))] : [])); $('ovC').hidden = !earned || !solo; $('ovB').textContent = t(paused && solo ? 'endrun' : 'menu'); $('ovB').onclick = () => { sfx.click(); if (paused && solo && G) { G.paused = false; endRun(); } else quit(); };
   if (pay) { const run = results.n = (results.n || 0) + 1; stage(primary(), skinOf(primary())); pay.then(x => { if (run !== results.n || screen !== 'over' || !earned) return; if (!x) $('ovW').replaceChildren(el('p', 'note', t('save_fail'))); else if (!x.r.xp && !x.r.lp) $('ovW').replaceChildren(el('p', 'note', t('short_run'))); else rewards(x.before, x.r); }); }
   $('ovT').textContent = title + (sub ? ' · ' + sub : ''); $('ovR').replaceChildren(...cells.map(([k, v]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v; d.append(b, k); return d; }));
-  $('ovL').replaceChildren(...rows); $('ovA').textContent = label; $('ovA').hidden = !label; $('ovA').onclick = () => { sfx.click(); fn(); }; show('over'); $('over').scrollTop = 0; setZoom(false);
+  $('ovL').replaceChildren(...rows); $('ovA').textContent = label; $('ovA').hidden = !label; $('ovA').onclick = () => { sfx.click(); fn(); }; show('over'); $('over').scrollTop = 0; setZoom(false); if (pay) Clips.panel();
 }
-function quit() { stopRewards(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
+function quit() { stopRewards(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
 
 /* Range and matches share the player detector */
-async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
+async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd().catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
 async function aiLoop() { while (aiOn) { if (!cam.on || document.hidden || G?.paused) { await new Promise(r => setTimeout(r, 200)); continue; } try { await Vis.look($('cam'), zoomOf()); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); } if (scan) scanStep(); await new Promise(r => setTimeout(r, 25)); } }
 async function range() {
   await sensors(); await ready; if (!cam.on) return needCam(range); W.clearField(); G = reset('range'); G.live = true; show('hud'); stayAwake(true);
@@ -199,7 +201,7 @@ function onState(s) {
   const was = st?.phase; st = s; stAt = performance.now(); if (!room) return;
   const m = mine(); if (s.phase === 'lobby') { if (screen !== 'lobby' && screen !== 'marker' && !scan) { G = null; Battle.stop(); show('lobby'); } lobby(); }
   if (s.phase !== 'lobby' && !G && m?.waiting) { if (screen !== 'lobby') show('lobby'); lobby(); }
-  if (s.phase === 'count' && m && !m.waiting && (G?.kind !== 'tag' || G.done)) { scan = null; dismiss(); W.clearField(); G = reset('tag'); Battle.outfit(G, s.mode); show('hud'); const att = s.siege && m.team === s.siege.attackers; msg(t(s.mode), s.mode === 'infect' ? t(m.infected ? 'youInf' : 'runInf') : s.siege ? t(att ? 'attack_d' : 'defend_d') : MODES[s.mode].teams ? t(m.team ? 'teal' : 'red') : '', s.siege ? 3200 : 1900); }
+  if (s.phase === 'count' && m && !m.waiting && (G?.kind !== 'tag' || G.done)) { scan = null; dismiss(); W.clearField(); G = reset('tag'); Battle.outfit(G, s.mode); show('hud'); Clips.begin(); const att = s.siege && m.team === s.siege.attackers; msg(t(s.mode), s.mode === 'infect' ? t(m.infected ? 'youInf' : 'runInf') : s.siege ? t(att ? 'attack_d' : 'defend_d') : MODES[s.mode].teams ? t(m.team ? 'teal' : 'red') : '', s.siege ? 3200 : 1900); }
   else if (s.phase === 'count' && was === 'play' && G) G.live = false;    // a new round of a siege
   if (!G) return;
   if (s.phase === 'play' && !G.live && G.kind === 'tag') { G.live = true; G.startAt ??= now; msg(t('go'), '', 900); sfx.wave(); }
@@ -215,17 +217,17 @@ function onEvent(e) {
 const hueCol = s => { if (!s) return 'transparent'; s = s.slice(0, 16); const i = s.indexOf(Math.max(...s)); return i < 12 ? `hsl(${i * 30} 80% 50%)` : ['#161616', '#666', '#b5b5b5', '#fff'][i - 12]; };
 let lobKey = ''; const startScan = p => { scan = { id: p.id, name: p.name, n: 0 }; G = reset('scan'); show('hud'); msg(t('scanAim', p.name), '', 60000); };
 function lobby() {
-  if (!st || !room) return; Voice.panel($('vox')); const key = JSON.stringify([S.lang, st.mode, st.phase, st.canStart, st.code, st.options, st.goal, st.players.map(p => [p.id, p.name, p.team, p.waiting, p.sig, p.medal, p.voice, Voice.state(p.id)])]); if (key === lobKey && screen === 'lobby') return; lobKey = key;   // redraw only on change, so taps and scrolling are not lost
-  const R = MODES[st.mode], many = st.players.length > 2, unscanned = p => many && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
-  $('bigCode').textContent = st.code; $('lobMode').textContent = R.teams ? t(st.mode) : `${t('count', st.players.length)} · ${t(st.mode)} · ${t(st.mode + '_d')}`; $('lobMark').hidden = st.mode !== 'siege'; fill($('lobOpts'), R.teams && Room.options(X)); $('plist').classList.toggle('teams', !!R.teams);
+  if (!st || !room) return; Voice.panel($('vox')); const key = JSON.stringify([S.lang, st.mode, st.phase, st.canStart, st.mustScan, st.code, st.options, st.goal, st.players.map(p => [p.id, p.name, p.team, p.waiting, p.sig, p.medal, p.band, p.voice, Voice.state(p.id)])]); if (key === lobKey && screen === 'lobby') return; lobKey = key;   // redraw only on change, so taps and scrolling are not lost
+  const R = MODES[st.mode], many = st.players.length > 2, must = st.mustScan ?? many, unscanned = p => must && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
+  $('bigCode').textContent = st.code; $('lobMode').textContent = R.teams ? t(st.mode) : `${t('count', st.players.length)} · ${t(st.mode)} · ${t(st.mode + '_d')}`; $('lobMark').hidden = st.mode !== 'siege'; fill($('lobOpts'), Room.options(X)); $('plist').classList.toggle('teams', !!R.teams);
   fill($('plist'), ...(R.teams ? Room.sides(X) : st.players.map(p => {
-    const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, medal(p.medal), el('span', 'nm', p.name)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }
+    const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, Room.bandDot(Room.bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }
     if (many && p.id !== st.me) r.append(btn('chip', 's' + p.id, () => { sfx.click(); startScan(p); }, t(p.sig ? 'rescan' : 'scan'))); return r;
   })));
-  let note = R.teams ? Room.roomNote(X) : st.players.length < R.min ? t('need', R.min) : ''; const full = st.canStart; if (full && many && st.players.some(p => !p.sig)) { note = t('scanWhy'); }
+  let note = R.teams ? Room.roomNote(X) : st.players.length < R.min ? t('need', R.min) : ''; const full = st.canStart; if (full && must && st.players.some(p => !p.sig)) { note = t('scanWhy'); }
   else if (full) { let two = ''; outer: for (const a of st.players) for (const b of st.players) if (many && a.id < b.id && (!R.teams || a.team !== b.team) && Vis.similarity(a.sig, b.sig) > .72) { two = t('alike', a.name, b.name); break outer; } note = two || note || (room.isHost ? '' : t('waitHost')); }
   if (st.phase !== 'lobby') note = t('late');
-  $('lobNote').textContent = note; $('bStart').hidden = !room.isHost; $('bStart').disabled = !st.canStart || (many && st.players.some(p => !p.sig));
+  $('lobNote').textContent = note; $('bStart').hidden = !room.isHost; $('bStart').disabled = !st.canStart || (must && st.players.some(p => !p.sig));
 }
 function scanStep() {                                                 // average five good looks at the shirt
   const b = Vis.vision.last; if (!b || b.zone !== 'torso' || !b.sig || b === scan.seen) return; scan.seen = b; (scan.all ||= []).push(b.sig); scan.n++; mark(); sfx.tick();
@@ -298,7 +300,7 @@ $('over').addEventListener('pointerdown', skipRewards);
 function friends(kind) { entry = kind; modes(); $('frT').textContent = t(kind); $('hostPart').hidden = kind === 'joinroom'; if (kind === 'joinroom') $('bMarker').hidden = true; $('noNet').hidden = !preview; $('netForm').hidden = preview; $('pname').value = S.name; $('netMsg').textContent = ''; show('friends'); }
 on('bFfa', () => friends('ffa')); on('bTeams', () => friends('teams')); on('bJoinRoom', () => friends('joinroom')); on('frBack', () => show('home'));
 on('bHost', () => connect(true)); on('bJoin', () => connect(false)); on('bStart', () => room?.start()); on('bLeave', quit);
-on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, pickLang }));
+on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, pickLang, account: Account.open })); on('bSocial', Social.open);
 on('share', async () => { const web = /^https/.test(location.protocol) && location.hostname !== 'localhost', txt = `${t('name')} · ${t('roomcode')}: ${st.code}` + (web ? `\n${location.origin}${location.pathname}?join=${st.code}` : ''); try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); $('share').textContent = t('copied'); setTimeout(() => $('share').textContent = t('share'), 1200); } } catch { } });
 for (const id of ['fire']) { const f = $(id); let px = 0, py = 0;
   f.onpointerdown = e => { e.preventDefault(); grip(f, e); held = true; px = e.clientX; py = e.clientY; f.classList.add('down'); trigger(); };

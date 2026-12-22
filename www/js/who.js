@@ -1,0 +1,89 @@
+// Who is who among the people in view. Pure logic, no camera and no browser, so it can be tested on its own.
+//   createTracker().step(found, t)   gives each seen person an id that stays the same from one look to the next
+//   assign(people, players, me)      Map person id -> player id; whoever is not clear stays out of the map
+// People come from vision.everyone(): { id, k, box, sig, band, t }. Players come from the room state: { id, sig, band, team, waiting }.
+export const BANDS = ['red', 'blue', 'green', 'yellow', 'orange', 'purple'];
+
+/** How alike two sets of clothes are, 0 to 1: shirt, and trousers if both were seen. */
+export function similarity(a, b) {
+  if (!a || !b) return 0;
+  const part = o => { let s = 0, x = 0, y = 0; for (let i = o; i < o + 16; i++) { s += Math.min(a[i], b[i]); x += a[i]; y += b[i]; } return x > .5 && y > .5 ? s : -1; };
+  const top = part(0), legs = part(16); return legs < 0 ? top : top * .6 + legs * .4;
+}
+// Average several looks; trousers may be missing from some of them.
+export function average(list) {
+  const half = o => { const l = list.map(s => s.slice(o, o + 16)).filter(s => s.reduce((a, b) => a + b, 0) > .5); return Array.from({ length: 16 }, (_, i) => l.length ? +(l.reduce((a, s) => a + s[i], 0) / l.length).toFixed(3) : 0); };
+  return [...half(0), ...half(16)];
+}
+const blend = (a, b, w) => { if (!a) return b; if (!b) return a; const o = []; for (const s of [0, 16]) { const has = v => { let n = 0; for (let i = s; i < s + 16; i++) n += v[i]; return n > .5; }, A = has(a), B = has(b); for (let i = s; i < s + 16; i++) o.push(A && B ? a[i] * (1 - w) + b[i] * w : A ? a[i] : b[i]); } return o; };
+
+/* ---- the same person from look to look ---- */
+const mid = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+export function createTracker({ keep = 2500 } = {}) {
+  let known = [], next = 1;
+  return {
+    /** found: [{ k, box, sig, band }] in 0..1 of the picture, ratio: width / height of the picture. Returns the same people with id, smoothed sig and a settled band. */
+    step(found, t, ratio = 1.78) {
+      known = known.filter(p => t - p.t < keep); const at = b => { const m = mid(b); return { x: m.x * ratio, y: m.y }; };
+      // The phone itself turns, which moves everybody at once. Of all shifts that would bring one old place onto a new one, take the one that explains most people, and the smallest if several do.
+      const old = known.filter(p => t - p.t < 900).map(p => { const a = at(p.box), dt = (t - p.t) / 1000; return { x: a.x + p.vx * dt, y: a.y + p.vy * dt, h: p.box.h, sig: p.sig }; }), now = found.map(f => ({ ...at(f.box), h: f.box.h, sig: f.sig })), pairs = []; let sx = 0, sy = 0;
+      if (old.length > 1 && now.length > 1) { let top = -1; for (const [X, Y] of [[0, 0], ...old.flatMap(a => now.filter(b => Math.min(a.h, b.h) > .6 * Math.max(a.h, b.h)).map(b => [b.x - a.x, b.y - a.y]))]) { let v = -.5 * Math.hypot(X, Y); for (const a of old) { let m = 0; for (const b of now) { const d = Math.hypot(b.x - a.x - X, b.y - a.y - Y) / Math.max(a.h, b.h); if (d < .3) m = Math.max(m, (1 - d / .3) * (a.sig && b.sig ? .4 + .6 * similarity(a.sig, b.sig) : .7)); } v += m; } if (v > top + 1e-6) { top = v; sx = X; sy = Y; } } }
+      found.forEach((f, i) => known.forEach(p => {                       // where the person should be by now, going on as before
+        const dt = (t - p.t) / 1000, a = at(p.box), b = at(f.box), size = Math.max(f.box.h, p.box.h, .02), go = Math.min(dt, .8), far = Math.hypot(b.x - a.x - sx - p.vx * go, b.y - a.y - sy - p.vy * go) / size, s = p.sig && f.sig ? similarity(p.sig, f.sig) : .6, scale = Math.min(f.box.h, p.box.h) / size, reach = .3 + .7 * dt;
+        if (far > reach * (s > .75 ? 2 : 1) || scale < .5 || (dt > 1 && s < .6)) return; pairs.push({ i, p, v: far + .5 * (1 - s) + .3 * (1 - scale) + (dt > .5 ? .1 : 0) });
+      }));
+      pairs.sort((a, b) => a.v - b.v); const gone = new Set(), got = new Map(); for (const { i, p } of pairs) if (!got.has(i) && !gone.has(p)) { got.set(i, p); gone.add(p); }
+      return found.map((f, i) => {
+        let p = got.get(i); if (!p) known.push(p = { id: next++, sig: null, reads: [], vx: 0, vy: 0 }); else { const dt = Math.max(.05, (t - p.t) / 1000), a = at(p.box), b = at(f.box); p.vx = p.vx * .6 + (b.x - a.x - sx) / dt * .4; p.vy = p.vy * .6 + (b.y - a.y - sy) / dt * .4; }
+        p.box = f.box; p.t = t; p.sig = blend(p.sig, f.sig, .25); p.reads.push(f.band ?? null); if (p.reads.length > 6) p.reads.shift();
+        // A colour counts once it was read twice and clearly more often than any other.
+        const n = {}; for (const b of p.reads) if (b) n[b] = (n[b] || 0) + 1; const top = Object.entries(n).sort((a, b) => b[1] - a[1]); return { ...f, id: p.id, sig: p.sig, band: top[0]?.[1] >= 2 && top[0][1] > 2 * (top[1]?.[1] || 0) ? top[0][0] : null, t };
+      });
+    },
+    reset() { known = []; },
+  };
+}
+
+/* ---- people to players ---- */
+export const SURE = .66, MARGIN = .2, LOOKS = 3;                           // chosen on film of 28 people in mostly dark clothes: a missing name is better than a wrong one
+let memory = new Map(); export const forget = () => { memory = new Map(); };
+/** One player for one person at most. A name needs enough likeness AND a clear lead over every other way to share out the names. */
+export function assign(people, players, me) {
+  const out = new Map(), cand = players.filter(p => p.id !== me && !p.waiting); if (!cand.length || !people.length) return out; const count = {}; for (const c of cand) if (c.band) count[c.band] = (count[c.band] || 0) + 1;
+  const rows = people.slice(0, 8).map(q => {
+    const { n = 0, s: old = {} } = memory.get(q.id) || {}, now = {}, list = [];
+    for (const c of cand) {
+      if (q.band && c.band && q.band !== c.band) continue; const worn = q.band && q.band === c.band; let s;
+      if (q.sig && c.sig) s = similarity(q.sig, c.sig) + (worn ? .1 : 0); else if (worn && count[c.band] === 1) s = .85; else if (cand.length === 1 && !c.band) s = .9 - .3 * (people.length > 1); else continue;
+      s = old[c.id] === undefined ? s : old[c.id] * .8 + s * .2; now[c.id] = s; list.push({ id: c.id, s });
+    }
+    memory.set(q.id, { n: n + 1, s: now }); return { id: q.id, ready: n + 1 >= LOOKS, list: list.filter(x => x.s >= SURE - .1).sort((a, b) => b.s - a.s).slice(0, 5) };
+  });
+  if (memory.size > 60) for (const k of [...memory.keys()].slice(0, memory.size - 40)) memory.delete(k);
+  // Best total over all ways to give names; being nameless is worth SURE - .1, so weak likenesses do not push others around.
+  const none = SURE - .1, n = rows.length, hope = Array(n + 1).fill(0); for (let i = n - 1; i >= 0; i--) hope[i] = hope[i + 1] + Math.max(none, rows[i].list[0]?.s ?? 0);
+  const best = (bi, bc) => {
+    let top = -1, names = null; const used = new Set(), now = Array(n).fill(null), go = (i, v) => {
+      if (v + hope[i] <= top) return; if (i === n) { top = v; names = now.slice(); return; }
+      for (const c of rows[i].list) { if (used.has(c.id) || (i === bi && c.id === bc)) continue; used.add(c.id); now[i] = c; go(i + 1, v + c.s); used.delete(c.id); } now[i] = null; go(i + 1, v + none);
+    }; go(0, 0); return { top, names };
+  };
+  // Clear means: without this one name, every other way to share them out is noticeably worse. That covers two alike players as well as two alike people.
+  const win = best(-1); win.names.forEach((c, i) => { if (c && rows[i].ready && c.s >= SURE && win.top - best(i, c.id).top >= MARGIN) out.set(rows[i].id, c.id); }); return out;
+}
+/** Call right after assign(). For people without a sure name the side can still be sure, when everybody they could be is on the same team.
+ *  Map person id -> { team, out }; out is true or false when that is equally clear, otherwise null. `teams`: is this a team battle? */
+export function sides(people, players, me, teams = true) {
+  const out = new Map(); if (!teams) return out; const byId = new Map(players.map(p => [p.id, p])), state = l => l.every(p => !p.alive) ? true : l.every(p => p.alive) ? false : null;
+  for (const q of people) {
+    const m = memory.get(q.id); if (!m || m.n < LOOKS) continue; const worn = q.band && players.filter(p => p.id !== me && !p.waiting && p.band === q.band);
+    if (worn?.length && worn.every(p => p.team === worn[0].team)) { out.set(q.id, { team: worn[0].team, out: state(worn) }); continue; }
+    const l = Object.entries(m.s).filter(([id]) => byId.has(id)).sort((a, b) => b[1] - a[1]); if (!l.length || l[0][1] < SURE) continue; const near = l.filter(x => x[1] > l[0][1] - MARGIN).map(x => byId.get(x[0])); if (near.every(p => p.team === near[0].team)) out.set(q.id, { team: near[0].team, out: state(near) });
+  } return out;
+}
+/** The old single question: whose clothes are these? Used for hits at the crosshair. */
+export function identify(sig, others) {
+  if (others.length === 1) return others[0];
+  const r = others.filter(p => p.sig).map(p => ({ p, s: similarity(sig, p.sig) })).sort((a, b) => b.s - a.s);
+  return r[0] && r[0].s > 0.35 ? r[0].p : null;
+}

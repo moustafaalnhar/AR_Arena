@@ -3,7 +3,7 @@
 FROM node:22-slim
 WORKDIR /app
 COPY package.json ./
-COPY www/js/economy.js www/js/rules.js www/js/
+COPY www/js/economy.js www/js/rules.js www/js/import.js www/js/
 COPY server/*.mjs server/
 RUN mkdir /data && chown node /data
 USER node

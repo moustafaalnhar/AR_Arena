@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { Refused } from './jws.mjs';
 import { createLimiter, addressOf } from './limit.mjs';
 
-const STATUS = { auth: 401, bad_request: 400, ticket: 409, expired: 410, claimed: 409, revoked: 409, pending: 409, sandbox: 409, invalid: 422, unavailable: 503, retry: 503, not_found: 404, origin: 403, method: 405, too_big: 413, type: 415, slow_down: 429 };
-export const LIMITS = { ip: 600, create: 30, badAuth: 60, account: 120, start: 30, purchase: 20, fakeReceipts: 20 };   // per minute, except create and fakeReceipts: per hour. Whole neighbourhoods share one mobile address, so the address limits are wide.
+const STATUS = { auth: 401, bad_request: 400, ticket: 409, expired: 410, claimed: 409, revoked: 409, pending: 409, sandbox: 409, invalid: 422, unavailable: 503, retry: 503, not_found: 404, origin: 403, method: 405, too_big: 413, type: 415, slow_down: 429, wrong: 404 };
+export const LIMITS = { ip: 600, create: 30, badAuth: 60, account: 120, start: 30, purchase: 20, fakeReceipts: 20, guess: 10, social: 60 };   // per minute, except create, fakeReceipts and guess (recovery codes, friend and clan codes that do not exist): per hour. Whole neighbourhoods share one mobile address, so the address limits are wide.
 const MIN = 60000;
 
 function readJson(req, limit) {
@@ -27,7 +27,17 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, no
     slow('acc:' + id, L.account, MIN); return f(id, c);
   };
   const post = (parse, f) => user(async (id, c) => f(id, parse(await c.json(16384)), c));
+  // Codes can only be found by guessing, so wrong ones are counted, by account and by address.
+  const guess = f => async (id, b, c) => { for (const k of ['guess:' + id, 'guess:' + c.ip]) { const n = L.guess * (k.endsWith(id) ? 1 : 5); if (limiter.over(k, n)) slow(k, n, 60 * MIN); } const miss = () => { limiter.hit('guess:' + id, L.guess, 60 * MIN); limiter.hit('guess:' + c.ip, L.guess * 5, 60 * MIN); }; try { const r = await f(id, b); if (r?.code === 'wrong') miss(); return r; } catch (e) { if (e instanceof Refused && e.code === 'wrong') miss(); throw e; } };
+  const G = game.social, K = game.keep, soc = (parse, f) => post(parse, (id, b, c) => { slow('soc:' + id, L.social, MIN); return f(id, b, c); }), back = m => async c => { const p = await K.callback(m, Object.fromEntries(new URL(c.req.url, 'http://x').searchParams)); c.page = p; };
   const routes = {
+    'GET /v1/links/callback/google': back('google'), 'GET /v1/links/callback/apple': back('apple'),
+    'POST /v1/links/code': post(S.none, id => K.createCode(id)), 'POST /v1/links/use': post(S.code, guess((id, b) => K.useCode(id, b.code, b.keep))),
+    'POST /v1/links/begin': post(S.begin, (id, b) => K.begin(id, b.method, b.ret)), 'POST /v1/links/finish': post(S.finishLink, guess((id, b) => K.finish(id, b))), 'POST /v1/links/drop': post(S.none, id => K.signOut(id)),
+    'POST /v1/account/delete': post(S.none, id => K.remove(id)),
+    'POST /v1/social/name': soc(S.name, (id, b) => G.setName(id, b.name)), 'POST /v1/social/friends': soc(S.none, id => G.friends(id)), 'POST /v1/social/add': soc(S.code, guess((id, b) => G.addFriend(id, b.code))), 'POST /v1/social/answer': soc(S.answer, (id, b) => G.answer(id, b.id, b.yes)),
+    'POST /v1/social/unfriend': soc(S.id, (id, b) => G.removeFriend(id, b.id)), 'POST /v1/social/block': soc(S.id, (id, b) => G.block(id, b.id)), 'POST /v1/social/report': soc(S.id, (id, b) => G.report(id, b.id)), 'POST /v1/social/board': soc(S.board, (id, b) => G.board(id, b.kind, b.scope, b.page)),
+    'POST /v1/clan': soc(S.none, id => G.clan(id)), 'POST /v1/clan/create': soc(S.clan, (id, b) => G.createClan(id, b.name, b.tag)), 'POST /v1/clan/join': soc(S.code, guess((id, b) => G.joinClan(id, b.code))), 'POST /v1/clan/leave': soc(S.none, id => G.leaveClan(id)), 'POST /v1/clan/kick': soc(S.id, (id, b) => G.kick(id, b.id)),
     'GET /healthz': () => { db.get('SELECT 1'); return { ok: true }; },
     'POST /v1/accounts': async c => { slow('new:' + c.ip, L.create, 60 * MIN); c.status = 201; return { ok: true, ...game.create(S.create(await c.json(65536))) }; },
     'GET /v1/profile': user(id => ({ ok: true, ...game.profile(id) })),
@@ -58,6 +68,7 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, no
       if (!req.complete) head.connection = 'close';
     }
     if (res.headersSent || res.destroyed) return;
+    if (c.page) { const b = Buffer.from(c.page.html); res.writeHead(200, { ...head, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': c.page.csp, 'referrer-policy': 'no-referrer', 'content-length': b.length }).end(b); return; }
     const out = Buffer.from(JSON.stringify(body)); res.writeHead(c.status, { ...head, 'content-type': 'application/json; charset=utf-8', 'content-length': out.length }).end(out);
     if (!req.complete) { req.resume(); setTimeout(() => req.destroy(), 1000).unref(); }                // stop someone who keeps sending after the refusal
   }

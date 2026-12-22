@@ -5,8 +5,8 @@ const kill = (m, a, b, t) => { for (let i = 0; i < 4 && m.players[b].alive; i++)
 const holdFor = (m, id, action, from, ms) => { for (let t = from; t <= from + ms; t += 250) { R.hold(m, id, action, true, t); R.tick(m, t); } return from + ms; };
 
 test('options: only listed values, only in the lobby', () => {
-  const m = R.createMatch('team', { teamSize: 3, goal: 30, minutes: 5 }); assert.deepEqual(m.options, { teamSize: 3, goal: 30, minutes: 5, marker: 'a4' }); assert.equal(m.mode, 'tdm'); assert(!Object.keys(R.MODES).includes('team')); assert(R.MODES.team.teams && R.MODES.siege.teams);
-  for (const o of [null, 5, {}, { teamSize: 21 }, { teamSize: -1 }, { teamSize: 1.5 }, { teamSize: '3' }, { goal: 7 }, { minutes: 4 }, { mode: 'constructor' }, { mode: '__proto__' }, { marker: 'x' }]) assert.equal(R.setOptions(m, o), false); assert.deepEqual(m.options, { teamSize: 3, goal: 30, minutes: 5, marker: 'a4' });
+  const m = R.createMatch('team', { teamSize: 3, goal: 30, minutes: 5 }); assert.deepEqual(m.options, { teamSize: 3, goal: 30, minutes: 5, marker: 'a4', bands: 'off' }); assert.equal(m.mode, 'tdm'); assert(!Object.keys(R.MODES).includes('team')); assert(R.MODES.team.teams && R.MODES.siege.teams);
+  for (const o of [null, 5, {}, { teamSize: 21 }, { teamSize: -1 }, { teamSize: 1.5 }, { teamSize: '3' }, { goal: 7 }, { minutes: 4 }, { mode: 'constructor' }, { mode: '__proto__' }, { marker: 'x' }]) assert.equal(R.setOptions(m, o), false); assert.deepEqual(m.options, { teamSize: 3, goal: 30, minutes: 5, marker: 'a4', bands: 'off' });
   assert(R.setOptions(m, { mode: 'siege', teamSize: 0, marker: 'phone' })); assert.equal(m.options.marker, 'phone'); assert.equal(m.mode, 'siege'); assert.equal(R.createMatch('nonsense').mode, 'last'); const p = mk('tdm', 2, 'rifle', { minutes: 3, goal: 10 }); assert.equal(R.setOptions(p, { goal: 50 }), false); assert.equal(S(p, 5000).endIn, 180000); assert.equal(S(p, 5000).goal, 10); assert.equal(S(mk('tdm', 10), 5000).goal, 30);
 });
 test('full teams: offered the other side, then a seat to watch, and a free seat is taken', () => {
@@ -52,3 +52,10 @@ test('siege: repair is 12 a second, not faster with more hands, up to 60 percent
 });
 test('a running match cannot be started again', () => { const m = mk('tdm', 2); assert.equal(R.start(m, 9000), false); });
 test('siege: a lit fuse always burns down, even past the round clock', () => { const m = mk('siege', 4); const a = Object.values(m.players).find(p => p.team === m.siege.attackers).id, now = m.endsAt - 5000; R.tick(m, now); m.siege.charge = { at: now + 25000 }; for (let t = now; t < now + 24000; t += 500) R.tick(m, t); assert.equal(m.siege.round, 1); assert.equal(m.phase, 'play'); for (let t = now + 24000; t < now + 26500; t += 500) R.tick(m, t); assert.equal(m.siege.round, 2); assert(a); });
+
+test('armbands: team colours, or six of their own, and who still has to be scanned', () => {
+  const m = R.createMatch('dm'); for (let i = 0; i < 7; i++) R.addPlayer(m, 'p' + i, 'p' + i); const bands = () => S(m, 0).players.map(p => p.band); assert(bands().every(b => b === null)); assert.equal(R.setOptions(m, { bands: 'yes' }), false); assert.equal(R.setOptions(m, { bands: true }), false); assert(R.setOptions(m, { bands: 'on' })); assert.equal(new Set(bands().slice(0, 6)).size, 6); assert(S(m, 0).mustScan);
+  const was = bands(); R.removePlayer(m, 'p2', 0); assert.equal(S(m, 0).players.find(p => p.id === 'p3').band, was[3]); R.addPlayer(m, 'new', 'new'); assert.equal(S(m, 0).players.find(p => p.id === 'new').band, was[2]);
+  R.setOptions(m, { mode: 'tdm' }); assert(S(m, 0).players.every(p => p.band === (p.team ? 'blue' : 'red'))); assert(S(m, 0).mustScan); for (const id of Object.keys(m.players).slice(2)) R.removePlayer(m, id, 0); assert(!S(m, 0).mustScan);
+  R.setOptions(m, { teamSize: 1 }); R.addPlayer(m, 'w', 'w'); assert(!S(m, 0).mustScan); assert(!R.setOptions(mk('tdm', 2), { bands: 'on' }));
+});

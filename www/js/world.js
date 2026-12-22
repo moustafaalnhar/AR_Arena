@@ -1,6 +1,6 @@
 // 3D layer drawn over the live camera: drones, shots, effects and the weapon in your hands. The real world is always the scene.
 import * as T from '../lib/three.module.min.js';
-import { gun, tickSkins } from './guns.js'; import { ViewModel } from './viewmodel.js'; import { ATLAS } from './hands.js'; import { SIZE, release, skinId } from '../lib/skins.js'; import { BodyHighlight } from '../lib/body.js'; import { Tower, solvePose, MARKER } from './tower.js';
+import { gun, tickSkins } from './guns.js'; import { ViewModel } from './viewmodel.js'; import { ATLAS } from './hands.js'; import { SIZE, release, skinId } from '../lib/skins.js'; import { BodyHighlights, Occluders } from '../lib/body.js'; import { Tower, solvePose, MARKER } from './tower.js';
 const V = T.Vector3, rand = (a, b) => a + Math.random() * (b - a), D = Math.PI / 180;
 export const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .03, 200);
 export let renderer;
@@ -44,13 +44,16 @@ export const setAds = v => adsOn = v, startReload = (ms, need) => vm.reload(ms /
 export const showBlaster = v => rig.visible = v;
 const muzzlePos = () => vm.u.muzzle.getWorldPosition(new V());
 let hideG = false; export const hideGun = v => hideG = v;
-const HIP = { rifle: [.098, -.15, -.33], smg: [.095, -.146, -.35], shotgun: [.1, -.15, -.33], sniper: [.1, -.165, -.33], lmg: [.106, -.162, -.34], pistol: [.055, -.14, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, pistol: -.42 };
+const Z4 = [0, 0, 0, 0], HIP = { rifle: [.098, -.15, -.33], smg: [.095, -.146, -.35], shotgun: [.1, -.15, -.33], sniper: [.1, -.165, -.33], lmg: [.106, -.162, -.34], pistol: [.055, -.14, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, pistol: -.42 };
+const WIDE = { rifle: [.054, .036, -.17, .12, .18, -.025], smg: [.054, .036, -.17, .12, .18, -.025], shotgun: [.054, .038, -.17, .14, .18, -.02], sniper: [.044, .038, -.16, .12, .16, -.035], lmg: [.044, .036, -.16, .12, .16, -.03], pistol: [.01, .03, -.1, .02, .08, 0] };       // landscape [x, y, z, roll, yaw, pitch] on top of HIP: turned so the stock leaves on the right and the trigger hand and its forearm are in view
+let downOn = false, low = 0; /** The player is out: weapon lowered, hands relaxed, no aiming; false raises it again */
+export function setDown(v) { v = !!v; if (v === downOn) return; downOn = v; if (v && vm?.rel) { vm.rel = null; vm.rest(); } }
 function handStep(dt) {
-  if (!vm) return; const u = vm.u, k = vm.step(dt); ads += ((adsOn && !vm.rel ? 1 : 0) - ads) * Math.min(1, dt * 13); swapT = Math.max(0, swapT - dt * 2.6); sway += dt;
+  if (!vm) return; const u = vm.u, k = vm.step(dt); low += ((downOn ? 1 : 0) - low) * (1 - Math.exp(-dt * (downOn ? 5 : 7))); vm.slack = low; ads += ((adsOn && !vm.rel && !downOn ? 1 : 0) - ads) * Math.min(1, dt * 13); swapT = Math.max(0, swapT - dt * 2.6); sway += dt;
   const dq = prev.clone().invert().multiply(camera.quaternion); prev.copy(camera.quaternion); lag.x += (Math.max(-.06, Math.min(.06, dq.y * 1.3)) - lag.x) * Math.min(1, dt * 8); lag.y += (Math.max(-.06, Math.min(.06, dq.x * 1.3)) - lag.y) * Math.min(1, dt * 8);
-  const wide = camera.aspect > 1, h = HIP[cfg.id], m = (a, b) => a + (b - a) * ads, calm = 1 - ads * .9, rc = 1 - ads * .7, narrow = Math.min(1, camera.aspect * .5 + .6), br = Math.sin(sway * 1.5), e = swapT * swapT * (3 - 2 * swapT);
-  hand.position.set(m(h[0] * narrow, 0) + lag.x * calm + k.x * calm + Math.cos(sway * .75) * .0012 * calm, m(h[1] + (wide ? .008 : 0), -u.sight) + br * .0019 * calm - lag.y * calm + k.y * rc - e * .24, m(h[2] - (wide ? cfg.id === 'pistol' ? .05 : .1 : 0), ADSZ[cfg.id]) + k.z * (1 - ads * .35) + e * .05);
-  hand.rotation.set(k.rx * rc + br * .003 * calm - lag.y * .5 * calm - e * .75, m(.055, 0) + k.ry + lag.x * .8 * calm + e * .35, k.rz * rc + lag.x * 1.4 * calm - e * .25);
+  const wide = camera.aspect > 1, h = HIP[cfg.id], m = (a, b) => a + (b - a) * ads, calm = 1 - ads * .9, rc = 1 - ads * .7, wd = wide ? WIDE[cfg.id] : Z4, narrow = Math.min(1, camera.aspect * .5 + .6), br = Math.sin(sway * 1.5), e = swapT * swapT * (3 - 2 * swapT), dn = low * low * (3 - 2 * low), bh = Math.sin(sway * .9) * dn, two = cfg.id === 'pistol' ? .6 : 1;
+  hand.position.set(m(h[0] * narrow + wd[0], 0) + lag.x * calm + k.x * calm + Math.cos(sway * .75) * .0012 * calm, m(h[1] + wd[1], -u.sight) + br * .0019 * calm - lag.y * calm + k.y * rc - e * .24 - dn * (wide ? .075 : .05) * two + bh * .004, m(h[2] + wd[2], ADSZ[cfg.id]) + k.z * (1 - ads * .35) + e * .05);
+  hand.rotation.set(m(wd[5] || 0, 0) + k.rx * rc + br * .003 * calm - lag.y * .5 * calm - e * .75 - dn * .5 * two + bh * .012, m(.055 + (wd[4] || 0), 0) + k.ry + lag.x * .8 * calm + e * .35 + dn * .3, m(-wd[3], 0) + k.rz * rc + lag.x * 1.4 * calm - e * .25 - dn * .16);
   hand.updateMatrix(); vm.arms(hand.matrix); hand.visible = !hideG; flashT -= dt; flash.visible = flashT > 0 && !hideG; if (flashT > 0) flashLight.color.set('#ffb45a'); flashLight.intensity = flashT > 0 ? 3 : 0;
   const c = aim().clone().multiplyScalar(.36).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.4);
 }
@@ -139,17 +142,23 @@ function fireball(p, k) { const j = s => new V(rand(-s, s), rand(-s, s), rand(-s
 export function burst(p, col, n, v) { const m = glow(col); for (let i = 0; i < n; i++) { const o = new T.Mesh(G.box, m), s = rand(.03, .09); o.scale.setScalar(s); o.position.copy(p); field.add(o); fx.push({ o, v: new V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(v * 2.2), w: 4, life: .5, t: .5, g: 2, s: o.scale.clone() }); } }
 const caseM = { brass: new T.MeshStandardMaterial({ color: '#c08f3e', roughness: .35, metalness: 1 }), shell: new T.MeshStandardMaterial({ color: '#8f1d16', roughness: .6 }) };
 export function shot(to, heavy, rocket, last) {                                // tracer, muzzle flash, smoke and an ejected case
-  const a = ads > .85 ? new V(0, -.05, -.5).applyQuaternion(camera.quaternion) : muzzlePos(), b = to || aim().clone().multiplyScalar(40), l = a.distanceTo(b), o = new T.Group();
-  add(o, G.cyl, new T.MeshBasicMaterial({ color: rocket ? '#ff9a4a' : '#ffd79a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [rocket ? .05 : .006, l, rocket ? .05 : .006]); o.position.copy(a).lerp(b, .5); o.quaternion.setFromUnitVectors(new V(0, 1, 0), b.clone().sub(a).normalize()); field.add(o); fx.push({ o, life: rocket ? .3 : .07, t: rocket ? .3 : .07, beam: true });
+  const a = ads > .85 ? new V(0, -.05, -.5).applyQuaternion(camera.quaternion) : muzzlePos(), b = to || aim().clone().multiplyScalar(40), l = a.distanceTo(b);
+  const cut = hide && hide.near < l - .5 ? hide.near : 0, dir = b.clone().sub(a).normalize(), life = rocket ? .3 : .07;                    // cut where a person stands, so only the far part goes behind them
+  for (const [p, q] of cut ? [[0, cut], [cut, l]] : [[0, l]]) { const o = new T.Group(); add(o, G.cyl, new T.MeshBasicMaterial({ color: rocket ? '#ff9a4a' : '#ffd79a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [rocket ? .05 : .006, q - p, rocket ? .05 : .006]); o.position.copy(a).addScaledVector(dir, (p + q) / 2); o.quaternion.setFromUnitVectors(new V(0, 1, 0), dir); field.add(o); fx.push({ o, life, t: life, beam: true }); }
   vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.scale.setScalar(heavy ? .34 : .2); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .045; puff(muzzlePos(), '#b9b4ab', .16, .35, aim().clone().multiplyScalar(.6));
   if (!rocket && cfg.id !== 'sniper') { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
 }
 /* Team battles: highlight on a person, and the siege tower on its marker. Screen pixels in, everything else is worked out here. */
 const PAD = 14, ray = (x, y, o) => { const t = Math.tan(camera.fov * D / 2), n = o.set(((x + PAD) / (innerWidth + 2 * PAD) * 2 - 1) * t * camera.aspect, (1 - (y + PAD) / (innerHeight + 2 * PAD) * 2) * t, -1); return n; };   // the canvas is 14 px larger than the screen on every side
-const view = { get w() { return innerWidth + 2 * PAD; }, get h() { return innerHeight + 2 * PAD; }, get key() { return look.sensor; }, toWorld(x, y, o) { ray(x, y, o).normalize(); return look.sensor ? o.applyQuaternion(camera.quaternion) : o; }, toScreen(v, o) { const c = tmp.copy(v); if (look.sensor) c.applyQuaternion(iq.copy(camera.quaternion).invert()); const t = Math.tan(camera.fov * D / 2), z = Math.max(.05, -c.z); return o.set((c.x / z / t / camera.aspect + 1) / 2 * view.w, (1 - c.y / z / t) / 2 * view.h); } }, iq = new T.Quaternion();
-let bodyFx = null, tower = null;
-/** d: null, or { points: [{ x, y, s } x 17] in screen px, style: 'down' | 'mate' | 'foe', label, progress: 0..1 for the ring } */
-export function showBody(d) { if (!d && !bodyFx) return; (bodyFx ||= new BodyHighlight(scene)).show(d); }
+const view = { get w() { return innerWidth + 2 * PAD; }, get h() { return innerHeight + 2 * PAD; }, get key() { return look.sensor; }, at(x, y, m, o) { camera.localToWorld(ray(x - PAD, y - PAD, o).multiplyScalar(m)); }, depth(m) { const e = camera.projectionMatrix.elements; return Math.min(.9994, (e[10] * -m + e[14]) / m); }, metres(h) { const P = h.xy, on = i => h.p[i].on > .5, f = view.h / 2 / Math.tan(camera.fov * D / 2), head = [0, 1, 2, 3, 4].find(on), feet = [15, 16].filter(on); return f * (head !== undefined && feet.length ? 1.5 / Math.max(8, Math.max(...feet.map(i => P[i].y)) - P[head].y) : .52 / Math.max(5, h.unit)); }, toWorld(x, y, o) { ray(x, y, o).normalize(); return look.sensor ? o.applyQuaternion(camera.quaternion) : o; }, toScreen(v, o) { const c = tmp.copy(v); if (look.sensor) c.applyQuaternion(iq.copy(camera.quaternion).invert()); const t = Math.tan(camera.fov * D / 2), z = Math.max(.05, -c.z); return o.set((c.x / z / t / camera.aspect + 1) / 2 * view.w, (1 - c.y / z / t) / 2 * view.h); } }, iq = new T.Quaternion();
+let bodyFx = null, tower = null, hide = null;
+/** Highlights on people, up to 6: [{ id, points: [{ x, y, s } x 17] in screen px, team: 0 red | 1 blue | null, out, mate, label, progress: 0..1 for the ring }].
+ *  Alive = border only, out = filled body. Keep `id` stable; null or [] fades all out. */
+export function showBodies(list) { if (!list?.length && !bodyFx) return; (bodyFx ||= new BodyHighlights(scene)).show(list); }
+/** One person, old form: style 'down' | 'mate' | 'foe' instead of team and out */
+export const showBody = d => showBodies(d ? [{ id: 'one', out: d.style === 'down', team: d.style === 'mate' ? 1 : d.style === 'foe' ? 0 : null, ...d }] : null);
+/** People who hide what is behind them, up to 6: [{ points: as above, distance: metres from the camera (left out = worked out from a 1.7 m body), id: optional }] */
+export function setOccluders(list) { if (!list?.length && !hide) return; (hide ||= new Occluders(scene)).set(list); }
 /** d: null, or { corners: four screen points in order around the marker, or null when it is not seen now, hp: 0..1, team: 0 | 1, charge: 0..1 | null, shake, size: side of the black square in metres (default 0.148, the A4 poster) } */
 export function showTower(d) {
   if (!d) { tower?.show(null); return; } tower ||= new Tower(scene, { puff, fireball: (p, k) => fireball(p, k) }); let pose = null;
@@ -159,7 +168,7 @@ export function showTower(d) {
 }
 /** True while the crosshair is on the tower; towerPoint() is where the shot lands, for W.shot() */
 export const towerAim = () => !!tower?.aimed, towerPoint = () => tower?.aimed ? tower.toWorld(tower.touch) : null;
-const I4 = new T.Matrix4(); function teamStep(dt) { if (bodyFx) bodyFx.step(dt, view); if (tower) { camera.updateMatrixWorld(); tower.step(dt, look.sensor ? I4 : camera.matrixWorld, { o: Z, d: look.sensor ? aim().clone() : new V(0, 0, -1) }); } }
+const I4 = new T.Matrix4(); function teamStep(dt) { if (hide) hide.step(dt, view); if (bodyFx) bodyFx.step(dt, view); if (tower) { camera.updateMatrixWorld(); tower.step(dt, look.sensor ? I4 : camera.matrixWorld, { o: Z, d: look.sensor ? aim().clone() : new V(0, 0, -1) }); } }
 const Z = new V();
 export function step(dt, live, onStrike) {
   for (const d of drones) {

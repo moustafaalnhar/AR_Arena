@@ -31,3 +31,10 @@ Rules are already in `economy.js`: `seasonOn`, `tierOf`, `tierReward`, `SEASON_T
 
 ## Not in this round
 Room tracking with ARCore/ARKit (walls hiding drones, a tower that stays put when the marker is out of view). It needs native camera code that can only be judged on real phones.
+
+## Highlight colours (owner's decision, replaces every earlier colour rule)
+- **Team battles:** the colour is always the person's own TEAM colour, the same on every phone: red team #ff3b2f, blue team #2f8bff. **Alive = a coloured border (outline) only. Out = the whole body filled with that same team colour**, plus the "out" icon and seconds left. No violet, no "mate/foe" colours in team battles. Your own teammates also carry their name so you know who is on your side; enemies carry no name while alive.
+- **Free for all:** alive = thin white border on identified players, out = filled violet (#c22bff).
+- Contract: `showBodies([{ id, points, team: 0|1|null, out: bool, mate: bool, label, progress }])`. `style` is no longer used (keep `showBody`'s old styles mapping to this).
+- The down screen, tips, armband colours, score bar and Siege tower use the same two team colours.
+- The fill must stay readable at 10 m and in bright sun, let the person still be recognised as a person (about 60 to 70 percent), and be impossible to confuse with an outline.

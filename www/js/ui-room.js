@@ -1,5 +1,5 @@
 // Rooms: the lobby of a team battle with its two sides and settings, the tower marker, and the language and settings boxes.
-import { OPTIONS, MODES } from './rules.js'; import { MARKS } from './ui-battle.js'; import { sfx } from './audio.js'; import { LANGS, t, num } from './i18n.js'; import * as Voice from './ui-voice.js';
+import { OPTIONS, MODES } from './rules.js'; import { MARKS } from './ui-battle.js'; import { sfx } from './audio.js'; import { LANGS, t, num } from './i18n.js'; import * as Voice from './ui-voice.js'; import * as Clips from './ui-clips.js';
 import { $, U, el, btn, fill, ico, medal, ask, dismiss, toast } from './ui-core.js';
 const click = f => () => { sfx.click(); f(); }, side = n => t(n ? 'teal' : 'red');
 
@@ -7,13 +7,22 @@ const click = f => () => { sfx.click(); f(); }, side = n => t(n ? 'teal' : 'red'
 const step = (label, list, now, name, set) => { const i = Math.max(0, list.indexOf(now)), b = (d, sign, word) => { const x = btn('sq', label + d, click(() => set(list[i + d])), ico(sign)); x.disabled = i + d < 0 || i + d >= list.length; x.ariaLabel = `${t(label)}: ${t(word)}`; return x; }; return el('div', 'step', el('span', '', t(label)), b(-1, 'minus', 'less'), el('b', '', name(list[i])), b(1, 'plus', 'more')); };
 const SIZES = Array.from({ length: OPTIONS.maxTeam + 1 }, (_, i) => i);
 export function options(X) {
-  const o = X.st.options; if (!o) return null; const siege = X.st.mode === 'siege', set = k => v => X.room.setOptions({ [k]: v }), size = v => v ? num(v) : t('no_limit'), goal = v => v ? num(v) : t('auto');
-  if (X.room.isHost) return el('div', 'steps', step('team_size', SIZES, o.teamSize, size, set('teamSize')), !siege && step('kill_goal', OPTIONS.goal, o.goal, goal, set('goal')), !siege && step('minutes', OPTIONS.minutes, o.minutes, num, set('minutes')), siege && o.marker && step('marker_on', Object.keys(MARKS), o.marker, k => t('on_' + k), set('marker')));
-  return el('dl', 'facts', ...[['team_size', size(o.teamSize)], !siege && ['kill_goal', num(X.st.goal)], !siege && ['minutes', num(o.minutes)], siege && o.marker && ['marker_on', t('on_' + o.marker)]].filter(Boolean).map(([k, v]) => el('div', '', el('dt', '', t(k)), el('dd', '', v))));
+  const o = X.st.options; if (!o) return null; const T = !!MODES[X.st.mode].teams, siege = X.st.mode === 'siege', set = k => v => X.room.setOptions({ [k]: v }), size = v => v ? num(v) : t('no_limit'), goal = v => v ? num(v) : t('auto');
+  if (X.room.isHost) return el('div', 'steps', T && step('team_size', SIZES, o.teamSize, size, set('teamSize')), T && !siege && step('kill_goal', OPTIONS.goal, o.goal, goal, set('goal')), T && !siege && step('minutes', OPTIONS.minutes, o.minutes, num, set('minutes')), siege && o.marker && step('marker_on', Object.keys(MARKS), o.marker, k => t('on_' + k), set('marker')), o.bands && step('bands', ['off', 'on'], o.bands, t, set('bands')), bandCard(X));
+  const card = bandCard(X), facts = [T && ['team_size', size(o.teamSize)], T && !siege && ['kill_goal', num(X.st.goal)], T && !siege && ['minutes', num(o.minutes)], siege && o.marker && ['marker_on', t('on_' + o.marker)]].filter(Boolean); if (!facts.length) return card;
+  return el('div', 'steps', el('dl', 'facts', ...facts.map(([k, v]) => el('div', '', el('dt', '', t(k)), el('dd', '', v)))), card);
+}
+/* Armbands: a strip of colour on both upper arms, so that phones know people faster and from farther away */
+export const BANDS = { red: '#ff3b2f', blue: '#2f8bff', green: '#2fbf5b', yellow: '#ffd23f', orange: '#ff8a1f', purple: '#c22bff' };
+export const bandOf = (st, p) => st.options?.bands !== 'on' || !p || p.waiting ? null : Object.hasOwn(BANDS, p.band) ? p.band : MODES[st.mode].teams ? p.team ? 'blue' : 'red' : null;
+export const bandDot = c => { if (!c) return null; const s = el('span', 'bd'); s.style.background = BANDS[c]; s.title = t('c_' + c); s.role = 'img'; s.ariaLabel = t('c_' + c); return s; };
+const wearing = c => `<svg viewBox="0 0 120 104" aria-hidden="true"><g fill="#6b7276"><circle cx="60" cy="17" r="13"/><path d="M36 37c3-4 12-6 24-6s21 2 24 6l3 67H33z"/><path d="M36 37c-8 2-12 8-14 17L14 92l12 4 13-37zM84 37c8 2 12 8 14 17l8 38-12 4-13-37z"/></g><g fill="${BANDS[c]}" stroke="#fff" stroke-width="1.600"><path d="M20.500 58l17 5-4.500 12.500-15.800-4.200zM99.500 58l-17 5 4.500 12.500 15.800-4.200z"/></g></svg>`;
+function bandCard(X) {
+  const { st } = X, c = bandOf(st, st.players.find(p => p.id === st.me)); if (!c) return null; const pic = el('span', 'bp'); pic.innerHTML = wearing(c); const name = el('b', 'bn', bandDot(c), t('c_' + c)); return el('div', 'bcard', pic, el('div', '', el('small', '', t('band_you')), name, el('p', '', t('band_how'))));
 }
 export function sides(X) {
   const { st } = X, me = st.players.find(p => p.id === st.me), cap = st.options?.teamSize || 0;
-  const row = p => { const v = Voice.state(p.id), need = X.unscanned(p), b = btn('pp' + (p.id === st.me ? ' me' : ''), 'p' + p.id, click(() => card(X, p.id)), p.sig && (() => { const s = el('span', 'sw'); s.style.background = X.hue(p.sig); return s; })(), medal(p.medal), el('span', 'nm', p.name), v.muted ? ico('micoff', 'dimmed') : v.talking ? ico('mic', 'live') : p.voice ? ico('mic', 'dimmed') : null); return el('div', 'ppr', b, need ? btn('chip', 's' + p.id, click(() => X.scan(p)), t('scan')) : null); };
+  const row = p => { const v = Voice.state(p.id), need = X.unscanned(p), b = btn('pp' + (p.id === st.me ? ' me' : ''), 'p' + p.id, click(() => card(X, p.id)), p.sig && (() => { const s = el('span', 'sw'); s.style.background = X.hue(p.sig); return s; })(), bandDot(bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), v.muted ? ico('micoff', 'dimmed') : v.talking ? ico('mic', 'live') : p.voice ? ico('mic', 'dimmed') : null); return el('div', 'ppr', b, need ? btn('chip', 's' + p.id, click(() => X.scan(p)), t('scan')) : null); };
   const col = n => { const list = st.players.filter(p => !p.waiting && p.team === n), full = cap && list.length >= cap, mine = me && !me.waiting && me.team === n; return el('div', 'camp t' + n, el('div', 'sh', el('b', '', side(n)), el('span', '', cap ? `${num(list.length)}/${num(cap)}` : num(list.length))), ...list.map(row), mine ? null : full ? el('div', 'state off', t('full')) : btn('btn', 'join' + n, click(() => X.room.send({ t: 'team', team: n })), t('join'))); };
   const wait = st.players.filter(p => p.waiting); return [el('div', 'camps', col(0), col(1)), wait.length ? el('div', 'camp', el('div', 'sh', el('b', '', t('watching'))), ...wait.map(row)) : null];
 }
@@ -44,7 +53,8 @@ async function save() {                                               // a pictu
 
 /* Language and settings */
 export function languages(cur, pick) { const b = LANGS.map(l => { const x = btn('lg', 'l' + l.id, () => { sfx.click(); dismiss(); pick(l.id); }, l.name); x.lang = l.tag; x.dir = 'auto'; x.ariaPressed = l.id === cur; return x; }); ask({ title: t('language'), body: [el('div', 'langs', ...b)], no: t('close') }); }
-export function settings({ lang, sound, setSound, pickLang }) {
+export async function settings({ lang, sound, setSound, pickLang, account }) {
+  const clips = await Clips.setting();
   const snd = btn('setr', 'snd', () => { sound = !sound; setSound(sound); sfx.click(); s.textContent = t(sound ? 'on' : 'off'); }, el('span', '', t('sound'))), s = el('b', '', t(sound ? 'on' : 'off')); snd.append(s);
-  ask({ title: t('settings'), body: [btn('setr', 'lang', () => { sfx.click(); languages(lang, pickLang); }, el('span', '', t('language')), el('b', '', LANGS.find(l => l.id === lang).name)), snd, btn('setr', 'tips', () => { sfx.click(); U.S.tips = []; U.save(); toast(t('tips_reset')); }, el('span', '', t('tips_again')))], no: t('done') });
+  ask({ title: t('settings'), body: [btn('setr', 'lang', () => { sfx.click(); languages(lang, pickLang); }, el('span', '', t('language')), el('b', '', LANGS.find(l => l.id === lang).name)), snd, clips, btn('setr', 'account', () => { sfx.click(); dismiss(); account(); }, el('span', '', t('account'))), btn('setr', 'tips', () => { sfx.click(); U.S.tips = []; U.save(); toast(t('tips_reset')); }, el('span', '', t('tips_again')))], no: t('done') });
 }

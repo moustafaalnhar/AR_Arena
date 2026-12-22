@@ -1,6 +1,6 @@
 // Armory (weapons, upgrades, skins, tacticals) and the real-money store.
 import * as E from './economy.js'; import { WEAPONS, PRIMARY, SIDEARM, GADGETS } from './rules.js'; import { sfx } from './audio.js';
-import { $, U, el, btn, fill, ico, lpTag, pic, stage, ask, toast, purchase, wear, offer, offerBtn, refusal, num, ltr } from './ui-core.js';
+import { $, U, el, btn, fill, ico, lpTag, pic, stage, ask, toast, purchase, wear, offer, offerBtn, refusal, num, ltr, seasonOf } from './ui-core.js';
 const ALL = [...PRIMARY, SIDEARM].sort((a, b) => (a === SIDEARM) - (b === SIDEARM) || E.WEAPON_SHOP[a].level - E.WEAPON_SHOP[b].level), SKIN_IDS = Object.keys(E.SKINS), TABS = ['weapon', 'upgrades', 'skins', 'tacticals'];
 let w = 'rifle', tab = 'weapon', look = null, gadIcon = () => '';                                             // look = the skin being tried on, null = the one it wears
 export const setGadIcon = f => gadIcon = f;
@@ -22,7 +22,8 @@ function weaponAct() {
   const id = w; return offerBtn('weapon', id, async () => { await purchase('weapon', id, { art: pic(id, worn(id), 'big'), after: () => U.acct.equip('weapon', id) }); armory(); });
 }
 function skinAct(id) {
-  const t = U.t, k = w; if (!U.acct.profile.skins.includes(id)) return offerBtn('skin', id, async () => { const mine = owned(k); if (await purchase('skin', id, { art: pic(k, id, 'big'), note: t('skin_all'), after: mine && (() => U.acct.equip('skin', id, k)) })) look = mine ? null : id; armory(); });
+  const t = U.t, k = w; if (E.SKINS[id].season && !U.acct.profile.skins.includes(id)) return el('div', 'state off', ico('lock'), t('season_earn', seasonOf(id)));
+  if (!U.acct.profile.skins.includes(id)) return offerBtn('skin', id, async () => { const mine = owned(k); if (await purchase('skin', id, { art: pic(k, id, 'big'), note: t('skin_all'), after: mine && (() => U.acct.equip('skin', id, k)) })) look = mine ? null : id; armory(); });
   if (!owned(k)) return el('div', 'state off', ico('lock'), t('need_weapon', t(k))); if (worn(k) === id) return state(t('equipped_n', t('s_' + id)));
   return btn('btn go', 'equip', async () => { if (await wear('skin', id, k)) look = null; armory(); }, t('equip_n', t('s_' + id)));
 }
@@ -50,7 +51,7 @@ function upgrades() {
 function skins() {
   const p = U.acct.profile, t = U.t, now = look || worn(w), lv = E.levelOf(p.xp);
   return [el('div', 'grid sk', ...SKIN_IDS.map(id => {
-    const s = E.SKINS[id], has = p.skins.includes(id), b = btn('skin r-' + s.rarity, id, pick(() => look = id === worn(w) ? null : id), pic(w, id), el('b', '', t('s_' + id)), el('small', '', t('r_' + s.rarity)), has ? el('span', 'pr' + (worn(w) === id ? ' on' : ''), ico('check')) : lv < s.level ? el('span', 'pr', ico('lock'), t('lv', s.level)) : el('span', 'pr', lpTag(s.lp))); b.ariaPressed = id === now; return b;
+    const s = E.SKINS[id], has = p.skins.includes(id), b = btn('skin r-' + s.rarity, id, pick(() => look = id === worn(w) ? null : id), pic(w, id), el('b', '', t('s_' + id)), el('small', '', t('r_' + s.rarity)), has ? el('span', 'pr' + (worn(w) === id ? ' on' : ''), ico('check')) : s.season ? el('span', 'pr', t('season_n', seasonOf(id))) : lv < s.level ? el('span', 'pr', ico('lock'), t('lv', s.level)) : el('span', 'pr', lpTag(s.lp))); b.ariaPressed = id === now; return b;
   }))];
 }
 function tacticals() {

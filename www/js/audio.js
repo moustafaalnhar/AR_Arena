@@ -13,4 +13,6 @@ export const sfx = {
   level() { hiss(1800, .3, .22); tone('sine', 110, 55, .4, .35); [392, 523, 659, 784].forEach((f, i) => { tone('triangle', f, f, .32 - i * .03, .17, i * .075); tone('sawtooth', f / 2, f / 2, .2, .04, i * .075); }); },
   click() { tone('triangle', 620, 880, .05, .12); }, gadget() { tone('sine', 400, 1300, .25, .18); }, dodge() { tone('sine', 1200, 300, .16, .15); }, wave() { [440, 554, 659, 880].forEach((f, i) => tone('triangle', f, f, .16, .16, i * .1)); }, boss() { [160, 150, 160, 120].forEach((f, i) => tone('sawtooth', f, f * .9, .3, .16, i * .28)); }, tick() { tone('square', 660, 660, .08, .1); }, lose() { [440, 392, 330, 220].forEach((f, i) => tone('triangle', f, f, .24, .18, i * .18)); }, foe() { tone('sawtooth', 500, 180, .16, .05); },
 };
+// For match clips: a copy of the mixer's output. It holds the game's own effects and nothing else.
+let film = null; export function tap() { if (!ac || !out) return null; if (!film) { film = ac.createMediaStreamDestination(); out.connect(film); } return film.stream; }
 export function buzz(ms) { try { if (window.Capacitor?.isNativePlatform?.()) window.Capacitor.nativePromise('Haptics', 'vibrate', { duration: ms }).catch(() => { }); else navigator.vibrate?.(ms); } catch { } }

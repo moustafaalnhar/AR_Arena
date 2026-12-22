@@ -3,12 +3,13 @@ import { readConfig } from './config.mjs';
 import { openDb } from './db.mjs';
 import { createApple } from './apple.mjs';
 import { createGoogle } from './google.mjs';
+import { createSignIn } from './links.mjs';
 import { createGame } from './game.mjs';
 import { createApp } from './http.mjs';
 
 const log = (event, data = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...data }));
 let cfg; try { cfg = readConfig(); } catch (e) { console.error('Not started: ' + e.message); process.exit(1); }
-const db = openDb(cfg.file), game = createGame({ db, secret: cfg.secret, apple: cfg.apple && createApple(cfg.apple), google: cfg.google && createGoogle(cfg.google), log });
+const db = openDb(cfg.file), game = createGame({ db, secret: cfg.secret, apple: cfg.apple && createApple(cfg.apple), google: cfg.google && createGoogle(cfg.google), signIn: cfg.signIn && createSignIn(cfg.signIn), origins: cfg.origins, log });
 const server = createApp({ game, db, origins: cfg.origins, proxies: cfg.proxies, log });
 let sweeping = null; const sweep = () => sweeping ||= game.sweep().catch(e => log('sweep_failed', { error: e.message })).finally(() => sweeping = null);
 const timer = setInterval(sweep, 6 * 36e5), first = setTimeout(sweep, 30000);

@@ -1,8 +1,9 @@
 // Shared by the server tests: a private certificate authority that looks like Apple's, a fake Google, and a server on a random port.
-import { generateKeyPairSync, createSign, sign as rawSign, X509Certificate, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, createHash, createSign, sign as rawSign, X509Certificate, randomUUID } from 'node:crypto';
 import { openDb } from '../../server/db.mjs';
 import { createApple } from '../../server/apple.mjs';
 import { createGoogle } from '../../server/google.mjs';
+import { createSignIn } from '../../server/links.mjs';
 import { createGame } from '../../server/game.mjs';
 import { createApp } from '../../server/http.mjs';
 
@@ -48,15 +49,27 @@ export function fakeGoogle() {
   return g;
 }
 
-export async function serve({ stores = true, sandbox = false, limits, proxies = 0, file } = {}) {
+/** Google and Apple sign-in in memory. login(url, person) plays the player on the provider's page and returns where the browser goes next. */
+export function fakeProvider() {
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }), key = ecKey(), P = { codes: new Map(), revoked: [], twist: {}, down: false, google: { id: 'g-client', secret: 'g-secret' }, apple: { id: 'com.ararena.web', team: 'TEAM', keyId: 'KID', key: key.privateKey.export({ type: 'pkcs8', format: 'pem' }) },
+    login(page, person) { const u = new URL(page), q = Object.fromEntries(u.searchParams), code = randomUUID(); P.codes.set(code, { q, person, m: u.host.includes('google') ? 'google' : 'apple' }); return `${new URL(q.redirect_uri).pathname}?${new URLSearchParams({ code, state: q.state })}`; },
+    async fetch(url, init) {
+      if (P.down) throw TypeError('down'); const u = new URL(url), f = Object.fromEntries(new URLSearchParams(init?.body || '')), re = (s, b) => new Response(b ? JSON.stringify(b) : '', { status: s }); if (/certs$|keys$/.test(u.pathname)) return re(200, { keys: [{ ...rsa.publicKey.export({ format: 'jwk' }), kid: 'r1' }] });
+      if (u.pathname === '/auth/revoke') { P.revoked.push(f.token); return re(200); } const c = P.codes.get(f.code); P.codes.delete(f.code); if (!c || f.client_id !== c.q.client_id || f.redirect_uri !== c.q.redirect_uri) return re(400, { error: 'invalid_grant' });
+      if (c.m === 'google' && (f.client_secret !== 'g-secret' || createHash('sha256').update(f.code_verifier || '').digest('base64url') !== c.q.code_challenge)) return re(400, { error: 'invalid_grant' });
+      const h = b64({ alg: 'RS256', kid: 'r1' }) + '.' + b64({ iss: c.m === 'google' ? 'https://accounts.google.com' : 'https://appleid.apple.com', aud: f.client_id, sub: c.person, nonce: c.q.nonce, iat: P.now() / 1000, exp: P.now() / 1000 + 600, ...P.twist }); return re(200, { id_token: h + '.' + createSign('sha256').update(h).sign(rsa.privateKey, 'base64url'), ...(c.m === 'apple' && { refresh_token: 'refresh-' + c.person }) });
+    } }; return P;
+}
+
+export async function serve({ signIn = true,  stores = true, sandbox = false, limits, proxies = 0, file } = {}) {
   const T = { t: Date.UTC(2026, 11, 22, 9) }, now = () => T.t, ca = authority(), g = fakeGoogle(), db = openDb(file), logs = [], log = (e, d) => logs.push({ e, ...d });
   const apple = stores && createApple({ bundleId: 'com.ararena.game', appId: '123456', allowSandbox: sandbox, roots: [ca.print], now }), google = stores && createGoogle({ packageName: 'com.ararena.game', account: g.account, pushAudience: 'https://api.test/hook', pushEmail: 'push@test', allowSandbox: sandbox, now, fetch: g.fetch });
-  const game = createGame({ db, secret: 'x'.repeat(40), apple: apple || null, google: google || null, now, log }), server = createApp({ game, db, origins: ['https://localhost'], proxies, limits: { create: 1e4, account: 1e4, ip: 1e5, purchase: 1e4, start: 1e4, ...limits }, now, log });
+  const P = fakeProvider(); P.now = now; const game = createGame({ db, origins: ['https://localhost', 'https://play.test'], signIn: signIn ? createSignIn({ publicUrl: 'https://api.test', google: P.google, apple: P.apple, secret: 'x'.repeat(40), now, fetch: P.fetch }) : null, secret: 'x'.repeat(40), apple: apple || null, google: google || null, now, log }), server = createApp({ game, db, origins: ['https://localhost'], proxies, limits: { create: 1e4, account: 1e4, ip: 1e5, purchase: 1e4, start: 1e4, social: 1e4, guess: 1e4, ...limits }, now, log });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + server.address().port;
   const call = async (path, body, who, more = {}) => { const r = await fetch(url + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(who && { authorization: `Bearer ${who.id}.${who.secret}` }), ...more.headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }); return { status: r.status, headers: r.headers, ...(await r.json().catch(() => ({}))) }; };
   let n = 1000; const appleTx = (who, productId, more = {}) => { const id = String(++n); return { transactionId: id, originalTransactionId: id, bundleId: 'com.ararena.game', productId, type: productId.startsWith('lp_') ? 'Consumable' : 'Non-Consumable', quantity: 1, environment: 'Production', inAppOwnershipType: 'PURCHASED', signedDate: T.t, purchaseDate: T.t, appAccountToken: who?.id, ...more }; };
   const notice = (type, tx, more = {}) => ({ signedPayload: jws({ notificationType: type, notificationUUID: randomUUID(), version: '2.0', signedDate: T.t, data: { bundleId: 'com.ararena.game', appAppleId: 123456, environment: 'Production', ...(tx && { signedTransactionInfo: jws(tx, ca) }), ...more.data }, ...more.top }, ca) });
-  return { T, ca, g, db, game, server, url, call, logs, appleTx, notice, join: async profile => call('/v1/accounts', profile ? { profile } : {}), signed: tx => jws(tx, ca),
+  return { P, T, ca, g, db, game, server, url, call, logs, appleTx, notice, join: async profile => call('/v1/accounts', profile ? { profile } : {}), signed: tx => jws(tx, ca),
     ledger: who => db.all('SELECT delta, balance, kind FROM ledger WHERE account = ? ORDER BY id', who.id), rich: (who, lp, xp = 0) => { const a = JSON.parse(db.get('SELECT profile FROM accounts WHERE id = ?', who.id).profile); db.run('UPDATE accounts SET profile = ? WHERE id = ?', JSON.stringify({ ...a, lp, xp }), who.id); },
     close: () => new Promise(r => { server.close(() => { db.close(); r(); }); server.closeAllConnections(); }) };
 }

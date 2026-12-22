@@ -1,6 +1,6 @@
 // The server without the shops: accounts, matches, buying, limits and hostile input.
 import test from 'node:test'; import assert from 'node:assert/strict'; import net from 'node:net'; import { spawn } from 'node:child_process'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import * as E from '../www/js/economy.js'; import { serve } from './helpers/backend.mjs'; import { trusted, IMPORT } from '../server/game.mjs'; import { addressOf } from '../server/limit.mjs'; import { readConfig } from '../server/config.mjs';
+import * as E from '../www/js/economy.js'; import { serve } from './helpers/backend.mjs'; import { trusted, IMPORT } from '../www/js/import.js'; import { addressOf } from '../server/limit.mjs'; import { readConfig } from '../server/config.mjs';
 const run = { mode: 'solo', score: 8750, wave: 7, kills: 34, heads: 6, bosses: 1, gadgets: 4, seconds: 92 };
 const with_ = (o, f) => async () => { const s = await serve(o); try { await f(s); } finally { await s.close(); } };
 

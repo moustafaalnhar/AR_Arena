@@ -77,4 +77,6 @@ With `ALLOW_SANDBOX=1` anyone in your TestFlight or license tester list gets LP 
 - The server is online, backed up, and its address is in `www/js/config.js`.
 - One real purchase and one real refund on each system have been checked from start to end. Nothing in this repository has been tried against the real shops yet.
 - There is a privacy policy page, a support address, and the shop data forms are filled in: anonymous account id, play statistics, purchase history.
-- Decide about sign-in (see BACKEND.md): today a player who deletes the app without a backup loses what they bought.
+- Players can keep their account: the recovery code works at once; Google and Apple sign-in need the settings in BACKEND.md. On iPhone the game shows Google only when Apple is set up too.
+- `docs/PRIVACY.md` is a draft for the privacy policy. Have it checked, above all if children play: Google Play's Families rules and Apple's Kids category add requirements, and many countries ask for a parent's consent.
+- Account deletion is in the game. Google Play also asks for a web page where people can request it.

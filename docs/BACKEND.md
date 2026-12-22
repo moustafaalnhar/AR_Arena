@@ -18,7 +18,7 @@ curl http://127.0.0.1:8787/healthz                  # {"ok":true}
 
 | Name | Needed | Meaning |
 |---|---|---|
-| `TICKET_SECRET` | always | At least 32 random characters. Signs match tickets. Changing it voids tickets that phones still hold, so matches waiting on offline phones are lost. |
+| `TICKET_SECRET` | always | At least 32 random characters. Signs match tickets. **Never change it on a running game:** it also locks the Google and Apple links, so those players could not sign in again, and tickets on offline phones are lost. |
 | `DB_FILE` | | SQLite file, default `ararena.db` in the current folder. |
 | `HOST`, `PORT` | | Default `127.0.0.1` and `8787`. |
 | `TRUST_PROXY` | behind a proxy | How many proxies stand in front, usually `1`. Without it every player seems to have the proxy's address and shares one rate limit. Leave at `0` if there is no proxy, or callers could invent their address. |
@@ -27,6 +27,9 @@ curl http://127.0.0.1:8787/healthz                  # {"ok":true}
 | `GOOGLE_SERVICE_ACCOUNT_JSON` or `GOOGLE_SERVICE_ACCOUNT_FILE` | Android sales | The service account key: its content, or a path to it. |
 | `GOOGLE_PUSH_AUDIENCE` and `GOOGLE_PUSH_EMAIL` | recommended | The audience and the service account of the Pub/Sub push subscription. Set both or neither. |
 | `APPLE_APP_ID` | iPhone sales | The app's numeric Apple ID. Setting it is what turns Apple purchases on. |
+| `PUBLIC_URL` | sign-in | The server's own https address, for example `https://api.example.com`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | An OAuth client of type *Web application*. Its redirect address is `<PUBLIC_URL>/v1/links/callback/google`. |
+| `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_KEY` or `APPLE_KEY_FILE` | Apple sign-in | A Services ID, your team, and a Sign in with Apple key (.p8). Return address `<PUBLIC_URL>/v1/links/callback/apple`. |
 | `ALLOW_SANDBOX` | testing only | `1` also accepts test purchases, which cost nothing. See STORE_SETUP.md. |
 
 Without Google or Apple settings the server refuses that shop's purchases with `unavailable`, and the app keeps its shop closed on that system.
@@ -61,6 +64,10 @@ JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for th
 | `POST /v1/match/finish` | `{ ticket, result }`. Returns the rewards and the next ticket. |
 | `POST /v1/buy`, `/v1/equip` | Spend LP, change equipment |
 | `POST /v1/purchases` | `{ store: "google", product, token }` or `{ store: "apple", jws }` |
+| `POST /v1/links/code`, `/use` | Make a recovery code, use one |
+| `POST /v1/links/begin`, `/finish`, `/drop`, `GET /v1/links/callback/...` | Sign in with Google or Apple |
+| `POST /v1/account/delete` | Delete the account and its data |
+| `POST /v1/social/...`, `/v1/clan`, `/v1/clan/...` | Name, friends, block, report, rankings, clans |
 | `POST /v1/webhooks/google`, `/v1/webhooks/apple` | News from the shops: refunds, reversals, purchases the phone never reported |
 
 ## How the important parts work
@@ -69,11 +76,19 @@ JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for th
 
 **Money and LP.** Each change is one database transaction. Profile rows have a version number, and `ledger` records every LP change with its reason and the new balance: `import`, `match`, `buy`, `purchase`, `refund`, `refund_reversed`, `debt`.
 
-**First import.** A phone may bring its local profile once, when the account is created. That data can be edited by its owner, so it is trusted only up to level 5 and 1,500 LP in total, the most a day of matches can pay. Items and upgrades count at their LP price; the rewards of the kept levels are free. Statistics are cut below the numbers that give the rarer medals. Local purchases are ignored. The limits are in `IMPORT` in `server/game.mjs`. A player who played for long without a server will lose what lies above them, so **turn the server on before the public launch**.
+**First import.** A phone may bring its local profile once, when the account is created. That data can be edited by its owner, so it is trusted only up to level 5 and 1,500 LP in total, the most a day of matches can pay. Items and upgrades count at their LP price; the rewards of the kept levels are free. Statistics are cut below the numbers that give the rarer medals. Local purchases are ignored. The limits are in `IMPORT` in `www/js/import.js`; the text backup uses the same. A player who played for long without a server will lose what lies above them, so **turn the server on before the public launch**.
 
 **Purchases.** One shop transaction pays one account, once, for ever; the row stays in `purchases` even after a refund. Google purchases are looked up in Google's own records and consumed (LP packs) or acknowledged (bundles) only after the player has the goods. Apple receipts are checked by their signature, up to Apple's root certificate, whose fingerprint is fixed in `server/apple.mjs`. A receipt that names another account is refused.
 
 **Refunds.** What the purchase gave is taken back: LP, and items unless the player also earned them by level or bought them in another purchase. If the LP is already spent, the rest is recorded as `debt`. LP never goes below zero. LP earned by playing pays the debt first; newly bought LP is always delivered in full. Every 6 hours the server also reads Google's list of voided purchases, in case a message was lost, and repeats any consume that failed.
+
+**Keeping an account.** A recovery code has 24 characters, is shown once and stored only as a hash. It keeps working until the player makes a new one. Signing in uses the phone's own browser and Google's or Apple's page; we ask for nothing but proof that it is the same person, and store a keyed hash of that. The one-time code that comes back works only on the phone that began, so a link sent to someone else cannot steal an account. Bringing an account to a phone always shuts out the phone that had it before. If both accounts have progress, the player picks one; nothing is mixed.
+
+**Google's scope.** We ask for `openid` alone, so that no e-mail address reaches us. Google's guide says that `profile` or `email` should be added. If Google refuses, set `GOOGLE_SCOPE="openid email"`; the server still ignores the address. Try this once before going live.
+
+**Other players** see a card: made-up id, name, level, medal, clan tag, ranked numbers. New players get a made-up name. Names are checked for length, mixed alphabets, digits that look like phone numbers, web addresses and a small list of rude words in several languages (`server/names.mjs`; have a native speaker check your main languages). Five different reports replace a name and appear in the log as `name_reported`. At most 100 friends and 30 clan members. Rankings can be wrong where players cheat, see below.
+
+**Deleting.** `acct.deleteAccount()` removes the account, ledger, links, friends, clan place, reports and cards at once. Of purchases only a fingerprint of the receipt stays, so that it cannot be used again. Accounts nobody opened for two years are deleted too, unless something was bought. Copies in your backups disappear when those are deleted: keep them no longer than 30 days.
 
 ## What can go wrong, in plain words
 
@@ -83,10 +98,10 @@ JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for th
 | Fake or copied receipts | Checked with Google, or by Apple's signature; one account each | Very little |
 | Buy, spend, then ask for a refund | Refund messages, 6-hourly check, debt | Items bought with the refunded LP stay; the debt is owed in LP |
 | A phone's account key is stolen | Only a hash is on the server; requests need https | The key is in the app's own storage, unprotected on a rooted phone |
-| The player deletes the app or loses the phone | Android and iCloud backups may bring the key back | **Without a backup the account is gone, bought items too**, because accounts are anonymous and a receipt works for one account only. Add sign-in (Google, Apple) before selling seriously. Apple also expects bundles to be restorable, so this can come up in review. |
+| The player deletes the app or loses the phone | Android and iCloud backups may bring the key back | **Without a recovery code or sign-in the account is gone, bought items too**, because a receipt works for one account only. The game should offer a code right after the first purchase. |
 | Too many requests | Limits per address, account and receipt; small bodies; timeouts | A large attack needs a protection service in front |
 | An Apple certificate is withdrawn | Dates, chain and root are checked | The server does not ask Apple's revocation service (OCSP), Apple's own library can |
-| The server is broken into | Nothing can protect the data then | It holds no names, e-mails or cards. Replace the Google key and `TICKET_SECRET`. |
+| The server is broken into | Nothing can protect the data then | It holds no real names, e-mails or cards. Replace the Google key and `TICKET_SECRET`. |
 
 The log is one JSON line per event and never contains secrets or purchase tokens.
 
