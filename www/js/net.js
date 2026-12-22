@@ -1,6 +1,6 @@
 // Room-code multiplayer. The host phone judges; phones talk directly to each other (WebRTC).
 import * as R from './rules.js';
-const PREFIX = 'shuaa-lt1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PREFIX = 'ar-arena-1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 let lib = null;
 const loadLib = () => lib ||= window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).catch(e => { lib = null; throw e; });
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), b => ABC[b % ABC.length]).join('');

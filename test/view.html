@@ -1,0 +1,7 @@
+<body style="margin:0;background:#8a8f92"><script type="module">
+import * as T from '/lib/three.module.min.js'; import * as Gu from '/js/guns.js'; window.T=T;window.Gu=Gu;
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(1100,520);document.body.append(r.domElement);r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+const s=new T.Scene();s.background=new T.Color('#8a8f92');s.add(new T.HemisphereLight('#fff','#8a8378',1.6));const d=new T.DirectionalLight('#fff3e0',3.2);d.position.set(.8,1.6,.6);d.castShadow=true;d.shadow.mapSize.set(2048,2048);Object.assign(d.shadow.camera,{left:-.6,right:.6,top:.6,bottom:-.6,near:.1,far:4});d.shadow.normalBias=.0015;d.shadow.bias=-.0002;s.add(d);
+{const e=new T.Scene();e.background=new T.Color('#5b6064');const p=(c,x,y,z,w,h,k)=>{const o=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)}));o.position.set(x,y,z);o.scale.set(w,h,.2);o.lookAt(0,0,0);e.add(o)};p('#fff',0,6,0,7,7,3.4);p('#ffe2bd',6,2,2,4,6,2.2);p('#bcd3e6',-6,1,1,4,6,1.5);p('#20201e',0,-5,0,12,12,1);s.environment=new T.PMREMGenerator(r).fromScene(e,.03).texture;s.environmentIntensity=.8}
+const cam=new T.PerspectiveCamera(30,1100/520,.01,20);let cur;window.scene=s;window.setObj=o=>{cur&&s.remove(cur);cur=o;s.add(o)};window.shot=(p,t,fov=30)=>{cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(...p);cam.lookAt(...t);r.render(s,cam)};window.ready=1;
+</script></body>

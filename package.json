@@ -1,6 +1,6 @@
 {
-  "name": "shuaa",
-  "version": "0.1.0",
+  "name": "ar-arena",
+  "version": "0.2.0",
   "description": "AR laser tag for Android, iPhone and the web",
   "scripts": {
     "test": "node --test test/*.mjs",
@@ -21,8 +21,7 @@
     "@tensorflow/tfjs": "^4.22.0",
     "peer": "^1.0.2",
     "peerjs": "^1.5.5",
-    "three": "^0.180.0",
-    "three-mesh-bvh": "^0.9.1"
+    "three": "^0.180.0"
   },
   "type": "module",
   "private": true

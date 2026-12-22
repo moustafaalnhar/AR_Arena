@@ -1,11 +1,11 @@
 // 3D layer drawn over the live camera: drones, shots, effects and the weapon in your hands. The real world is always the scene.
 import * as T from '../lib/three.module.min.js';
-import { gun, gunMat } from './guns.js';
+import { gun } from './guns.js'; import { ViewModel } from './viewmodel.js';
 const V = T.Vector3, rand = (a, b) => a + Math.random() * (b - a), D = Math.PI / 180;
 export const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .03, 200);
 export let renderer;
 const field = new T.Group(), rig = new T.Group(); scene.add(field, camera); camera.add(rig);
-const hemi = new T.HemisphereLight('#ffffff', '#8a8378', 1.7), sun = new T.DirectionalLight('#fff3e0', 2.6); sun.position.set(3, 8, 4); scene.add(hemi, sun);
+const hemi = new T.HemisphereLight('#dfe9f5', '#8d7a66', 1.6), sun = new T.DirectionalLight('#fff0d8', 2.9); sun.position.set(3, 8, 4); scene.add(hemi, sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -.55, right: .55, top: .55, bottom: -.55, near: .1, far: 3 }); sun.shadow.bias = -.0003; sun.shadow.normalBias = .0016; const sunDir = new V(-.42, .86, .5).normalize();
 const flashLight = new T.PointLight('#ffb45a', 0, 4); rig.add(flashLight);
 const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .5, metalness: .55, ...o });
 const glow = c => new T.MeshBasicMaterial({ color: c });
@@ -16,14 +16,14 @@ const hull = (p, pts, w, m, at = [0, 0, 0], bevel = .03) => { const s = new T.Sh
 
 export function initRenderer(canvas) {
   renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   {                                                                  // soft studio reflections, so metal looks like metal
     const e = new T.Scene(), put = (c, x, y, z, w, h, k) => { const o = new T.Mesh(G.box, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); o.scale.set(w, h, .2); o.lookAt(0, 0, 0); e.add(o); }; e.background = new T.Color('#4a4e52'); put('#ffffff', 0, 6, 0, 7, 7, 3.4); put('#ffe2bd', 6, 2, 2, 4, 6, 2.2); put('#bcd3e6', -6, 1, 1, 4, 6, 1.5); put('#20201e', 0, -5, 0, 12, 12, 1);
     const g = new T.PMREMGenerator(renderer); scene.environment = g.fromScene(e, .03).texture; scene.environmentIntensity = .75; g.dispose();
   }
   resize(); addEventListener('resize', resize);
 }
-export function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; setZoom(zoom); }
+export function resize() { const w = innerWidth + 28, h = innerHeight + 28; renderer.setSize(w, h, false); camera.aspect = w / h; setZoom(zoom); }
 let zoom = 1; export function setZoom(z) { zoom = z; const base = innerWidth > innerHeight ? 46 : 62; camera.fov = 2 * Math.atan(Math.tan(base * D / 2) / z) / D; camera.updateProjectionMatrix(); }
 
 /* Light the 3D objects like the real place: brightness and tint come from the camera picture */
@@ -36,29 +36,36 @@ export function matchLight(video) {
 }
 
 /* Weapon in hand */
-let held = null, cfg = { id: 'rifle', camo: 0 }; const hand = new T.Group(); rig.add(hand); const kick = { v: 0 }; let ads = 0, adsOn = false, reload = null, swapT = 0, sway = 0; const prev = new T.Quaternion(), lag = { x: 0, y: 0 };
+let vm = null, cfg = { id: 'rifle', camo: 0 }; const hand = new T.Group(); rig.add(hand); let ads = 0, adsOn = false, swapT = 0, sway = 0; const prev = new T.Quaternion(), lag = { x: 0, y: 0 };
 const flash = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64); for (let i = 0; i < 9; i++) { x.rotate(.698 + (i % 2) * .1); const g = x.createLinearGradient(0, 0, 60, 0); g.addColorStop(0, '#fffbe0'); g.addColorStop(.4, '#ffc04acc'); g.addColorStop(1, '#ff6a0000'); x.fillStyle = g; x.beginPath(); x.moveTo(0, -9); x.lineTo(34 + (i % 3) * 13, 0); x.lineTo(0, 9); x.fill(); } const g = x.createRadialGradient(0, 0, 0, 0, 0, 30); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#ffd98acc'); g.addColorStop(1, '#ff900000'); x.fillStyle = g; x.fillRect(-64, -64, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const o = new T.Sprite(new T.SpriteMaterial({ map: t, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); o.visible = false; return o; })(); rig.add(flash); let flashT = 0;
-export function equip(id, camo, quick) { cfg = { id, camo }; hand.clear(); held = gun(id, camo, true); hand.add(held); reload = null; swapT = quick ? 0 : 1; }
-export const setAds = v => adsOn = v, startReload = ms => { reload = { t: 0, len: ms / 1000 }; };
+export function equip(id, camo, quick) { cfg = { id, camo }; hand.clear(); vm = new ViewModel(id, camo); hand.add(vm.g); swapT = quick ? 0 : 1; }
+export const setAds = v => adsOn = v, startReload = (ms, need) => vm.reload(ms / 1000, need), reloadPose = () => !!vm.rel;
 export const showBlaster = v => rig.visible = v;
-const muzzlePos = () => held.userData.muzzle.getWorldPosition(new V());
+const muzzlePos = () => vm.u.muzzle.getWorldPosition(new V());
 let hideG = false; export const hideGun = v => hideG = v;
-const HIP = { rifle: [.115, -.165, -.27], smg: [.105, -.155, -.3], shotgun: [.115, -.16, -.26], sniper: [.115, -.175, -.27], lmg: [.125, -.175, -.27], pistol: [.085, -.15, -.42] };
+const HIP = { rifle: [.098, -.158, -.3], smg: [.095, -.15, -.32], shotgun: [.1, -.155, -.3], sniper: [.1, -.17, -.3], lmg: [.108, -.168, -.3], pistol: [.055, -.145, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, pistol: -.42 };
 function handStep(dt) {
-  if (!held) return; const u = held.userData; ads += ((adsOn && !reload ? 1 : 0) - ads) * Math.min(1, dt * 14); kick.v = Math.max(0, kick.v - dt * 9); swapT = Math.max(0, swapT - dt * 3.2); sway += dt;
-  const dq = prev.clone().invert().multiply(camera.quaternion); prev.copy(camera.quaternion); lag.x += (Math.max(-.05, Math.min(.05, dq.y * 1.2)) - lag.x) * Math.min(1, dt * 9); lag.y += (Math.max(-.05, Math.min(.05, dq.x * 1.2)) - lag.y) * Math.min(1, dt * 9);
-  const wide = camera.aspect > 1, h = HIP[cfg.id], z = cfg.id === 'pistol' ? -.38 : -.31, m = (a, b) => a + (b - a) * ads, calm = 1 - ads * .85, narrow = Math.min(1, camera.aspect * .5 + .55);
-  let px = m(h[0] * narrow, 0) + lag.x * calm, py = m(h[1] - (wide ? .012 : 0), -u.sight) + Math.sin(sway * 1.7) * .0016 * calm - lag.y * calm, pz = m(h[2] - (wide ? .13 : 0), z) + kick.v * .035, rx = kick.v * .05 * (1 - ads * .75) - swapT * .9, ry = m(.045, 0), rz = lag.x * calm;
-  if (reload) { reload.t += dt; const k = reload.t / reload.len, e = Math.sin(Math.min(1, k) * Math.PI), out = k > .16 && k < .62; rx -= e * .1; rz -= e * .5; ry += e * .22; py -= e * .015; if (u.mag) { u.mag.position.y = out ? -Math.min(.25, Math.min((k - .16), (.62 - k)) * 1.6) : 0; u.mag.visible = !(k > .32 && k < .42); } if (u.lh) u.lh.position.y = (u.lh.userData.y ??= u.lh.position.y) - (out ? Math.min(.2, Math.min(k - .16, .62 - k) * 1.5) : 0); if (k >= 1) { reload = null; if (u.mag) { u.mag.position.y = 0; u.mag.visible = true; } if (u.lh) u.lh.position.y = u.lh.userData.y; } }
-  if (u.slide) u.slide.position.z = Math.min(1, kick.v * 1.4) * .03; if (u.pump) u.pump.position.z = kick.v > .05 && kick.v < .6 ? .06 : 0;
-  hand.position.set(px, py - swapT * .2, pz); hand.rotation.set(rx, ry, rz);
+  if (!vm) return; const u = vm.u, k = vm.step(dt); ads += ((adsOn && !vm.rel ? 1 : 0) - ads) * Math.min(1, dt * 13); swapT = Math.max(0, swapT - dt * 2.6); sway += dt;
+  const dq = prev.clone().invert().multiply(camera.quaternion); prev.copy(camera.quaternion); lag.x += (Math.max(-.06, Math.min(.06, dq.y * 1.3)) - lag.x) * Math.min(1, dt * 8); lag.y += (Math.max(-.06, Math.min(.06, dq.x * 1.3)) - lag.y) * Math.min(1, dt * 8);
+  const wide = camera.aspect > 1, h = HIP[cfg.id], m = (a, b) => a + (b - a) * ads, calm = 1 - ads * .9, rc = 1 - ads * .7, narrow = Math.min(1, camera.aspect * .5 + .6), br = Math.sin(sway * 1.5), e = swapT * swapT * (3 - 2 * swapT);
+  hand.position.set(m(h[0] * narrow, 0) + lag.x * calm + k.x * calm + Math.cos(sway * .75) * .0012 * calm, m(h[1] - (wide ? .006 : 0), -u.sight) + br * .0019 * calm - lag.y * calm + k.y * rc - e * .24, m(h[2] - (wide ? .1 : 0), ADSZ[cfg.id]) + k.z * (1 - ads * .35) + e * .05);
+  hand.rotation.set(k.rx * rc + br * .003 * calm - lag.y * .5 * calm - e * .75, m(.055, 0) + k.ry + lag.x * .8 * calm + e * .35, k.rz * rc + lag.x * 1.4 * calm - e * .25);
   hand.visible = !hideG; flashT -= dt; flash.visible = flashT > 0 && !hideG; flashLight.intensity = flashT > 0 ? 3 : 0;
+  const c = aim().clone().multiplyScalar(.36).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.4);
+}
+let rt = null; const thumbs = {};
+export function thumb(id, camo) {                                        // side-view picture for the menus and the ammo card, in the same light as the game
+  const key = id + camo; if (thumbs[key]) return thumbs[key]; const W = 460, H = 190; rt ||= new T.WebGLRenderTarget(W, H, { samples: 4, type: T.UnsignedByteType });
+  const s = new T.Scene(), g = gun(id, camo); g.rotation.y = -Math.PI / 2; s.environment = scene.environment; s.environmentIntensity = 1.5; const d = new T.DirectionalLight('#fff', 5); d.position.set(-.5, 1, 1.5); s.add(g, d, new T.HemisphereLight('#fff', '#999', 2.4));
+  const b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()), k = Math.max(z.x / W, z.y / H) * 1.06, cam = new T.OrthographicCamera(-W / 2 * k, W / 2 * k, H / 2 * k, -H / 2 * k, .1, 10); cam.position.set(c.x, c.y, 3); s.updateMatrixWorld(true);
+  renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(s, cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = ((H - 1 - j) * W + i) * 4, q = (j * W + i) * 4, al = px[o + 3]; for (let n = 0; n < 3; n++) im.data[q + n] = al ? 255 * Math.min(1, px[o + n] / al * 1.25) ** .4545 : 0; im.data[q + 3] = al; } x.putImageData(im, 0, 0); g.traverse(o => o.geometry?.dispose()); return thumbs[key] = cv.toDataURL();
 }
 /* Weapon on display in the menu */
 const stand = new T.Group(); stand.visible = false; camera.add(stand);
 export function display(id, camo) { stand.clear(); const g = gun(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); w.userData.len = b.max.z - b.min.z; stand.add(w); }
 export const showDisplay = v => stand.visible = v;
-function standStep(dt) { if (!stand.visible || !stand.children[0]) return; const w = stand.children[0], wide = camera.aspect > 1; w.rotation.y = Math.PI / 2 + Math.sin(sway += dt) * .32; w.rotation.x = .02; const half = Math.tan(camera.fov * D / 2) * 1.2; stand.position.set(wide ? -half / 1.2 * camera.aspect * .57 : 0, wide ? .02 : half * .4, -1.2); stand.scale.setScalar(half * 2 * camera.aspect * (wide ? .32 : .84) / w.userData.len); }
+function standStep(dt) { if (!stand.visible || !stand.children[0]) return; { const c = aim().clone().multiplyScalar(1.2).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.6); } const w = stand.children[0], wide = camera.aspect > 1; w.rotation.y = Math.PI / 2 + Math.sin(sway += dt) * .32; w.rotation.x = .02; const half = Math.tan(camera.fov * D / 2) * 1.2; stand.position.set(wide ? -half / 1.2 * camera.aspect * .57 : 0, wide ? .02 : half * .4, -1.2); stand.scale.setScalar(half * 2 * camera.aspect * (wide ? .32 : .84) / w.userData.len); }
 
 /* Drones */
 export const KINDS = {
@@ -69,7 +76,8 @@ export const KINDS = {
 };
 function rotor(g, x, y, z, r, tilt = 0) { const o = new T.Group(); o.position.set(x, y, z); o.rotation.z = tilt; add(o, G.ring, M.dark, [r, r, r * 1.2], [0, 0, 0], [Math.PI / 2, 0, 0]); add(o, G.cyl, M.steel, [r * .16, r * .34, r * .16]); add(o, G.box, M.dark, [r * 1.9, r * .05, r * .06], [0, -r * .06, 0]); const b = new T.Group(); b.position.y = r * .1; for (let i = 0; i < 3; i++) { const q = new T.Group(); q.rotation.y = i * 2.094; add(q, G.box, M.dark, [r * .86, r * .02, r * .13], [r * .46, 0, 0], [.25, 0, 0]); b.add(q); } add(b, G.disc, M.blade, r * .93, [0, 0, 0], [-Math.PI / 2, 0, 0]); o.add(b); g.add(o); (g.userData.rotors ||= []).push(b); }
 const arm = (g, x, z, t) => { const l = Math.hypot(x, z); add(g, G.box, M.dark, [t, t * .7, l], [x / 2, 0, z / 2], [0, Math.atan2(x, z), 0]); };
-function sensor(g, eye, r, y, z) { add(g, G.cyl, M.dark, [r * 1.5, r * .5, r * 1.5], [0, y + r * 1.25, z]); add(g, G.ball, M.steel, r * 1.25, [0, y, z]); add(g, G.cyl, M.hole, [r * .8, r * .6, r * .8], [0, y, z + r * .98], [Math.PI / 2, 0, 0]); add(g, G.ball, eye, r * .58, [0, y, z + r * 1.05]); }
+const halo = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#ffffff'); q.addColorStop(.25, '#ffffff70'); q.addColorStop(1, '#ffffff00'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+function sensor(g, eye, r, y, z) { const h = new T.Sprite(new T.SpriteMaterial({ map: halo, color: '#ff3a22', blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .75 })); h.scale.setScalar(r * 5); h.position.set(0, y, z + r * 1.7); g.add(h); add(g, G.cyl, M.dark, [r * 1.5, r * .5, r * 1.5], [0, y + r * 1.25, z]); add(g, G.ball, M.steel, r * 1.25, [0, y, z]); add(g, G.cyl, M.hole, [r * .8, r * .6, r * .8], [0, y, z + r * .98], [Math.PI / 2, 0, 0]); add(g, G.ball, eye, r * .58, [0, y, z + r * 1.05]); }
 function barrel(g, x, y, z, r, l) { add(g, G.cyl, M.steel, [r, l, r], [x, y, z + l / 2], [Math.PI / 2, 0, 0]); add(g, G.cyl, M.dark, [r * 1.5, l * .22, r * 1.5], [x, y, z + l * .95], [Math.PI / 2, 0, 0]); add(g, G.cyl, M.hole, [r * .8, .01, r * .8], [x, y, z + l * 1.064], [Math.PI / 2, 0, 0]); }
 function model(kind) {                                                // nose points at +z, toward the player
   const g = new T.Group(), eye = glow('#ff2a1a'), k = KINDS[kind].r; g.userData.eye = eye;
@@ -115,18 +123,19 @@ export const stunAll = s => drones.forEach(d => { d.stun = s; d.wind = 0; });
 function explode(d) {
   const p = d.o.position.clone(), k = KINDS[d.kind].r;
   fireball(p, k); burst(p, '#ffb050', 18, 3 * k + 1.5); burst(p, '#33302c', 12, 2 * k + 1);
-  [...d.o.children].forEach(c => { const w = c.getWorldPosition(new V()); c.removeFromParent(); c.position.copy(w); field.add(c); fx.push({ o: c, v: w.clone().sub(p).multiplyScalar(4).add(new V(rand(-1.5, 1.5), rand(1, 4), rand(-1.5, 1.5))), w: rand(-6, 6), life: 1.1, t: 1.1, g: 7, s: c.scale.clone() }); });
+  [...d.o.children].forEach(c => { if (c.isSprite) { c.removeFromParent(); return; } const w = c.getWorldPosition(new V()); c.removeFromParent(); c.position.copy(w); field.add(c); fx.push({ o: c, v: w.clone().sub(p).multiplyScalar(4).add(new V(rand(-1.5, 1.5), rand(1, 4), rand(-1.5, 1.5))), w: rand(-6, 6), life: 1.1, t: 1.1, g: 7, s: c.scale.clone() }); });
   drop(drones, d);
 }
 const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 30, R = 14 + r() * 18, px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, '#ffffff38'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } return new T.CanvasTexture(c); })();
 function puff(p, col, size, life, v, add) { const o = new T.Sprite(new T.SpriteMaterial({ map: puffTex, color: col, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, rotation: Math.random() * 6 })); o.position.copy(p); field.add(o); fx.push({ o, v, life, t: life, puff: size }); }
 function fireball(p, k) { const j = s => new V(rand(-s, s), rand(-s, s), rand(-s, s)); for (let i = 0; i < 5; i++) puff(p.clone().add(j(k * .4)), '#ff9a3a', k * 3.2, .38, j(k), true); puff(p, '#fff1c8', k * 4, .2, new V(), true); for (let i = 0; i < 6; i++) puff(p.clone().add(j(k * .6)), i % 2 ? '#2f2d2b' : '#57534e', k * 3.4, rand(.9, 1.5), j(k * .7).add(new V(0, .8, 0))); }
 export function burst(p, col, n, v) { const m = glow(col); for (let i = 0; i < n; i++) { const o = new T.Mesh(G.box, m), s = rand(.03, .09); o.scale.setScalar(s); o.position.copy(p); field.add(o); fx.push({ o, v: new V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(v * 2.2), w: 4, life: .5, t: .5, g: 2, s: o.scale.clone() }); } }
-export function shot(to, heavy, rocket) {                                // tracer, muzzle flash, smoke and an ejected case
+const caseM = { brass: new T.MeshStandardMaterial({ color: '#c08f3e', roughness: .35, metalness: 1 }), shell: new T.MeshStandardMaterial({ color: '#8f1d16', roughness: .6 }) };
+export function shot(to, heavy, rocket, last) {                                // tracer, muzzle flash, smoke and an ejected case
   const a = ads > .85 ? new V(0, -.05, -.5).applyQuaternion(camera.quaternion) : muzzlePos(), b = to || aim().clone().multiplyScalar(40), l = a.distanceTo(b), o = new T.Group();
   add(o, G.cyl, new T.MeshBasicMaterial({ color: rocket ? '#ff9a4a' : '#ffd79a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [rocket ? .05 : .006, l, rocket ? .05 : .006]); o.position.copy(a).lerp(b, .5); o.quaternion.setFromUnitVectors(new V(0, 1, 0), b.clone().sub(a).normalize()); field.add(o); fx.push({ o, life: rocket ? .3 : .07, t: rocket ? .3 : .07, beam: true });
-  kick.v = Math.min(1.4, kick.v * .4 + (heavy ? 1.2 : .62)); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.scale.setScalar(heavy ? .34 : .2); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .045; puff(muzzlePos(), '#b9b4ab', .16, .35, aim().clone().multiplyScalar(.6));
-  if (!rocket) { const c = new T.Mesh(G.cyl, gunMat.brass); c.scale.set(.0045, .02, .0045); held.userData.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
+  vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.scale.setScalar(heavy ? .34 : .2); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .045; puff(muzzlePos(), '#b9b4ab', .16, .35, aim().clone().multiplyScalar(.6));
+  if (!rocket && cfg.id !== 'sniper') { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
 }
 const Z = new V();
 export function step(dt, live, onStrike) {
@@ -176,3 +185,14 @@ export function applyDrag() { if (!look.sensor) { e.set(look.pitch, look.yaw, 0,
 // Bearing and distance of every drone, for the radar.
 export const blips = () => { const f = aim(), y = Math.atan2(f.x, -f.z); return drones.map(d => ({ a: d.yaw - y, d: d.dist, big: d.kind === 'boss' || d.kind === 'stomper' })); };
 export const onTarget = s => { aim(); return drones.some(d => off(d.o.position, KINDS[d.kind].r) < s * .3 * D); };
+export const vmRef = () => vm;
+// Impact shake moves the camera picture and the 3D layer together, so virtual objects stay locked to the real scene.
+let trauma = 0; export const shake = v => trauma = Math.min(1, trauma + v);
+export function shakeStep(dt, els) { if (trauma <= 0) return; trauma = Math.max(0, trauma - dt * 2.4); const k = trauma * trauma, a = performance.now() / 1000, x = Math.sin(a * 71) * k * 15, y = Math.sin(a * 93 + 1) * k * 13; els.forEach(e => { e.style.translate = trauma ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : ''; }); }
+// Keeps the game smooth on weaker phones: watches the frame time and lowers resolution, then shadows, when it stays slow.
+let level = 0, slow = 0, seen = 0;
+export function adapt(dt) {
+  if (++seen < 40 || level > 2) return; slow += ((dt > .03 ? 1 : 0) - slow) * .03; if (slow < .75) return; level++; slow = 0; seen = 0;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.4, 1, .7][level])); if (level > 1) { sun.castShadow = false; } resize();
+}
+export const quality = () => level;

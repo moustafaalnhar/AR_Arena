@@ -1,4 +1,4 @@
-package com.shuaa.lasertag;
+package com.ararena.game;
 
 import com.getcapacitor.BridgeActivity;
 

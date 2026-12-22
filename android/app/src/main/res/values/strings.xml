@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Shuaa</string>
-    <string name="title_activity_main">Shuaa</string>
-    <string name="package_name">com.shuaa.lasertag</string>
-    <string name="custom_url_scheme">com.shuaa.lasertag</string>
+    <string name="app_name">AR Arena</string>
+    <string name="title_activity_main">AR Arena</string>
+    <string name="package_name">com.ararena.game</string>
+    <string name="custom_url_scheme">com.ararena.game</string>
 </resources>

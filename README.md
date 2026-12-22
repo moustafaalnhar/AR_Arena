@@ -1,4 +1,4 @@
-# Shuaa (شعاع): AR laser tag
+# AR Arena: AR laser tag
 
 One game, three outputs: Android app, iPhone app, and a web build that runs in Safari and Chrome.
 
@@ -6,10 +6,10 @@ One game, three outputs: Android app, iPhone app, and a web build that runs in S
 
 1. Create a GitHub repository and push this folder to its `main` branch.
 2. In the repository: Settings > Pages > Source: **GitHub Actions**.
-3. Open Actions > Build Shuaa. When it finishes:
-   - `Shuaa-android` contains the APK. Each build has a new debug key, so uninstall the old app before installing a new one.
+3. Open Actions > Build AR Arena. When it finishes:
+   - `AR-Arena-android` contains the APK. Each build has a new debug key, so uninstall the old app before installing a new one.
    - The `web` job shows a link. Open it on any phone, allow camera and motion, and play, matches included.
-   - `Shuaa-ios-unsigned` must be signed with an Apple developer account before an iPhone will install it.
+   - `AR-Arena-ios-unsigned` must be signed with an Apple developer account before an iPhone will install it.
 
 On a computer with Android Studio: `npm install`, `npx cap sync`, `npx cap open android`. On a Mac with Xcode: `npx cap open ios`.
 
@@ -21,7 +21,8 @@ On a computer with Android Studio: `npm install`, `npx cap sync`, `npx cap open 
 | `vision.js` | Finds a person under the crosshair with MoveNet, on the phone. Tells players apart by shirt colour. |
 | `net.js` | Rooms. The host phone judges every hit; phones talk directly over WebRTC. |
 | `world.js` | Drones, shots, explosions and the weapon in hand, drawn over the live camera and lit to match it. |
-| `guns.js` | The six weapon models and the camos. |
+| `guns.js` | The six weapon models, surfaces and camos. |
+| `hands.js`, `viewmodel.js`, `grips.js` | Gloved hands, reloads, bolt and slide action, recoil, and where the fingers sit on each gun. |
 | `main.js` | Screens, controls, drone waves, HUD. |
 | `i18n.js` | English and Arabic text. |
 
@@ -35,4 +36,4 @@ Rooms are introduced through the free public PeerJS server, so starting a match 
 
 ## Licences
 
-MoveNet and TensorFlow.js: Apache 2.0. three.js, PeerJS and Capacitor: MIT. Changa font: OFL. Art and sounds are made in code for this game.
+MoveNet and TensorFlow.js: Apache 2.0. Hand mesh: WebXR Input Profiles, Copyright (c) 2019 Amazon, MIT (text in `www/lib/HAND-LICENSE.txt`). three.js, PeerJS and Capacitor: MIT. Changa font: OFL. Art and sounds are made in code for this game.

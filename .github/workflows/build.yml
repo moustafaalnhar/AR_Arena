@@ -1,4 +1,4 @@
-name: Build Shuaa
+name: Build AR Arena
 on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: read, pages: write, id-token: write }
 jobs:
@@ -15,9 +15,9 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci && npx cap sync android
-      - run: cd android && bash ./gradlew assembleDebug --no-daemon
+      - run: cd android && bash ./gradlew assembleDebug --no-daemon && mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/AR-Arena.apk
       - uses: actions/upload-artifact@v4
-        with: { name: Shuaa-android, path: android/app/build/outputs/apk/debug/app-debug.apk }
+        with: { name: AR-Arena-android, path: android/app/build/outputs/apk/debug/AR-Arena.apk }
   ios:
     needs: test
     runs-on: macos-latest
@@ -27,9 +27,9 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci && npx cap sync ios
       - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-      - run: mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ && zip -qry Shuaa-unsigned.ipa Payload
+      - run: mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/ && zip -qry AR-Arena-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: Shuaa-ios-unsigned, path: Shuaa-unsigned.ipa }
+        with: { name: AR-Arena-ios-unsigned, path: AR-Arena-unsigned.ipa }
   web:
     needs: test
     runs-on: ubuntu-latest
