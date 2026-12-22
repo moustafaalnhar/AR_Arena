@@ -1,0 +1,5 @@
+// Lets the web build open without internet after the first visit (drone waves and target range).
+const C = 'shuaa-2', F = ['./', 'index.html', 'manifest.json', 'icon.png', ...['main', 'world', 'guns', 'vision', 'net', 'rules', 'i18n', 'audio'].map(f => `js/${f}.js`), ...['three.module.min.js', 'three.core.min.js', 'tf.min.js', 'movenet.js', 'peerjs.min.js', 'changa-latin-wght-normal.woff2', 'changa-arabic-wght-normal.woff2'].map(f => 'lib/' + f)];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => { if (e.request.method === 'GET' && new URL(e.request.url).origin === location.origin) e.respondWith(fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(C).then(c => c.put(e.request, k)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }))); });

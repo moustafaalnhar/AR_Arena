@@ -1,0 +1,29 @@
+{
+  "name": "shuaa",
+  "version": "0.1.0",
+  "description": "AR laser tag for Android, iPhone and the web",
+  "scripts": {
+    "test": "node --test test/*.mjs",
+    "sync": "cap sync"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@fontsource-variable/changa": "^5.3.1",
+    "@tensorflow/tfjs": "^4.22.0",
+    "peer": "^1.0.2",
+    "peerjs": "^1.5.5",
+    "three": "^0.180.0",
+    "three-mesh-bvh": "^0.9.1"
+  },
+  "type": "module",
+  "private": true
+}

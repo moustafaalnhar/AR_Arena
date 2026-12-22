@@ -1,0 +1,6 @@
+node_modules/
+build/
+android/app/build/
+android/.gradle/
+*.ipa
+__pycache__/

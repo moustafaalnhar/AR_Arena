@@ -1,0 +1,38 @@
+# Shuaa (شعاع): AR laser tag
+
+One game, three outputs: Android app, iPhone app, and a web build that runs in Safari and Chrome.
+
+## Build it (no Mac or Android Studio needed)
+
+1. Create a GitHub repository and push this folder to its `main` branch.
+2. In the repository: Settings > Pages > Source: **GitHub Actions**.
+3. Open Actions > Build Shuaa. When it finishes:
+   - `Shuaa-android` contains the APK. Each build has a new debug key, so uninstall the old app before installing a new one.
+   - The `web` job shows a link. Open it on any phone, allow camera and motion, and play, matches included.
+   - `Shuaa-ios-unsigned` must be signed with an Apple developer account before an iPhone will install it.
+
+On a computer with Android Studio: `npm install`, `npx cap sync`, `npx cap open android`. On a Mac with Xcode: `npx cap open ios`.
+
+## How it works
+
+| File in `www/js` | Job |
+|---|---|
+| `rules.js` | Damage, gadgets, match types and winners. Change balance here. `npm test` checks it. |
+| `vision.js` | Finds a person under the crosshair with MoveNet, on the phone. Tells players apart by shirt colour. |
+| `net.js` | Rooms. The host phone judges every hit; phones talk directly over WebRTC. |
+| `world.js` | Drones, shots, explosions and the weapon in hand, drawn over the live camera and lit to match it. |
+| `guns.js` | The six weapon models and the camos. |
+| `main.js` | Screens, controls, drone waves, HUD. |
+| `i18n.js` | English and Arabic text. |
+
+There is no player limit in the game. Every phone connects to the host phone, so the real ceiling is the host's phone and Wi-Fi: use the strongest phone as host. For very large events, move `net.js` hosting to a small server; `rules.js` already runs in Node unchanged.
+
+Rooms are introduced through the free public PeerJS server, so starting a match needs internet. For a public release, run your own (`npm i peer`) and a TURN server for players on different mobile networks, and set `window.SHUAA_PEER` in `index.html`.
+
+## Tests
+
+`npm test` covers the rules. `test/match.py` plays real two- and three-browser matches and `test/shots.py` plays the drone waves; both need Python Playwright and Chrome. `match.py` expects camera clips at `/tmp/camA.mjpeg`, `camB` and `camC`.
+
+## Licences
+
+MoveNet and TensorFlow.js: Apache 2.0. three.js, PeerJS and Capacitor: MIT. Changa font: OFL. Art and sounds are made in code for this game.
