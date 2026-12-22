@@ -196,3 +196,4 @@ export function adapt(dt) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.4, 1, .7][level])); if (level > 1) { sun.castShadow = false; } resize();
 }
 export const quality = () => level;
+export const setRecoil = v => { if (vm) vm.recoil = v; };              // 1 = stock weapon, lower = steadier

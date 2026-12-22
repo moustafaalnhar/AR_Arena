@@ -1,0 +1,95 @@
+// The whole economy in one place. Pure logic with no browser or server code: the game uses it to show prices,
+// the server uses the same file to decide what a player really gets. Change balance here.
+//   XP          only ever goes up; it sets the player's level.
+//   LP          level points, the one currency: earned by playing and levelling, or bought in the store.
+import { WEAPONS, PRIMARY, SIDEARM } from './rules.js';
+
+export const VERSION = 1, START_WEAPON = 'rifle', START_SKIN = 'black';
+export const WEAPON_SHOP = { rifle: { lp: 0, level: 1 }, smg: { lp: 600, level: 2 }, shotgun: { lp: 1200, level: 4 }, lmg: { lp: 2500, level: 7 }, sniper: { lp: 4000, level: 10 }, pistol: { lp: 0, level: 1 } };
+// Reaching `level` is needed to buy with LP. Real-money bundles skip the level gate.
+export const SKINS = {
+  black:   { rarity: 'common',    lp: 0,    level: 1 }, desert: { rarity: 'common', lp: 200, level: 1 }, wood: { rarity: 'common', lp: 200, level: 1 }, urban: { rarity: 'common', lp: 250, level: 2 }, arctic: { rarity: 'common', lp: 250, level: 2 },
+  digital: { rarity: 'rare',      lp: 500,  level: 3 }, carbon: { rarity: 'rare', lp: 600, level: 4 }, tiger: { rarity: 'rare', lp: 700, level: 5 }, crimson: { rarity: 'rare', lp: 700, level: 6 },
+  mosaic:  { rarity: 'epic',      lp: 1400, level: 8 }, babil: { rarity: 'epic', lp: 1600, level: 10 }, damascus: { rarity: 'epic', lp: 1600, level: 12 },
+  circuit: { rarity: 'legendary', lp: 3000, level: 15 }, gold: { rarity: 'legendary', lp: 3500, level: 18 },
+};
+// Upgrades change ammunition, reload time and steadiness, never damage, so a paying player cannot out-damage anyone.
+export const UPGRADES = { mag: { max: 5, step: .10 }, reload: { max: 5, step: .06 }, steady: { max: 5, step: .07 } };
+export const UPGRADE_LP = [150, 300, 600, 1000, 1600];
+// Earned medals come from play and are never sold; the rest are decorations bought with LP.
+export const MEDALS = {
+  first_blood: { earn: ['kills', 1] }, hunter: { earn: ['kills', 100] }, ace: { earn: ['kills', 1000] }, wave10: { earn: ['bestWave', 10] }, wave20: { earn: ['bestWave', 20] }, bossbane: { earn: ['bosses', 10] }, champion: { earn: ['wins', 10] }, headhunter: { earn: ['heads', 50] }, veteran: { earn: ['matches', 100] },
+  falcon: { lp: 400, level: 3 }, lion: { lp: 800, level: 6 }, palm: { lp: 1200, level: 9 }, crown: { lp: 2500, level: 14 },
+};
+// Real-money products. `id` is the product id in Google Play and App Store Connect. The game always shows the price the store returns.
+export const PRODUCTS = {
+  lp_500:  { type: 'consumable', give: { lp: 500 }, usd: .99 }, lp_1200: { type: 'consumable', give: { lp: 1200 }, usd: 1.99 }, lp_3300: { type: 'consumable', give: { lp: 3300 }, usd: 4.99 }, lp_7000: { type: 'consumable', give: { lp: 7000 }, usd: 9.99 },
+  bundle_smg:    { type: 'once', give: { weapons: ['smg'], skins: ['arctic'], lp: 200 }, usd: 1.99 },
+  bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 300 }, usd: 4.99 },
+  bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 300 }, usd: 4.99 },
+  skins_epic:    { type: 'once', give: { skins: ['mosaic', 'babil', 'damascus'] }, usd: 4.99 },
+};
+export const MAX_LEVEL = 60, DAILY_LP_CAP = 1500;
+// Level n needs 250·(n-1)·n XP in total: 500, 1500, 3000, 5000 ...
+export const xpFor = n => 250 * (n - 1) * n;
+export const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xp >= xpFor(n + 1)) n++; return n; };
+export const levelProgress = xp => { const n = levelOf(xp); return n >= MAX_LEVEL ? 1 : (xp - xpFor(n)) / (xpFor(n + 1) - xpFor(n)); };
+// What reaching a level gives.
+export function levelReward(n) { const r = { lp: n % 5 ? 100 : 300 }; const s = { 3: 'desert', 6: 'urban', 12: 'tiger', 20: 'babil', 30: 'circuit' }[n]; if (s) r.skins = [s]; const w = { 5: 'smg', 11: 'shotgun' }[n]; if (w) r.weapons = [w]; return r; }
+export const MISSIONS = {                                              // three are active each day, the same for everyone
+  kills30: { stat: 'kills', goal: 30, lp: 80 }, kills80: { stat: 'kills', goal: 80, lp: 150 }, heads10: { stat: 'heads', goal: 10, lp: 90 }, play5: { stat: 'matches', goal: 5, lp: 80 }, waves15: { stat: 'waves', goal: 15, lp: 100 }, boss2: { stat: 'bosses', goal: 2, lp: 120 }, win1: { stat: 'wins', goal: 1, lp: 100 }, medkits: { stat: 'gadgets', goal: 8, lp: 60 },
+};
+export const dayOf = now => Math.floor(now / 864e5);
+export function missionsOn(day) { const k = Object.keys(MISSIONS), a = day * 7 % k.length; return [k[a], k[(a + 3) % k.length], k[(a + 5) % k.length]]; }
+
+const STATS = ['kills', 'heads', 'wins', 'matches', 'waves', 'bosses', 'gadgets', 'bestWave', 'bestScore'], own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
+export function newProfile() {
+  return { v: VERSION, xp: 0, lp: 0, weapons: [START_WEAPON, SIDEARM], skins: [START_SKIN], medals: [], up: {}, eq: { weapon: START_WEAPON, skins: {}, medal: null }, stats: Object.fromEntries(STATS.map(s => [s, 0])), bought: [], daily: { day: 0, lp: 0, prog: {}, done: [] } };
+}
+const clone = p => JSON.parse(JSON.stringify(p)), fail = code => ({ ok: false, code });
+function give(p, g) { const got = { lp: 0, weapons: [], skins: [], medals: [] }; if (g.lp) { p.lp += g.lp; got.lp += g.lp; } for (const k of ['weapons', 'skins', 'medals']) for (const x of g[k] || []) if (!p[k].includes(x)) { p[k].push(x); got[k].push(x); } return got; }
+const add = (a, b) => { a.lp += b.lp; for (const k of ['weapons', 'skins', 'medals']) a[k].push(...b[k]); };
+function today(p, now) { const d = dayOf(now); if (p.daily.day !== d) p.daily = { day: d, lp: 0, prog: {}, done: [] }; }
+
+/** result: { mode, score, wave, kills, heads, bosses, gadgets, won, seconds }. Never mutates p. Returns { ok, profile, xp, lp, levels:[n], got, missions:[id] } */
+export function applyMatch(prev, result, now) {
+  const p = clone(prev), sec = int(result?.seconds, 3600); today(p, now);
+  if (sec < 10) return { ok: true, profile: p, xp: 0, lp: 0, levels: [], got: give(p, {}), missions: [] };
+  const solo = result.mode === 'solo', r = { kills: int(result.kills, Math.min(400, sec * 2)), heads: 0, bosses: int(result.bosses, solo ? Math.floor(int(result.wave, 200) / 5) : 0), gadgets: int(result.gadgets, Math.ceil(sec / 8)), waves: solo ? int(result.wave, Math.ceil(sec / 4)) : 0, wins: !solo && result.won === true ? 1 : 0, matches: 1 };
+  r.heads = int(result.heads, r.kills); const score = solo ? int(result.score, r.kills * 700 + r.bosses * 4000 + sec * 40) : 0;
+  for (const k of ['kills', 'heads', 'wins', 'matches', 'waves', 'bosses', 'gadgets']) p.stats[k] += r[k]; p.stats.bestWave = Math.max(p.stats.bestWave, r.waves); p.stats.bestScore = Math.max(p.stats.bestScore, score);
+  const xp = Math.round(solo ? score / 12 + r.waves * 15 : r.kills * 45 + r.heads * 15 + (r.wins ? 220 : 80)), want = Math.round(solo ? r.waves * 8 + r.kills + r.bosses * 25 : r.kills * 8 + (r.wins ? 60 : 20)), lp = Math.min(want, Math.max(0, DAILY_LP_CAP - p.daily.lp));
+  const l0 = levelOf(p.xp), got = give(p, {}), missions = []; p.xp += xp; p.lp += lp; p.daily.lp += lp;
+  for (const id of missionsOn(p.daily.day)) { const m = MISSIONS[id]; p.daily.prog[id] = Math.min(m.goal, (p.daily.prog[id] || 0) + r[m.stat]); if (p.daily.prog[id] >= m.goal && !p.daily.done.includes(id)) { p.daily.done.push(id); missions.push(id); add(got, give(p, { lp: m.lp })); } }
+  const levels = []; for (let n = l0 + 1; n <= levelOf(p.xp); n++) { levels.push(n); add(got, give(p, levelReward(n))); }
+  for (const [id, m] of Object.entries(MEDALS)) if (m.earn && p.stats[m.earn[0]] >= m.earn[1]) add(got, give(p, { medals: [id] }));
+  return { ok: true, profile: p, xp, lp, levels, got, missions };
+}
+/** kind: 'weapon' | 'skin' | 'medal' | 'upgrade' (id 'rifle.mag'). Returns { ok, profile } or { ok:false, code } with code unknown|owned|level|poor|locked|max */
+export function priceOf(p, kind, id) {
+  if (kind === 'upgrade') { const [w, u] = String(id).split('.'); if (!own(WEAPONS, w) || !own(UPGRADES, u)) return fail('unknown'); if (!p.weapons.includes(w)) return fail('locked'); const l = p.up[w]?.[u] || 0; return l >= UPGRADES[u].max ? fail('max') : { ok: true, lp: UPGRADE_LP[l], level: 1 }; }
+  const [T, list] = { weapon: [WEAPON_SHOP, 'weapons'], skin: [SKINS, 'skins'], medal: [MEDALS, 'medals'] }[kind] || []; if (!T || !own(T, id)) return fail('unknown'); if (p[list].includes(id)) return fail('owned'); return T[id].lp === undefined ? fail('locked') : { ok: true, lp: T[id].lp, level: T[id].level };
+}
+export function buy(prev, kind, id) {
+  const c = priceOf(prev, kind, id); if (!c.ok) return c; if (levelOf(prev.xp) < c.level) return fail('level'); if (prev.lp < c.lp) return fail('poor'); const p = clone(prev); p.lp -= c.lp;
+  if (kind === 'upgrade') { const [w, u] = id.split('.'); (p.up[w] ||= {})[u] = (p.up[w][u] || 0) + 1; } else p[{ weapon: 'weapons', skin: 'skins', medal: 'medals' }[kind]].push(id); return { ok: true, profile: p };
+}
+/** slot: 'weapon' (id), 'skin' (id, weapon), 'medal' (id or null) */
+export function equip(prev, slot, id, weapon) {
+  const p = clone(prev); if (slot === 'weapon' && PRIMARY.includes(id) && p.weapons.includes(id)) p.eq.weapon = id; else if (slot === 'skin' && p.skins.includes(id) && p.weapons.includes(weapon)) p.eq.skins[weapon] = id; else if (slot === 'medal' && (id === null || p.medals.includes(id))) p.eq.medal = id; else return fail('locked'); return { ok: true, profile: p };
+}
+/** Only call after the store has confirmed the payment. txn makes it safe to call twice. */
+export function grantProduct(prev, product, txn) {
+  if (!own(PRODUCTS, product) || typeof txn !== 'string' || !txn) return fail('unknown'); if (prev.bought.some(b => b.txn === txn)) return { ok: true, profile: prev, got: give(clone(prev), {}), repeat: true };
+  const p = clone(prev), got = give(p, PRODUCTS[product].give); p.bought.push({ id: product, txn }); return { ok: true, profile: p, got };
+}
+export const skinOf = (p, w) => p.eq.skins[w] || START_SKIN;
+/** Weapon numbers after upgrades. steady scales spread and recoil. */
+export function tuned(p, w) { const b = WEAPONS[w], u = p.up[w] || {}, L = k => Math.min(UPGRADES[k].max, u[k] || 0) * UPGRADES[k].step; return { ...b, mag: Math.round(b.mag * (1 + L('mag'))) + (L('mag') && b.mag < 10 ? Math.ceil((u.mag || 0) / 2) - Math.round(b.mag * L('mag')) : 0), reload: Math.round(b.reload * (1 - L('reload'))), spread: +(b.spread * (1 - L('steady'))).toFixed(2), recoil: +(1 - L('steady')).toFixed(2) }; }
+/** Accepts anything and returns a valid profile, for saved data. */
+export function sanitize(x) {
+  const p = newProfile(); if (!x || typeof x !== 'object') return p; p.xp = int(x.xp, 1e9); p.lp = int(x.lp, 1e8); for (const [k, T] of [['weapons', WEAPON_SHOP], ['skins', SKINS], ['medals', MEDALS]]) if (Array.isArray(x[k])) for (const i of x[k]) if (own(T, i) && !p[k].includes(i)) p[k].push(i);
+  for (const w of p.weapons) for (const u in UPGRADES) { const l = int(x.up?.[w]?.[u], UPGRADES[u].max); if (l) (p.up[w] ||= {})[u] = l; } for (const s of STATS) p.stats[s] = int(x.stats?.[s], 1e9);
+  if (Array.isArray(x.bought)) p.bought = x.bought.filter(b => b && own(PRODUCTS, b.id) && typeof b.txn === 'string').map(b => ({ id: b.id, txn: b.txn })); if (x.eq) { let r = equip(p, 'weapon', x.eq.weapon); if (r.ok) p.eq = r.profile.eq; for (const w of p.weapons) { r = equip(p, 'skin', x.eq.skins?.[w], w); if (r.ok) p.eq = r.profile.eq; } r = equip(p, 'medal', x.eq.medal ?? null); if (r.ok) p.eq = r.profile.eq; }
+  if (x.daily && Number.isInteger(x.daily.day)) { p.daily = { day: x.daily.day, lp: int(x.daily.lp, DAILY_LP_CAP), prog: {}, done: [] }; for (const m of missionsOn(x.daily.day)) { const v = int(x.daily.prog?.[m], MISSIONS[m].goal); if (v) p.daily.prog[m] = v; if (x.daily.done?.includes?.(m)) p.daily.done.push(m); } } return p;
+}

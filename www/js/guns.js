@@ -156,4 +156,4 @@ const BUILD = {
     const g = k.done('pistol'); g.userData.sight = .0738; mark(g, 'muzzle', .124, Y); mark(g, 'port', .022, .062, .015); return g;
   },
 };
-export const gun = (id, camo = 0) => BUILD[id](camo);
+export const gun = (id, skin = 'black') => BUILD[id](typeof skin === 'number' ? skin : Math.max(0, CAMOS.findIndex(c => c.id === skin)));

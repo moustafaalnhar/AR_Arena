@@ -22,7 +22,7 @@ export class ViewModel {
   put(h, a) { h.position.copy(a.p); h.quaternion.copy(a.q); setPose(h, a.c); }
   hands(r, l) { this.put(this.R, r); this.put(this.L, l); }
   jolt(y, r, w = 0, z = 0) { const f = this.fx; f.vy += y; f.vr += r; f.vw += w; f.vz += z; }
-  fire(heavy, last) { const k = { rifle: 1, smg: .7, lmg: 1.1, shotgun: 2.6, sniper: 3, pistol: 1.5 }[this.id], s = Math.random() - .5; this.jolt(.05 * k, .62 * k, s * .9 * k, .62 * k); this.cyc = 0; this.empty = last; }
+  fire(heavy, last) { const k = { rifle: 1, smg: .7, lmg: 1.1, shotgun: 2.6, sniper: 3, pistol: 1.5 }[this.id] * (this.recoil ?? 1), s = Math.random() - .5; this.jolt(.05 * k, .62 * k, s * .9 * k, .62 * k); this.cyc = 0; this.empty = last; }
   reload(sec, need) { this.rel = { t: 0, len: sec, empty: this.empty, need: Math.max(1, Math.min(4, need)), done: {} }; }
   once(k, f) { const d = this.rel.done; if (!d[k]) { d[k] = 1; f(); } }
   step(dt) {
