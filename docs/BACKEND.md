@@ -1,0 +1,101 @@
+# AR Arena server
+
+A small Node 22 program (22.16 or newer) that owns player accounts, LP, items and purchases. It needs no packages: only Node itself. Prices, levels and rewards come from the game's own `www/js/economy.js`, which the server loads unchanged, so there is one set of numbers.
+
+The game works without it. While `SERVER` in `www/js/config.js` is empty, profiles stay on each phone and nothing is for sale.
+
+## Run it
+
+```
+export TICKET_SECRET="$(openssl rand -base64 48)"   # make once, keep it, never commit it
+node server/index.mjs                               # listens on 127.0.0.1:8787
+curl http://127.0.0.1:8787/healthz                  # {"ok":true}
+```
+
+`npm test` runs all tests, including replayed tickets, forged results, parallel buying, copied receipts, refunds and false certificates. They use a private test certificate authority and a fake Google, never the real shops.
+
+## Settings (environment variables)
+
+| Name | Needed | Meaning |
+|---|---|---|
+| `TICKET_SECRET` | always | At least 32 random characters. Signs match tickets. Changing it voids tickets that phones still hold, so matches waiting on offline phones are lost. |
+| `DB_FILE` | | SQLite file, default `ararena.db` in the current folder. |
+| `HOST`, `PORT` | | Default `127.0.0.1` and `8787`. |
+| `TRUST_PROXY` | behind a proxy | How many proxies stand in front, usually `1`. Without it every player seems to have the proxy's address and shares one rate limit. Leave at `0` if there is no proxy, or callers could invent their address. |
+| `ALLOWED_ORIGINS` | web build | Comma list of web pages that may call the server, for example `https://name.github.io`. The two apps are always allowed. |
+| `APP_ID` | | Default `com.ararena.game`. Must equal the package name and bundle id. |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` or `GOOGLE_SERVICE_ACCOUNT_FILE` | Android sales | The service account key: its content, or a path to it. |
+| `GOOGLE_PUSH_AUDIENCE` and `GOOGLE_PUSH_EMAIL` | recommended | The audience and the service account of the Pub/Sub push subscription. Set both or neither. |
+| `APPLE_APP_ID` | iPhone sales | The app's numeric Apple ID. Setting it is what turns Apple purchases on. |
+| `ALLOW_SANDBOX` | testing only | `1` also accepts test purchases, which cost nothing. See STORE_SETUP.md. |
+
+Without Google or Apple settings the server refuses that shop's purchases with `unavailable`, and the app keeps its shop closed on that system.
+
+## Put it online
+
+1. Rent a small Linux server and point a domain at it, for example `api.example.com`. Phones insist on `https`.
+2. Put a web server with automatic certificates in front. With Caddy the whole file is `api.example.com { reverse_proxy 127.0.0.1:8787 }`. Set `TRUST_PROXY=1`.
+3. Run the server as its own user, restart it when it stops, and keep the variables in a file only that user can read. For systemd: `ExecStart=/usr/bin/node server/index.mjs`, `EnvironmentFile=/etc/ararena.env`, `Restart=always`.
+4. Put `https://api.example.com` in `www/js/config.js`, run `npx cap sync`, and build the apps again.
+
+Or use Docker: `docker build -f server/Dockerfile -t ararena-server .` in the repository root, then run it with `-v ararena:/data`, `-p 127.0.0.1:8787:8787` and the variables above.
+
+Run one copy only. SQLite and the rate limits live inside one process. SIGTERM lets running requests finish (at most 10 seconds) and closes the database.
+
+## Backup
+
+`node server/backup.mjs ararena.db backup-2026-12-22.db` makes a checked copy while the server is running. Do it daily and keep copies on another machine. Do not copy the `.db` file by hand while the server runs.
+
+After a restore, players lose what happened since the copy. A Google purchase that was consumed but is missing from the restored data is refused as `claimed`, so an old receipt cannot be paid again; settle those by hand from the Play Console order list. Apple bundles can be claimed again through Restore, by the account they were bought for.
+
+## Requests
+
+JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for the first two. Every answer has `ok`; a refusal has a short `code`.
+
+| Path | Does |
+|---|---|
+| `GET /healthz` | Is it alive |
+| `POST /v1/accounts` | New anonymous account, optionally `{ profile }` from the phone. Returns the secret, once. |
+| `GET /v1/profile` | Profile, version, debt, and which shops can be used |
+| `POST /v1/match/start` | A signed ticket for one match |
+| `POST /v1/match/finish` | `{ ticket, result }`. Returns the rewards and the next ticket. |
+| `POST /v1/buy`, `/v1/equip` | Spend LP, change equipment |
+| `POST /v1/purchases` | `{ store: "google", product, token }` or `{ store: "apple", jws }` |
+| `POST /v1/webhooks/google`, `/v1/webhooks/apple` | News from the shops: refunds, reversals, purchases the phone never reported |
+
+## How the important parts work
+
+**Matches.** The server notes the time when it gives out a ticket and again when the result arrives. A match can never be longer than the real time between the two, and a minute is never paid twice, even with many tickets. `economy.js` then limits kills, waves and score by that time. Each finished match returns the next ticket, so the game never has to ask before a match. Matches played without signal wait on the phone and are paid later, up to 12 hours of play; a ticket is good for 7 days. Sending the same ticket again returns the first answer.
+
+**Money and LP.** Each change is one database transaction. Profile rows have a version number, and `ledger` records every LP change with its reason and the new balance: `import`, `match`, `buy`, `purchase`, `refund`, `refund_reversed`, `debt`.
+
+**First import.** A phone may bring its local profile once, when the account is created. That data can be edited by its owner, so it is trusted only up to level 5 and 1,500 LP in total, the most a day of matches can pay. Items and upgrades count at their LP price; the rewards of the kept levels are free. Statistics are cut below the numbers that give the rarer medals. Local purchases are ignored. The limits are in `IMPORT` in `server/game.mjs`. A player who played for long without a server will lose what lies above them, so **turn the server on before the public launch**.
+
+**Purchases.** One shop transaction pays one account, once, for ever; the row stays in `purchases` even after a refund. Google purchases are looked up in Google's own records and consumed (LP packs) or acknowledged (bundles) only after the player has the goods. Apple receipts are checked by their signature, up to Apple's root certificate, whose fingerprint is fixed in `server/apple.mjs`. A receipt that names another account is refused.
+
+**Refunds.** What the purchase gave is taken back: LP, and items unless the player also earned them by level or bought them in another purchase. If the LP is already spent, the rest is recorded as `debt`. LP never goes below zero. LP earned by playing pays the debt first; newly bought LP is always delivered in full. Every 6 hours the server also reads Google's list of voided purchases, in case a message was lost, and repeats any consume that failed.
+
+## What can go wrong, in plain words
+
+| Danger | What protects you | What remains |
+|---|---|---|
+| Someone edits the app to claim huge scores | Server clock, single-use tickets, limits per second, daily limits for LP and XP | **A patient cheat can still pretend to play.** Matches run between phones and the server never sees them, so kills and wins are the phone's word. A day of invented matches pays at most 1,500 LP and 20,000 XP plus the rewards of the levels that XP reaches. The full fix is to host matches on a server and count there. |
+| Fake or copied receipts | Checked with Google, or by Apple's signature; one account each | Very little |
+| Buy, spend, then ask for a refund | Refund messages, 6-hourly check, debt | Items bought with the refunded LP stay; the debt is owed in LP |
+| A phone's account key is stolen | Only a hash is on the server; requests need https | The key is in the app's own storage, unprotected on a rooted phone |
+| The player deletes the app or loses the phone | Android and iCloud backups may bring the key back | **Without a backup the account is gone, bought items too**, because accounts are anonymous and a receipt works for one account only. Add sign-in (Google, Apple) before selling seriously. Apple also expects bundles to be restorable, so this can come up in review. |
+| Too many requests | Limits per address, account and receipt; small bodies; timeouts | A large attack needs a protection service in front |
+| An Apple certificate is withdrawn | Dates, chain and root are checked | The server does not ask Apple's revocation service (OCSP), Apple's own library can |
+| The server is broken into | Nothing can protect the data then | It holds no names, e-mails or cards. Replace the Google key and `TICKET_SECRET`. |
+
+The log is one JSON line per event and never contains secrets or purchase tokens.
+
+## The purchases plugin
+
+`@capgo/native-purchases` 8.11.2, pinned. It is the last release for Capacitor 8 (version 9 needs Capacitor 9), uses Play Billing 9.1.0 and StoreKit 2, and was released on 30 November 2026. Its licence is MPL-2.0: fine in a closed app, but keep the notice, and publish any change you make to the plugin's own files.
+
+`cordova-plugin-purchase` (MIT, also maintained) was the alternative. It ships its own 800 KB JavaScript shop layer with its own idea of ownership, which this game does not need: here the server decides.
+
+`capacitor.config.json` sets `autoFinishTransactions` to `false`. **Do not remove it.** Otherwise the plugin closes purchases by itself before the server has delivered them.
+
+Sources: [Google purchases.products](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products), [Google purchase security](https://developer.android.com/google/play/billing/security), [voided purchases](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.voidedpurchases/list), [Pub/Sub push authentication](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions), [Apple notification types](https://developer.apple.com/documentation/appstoreservernotifications/notificationtype), [Apple root fingerprints](https://support.apple.com/126047), [Apple's server library](https://github.com/apple/app-store-server-library-node).

@@ -1,0 +1,49 @@
+// SQLite storage. One file, one process. Everything that touches money runs inside tx(), so it happens completely or not at all.
+import { DatabaseSync } from 'node:sqlite';
+
+const MIGRATIONS = [`
+  CREATE TABLE accounts (
+    id TEXT PRIMARY KEY, secret_hash BLOB NOT NULL, profile TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
+    debt INTEGER NOT NULL DEFAULT 0 CHECK (debt >= 0),      -- LP that was refunded after it had been spent
+    clock INTEGER NOT NULL,                                 -- real time up to here has already been paid out as play time
+    created INTEGER NOT NULL, seen INTEGER NOT NULL) STRICT;
+  CREATE TABLE tickets (
+    id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id), start INTEGER NOT NULL, issued INTEGER NOT NULL,
+    used INTEGER, outcome TEXT) STRICT;
+  CREATE INDEX tickets_issued ON tickets(issued);
+  CREATE TABLE ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, account TEXT NOT NULL REFERENCES accounts(id), at INTEGER NOT NULL,
+    delta INTEGER NOT NULL, balance INTEGER NOT NULL CHECK (balance >= 0), debt INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL) STRICT;
+  CREATE INDEX ledger_account ON ledger(account, id);
+  CREATE TABLE purchases (
+    key TEXT PRIMARY KEY,                                   -- one row per store transaction, for ever
+    store TEXT NOT NULL, order_id TEXT UNIQUE, account TEXT REFERENCES accounts(id), product TEXT, quantity INTEGER NOT NULL DEFAULT 1, env TEXT NOT NULL,
+    token TEXT, got TEXT NOT NULL, portion REAL NOT NULL DEFAULT 0, taken INTEGER NOT NULL DEFAULT 0,   -- how much was refunded, and the LP that took back
+    finished INTEGER NOT NULL DEFAULT 0, event_at INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL) STRICT;
+  CREATE INDEX purchases_account ON purchases(account);
+  CREATE INDEX purchases_open ON purchases(finished) WHERE finished = 0;
+  CREATE TABLE ops (account TEXT NOT NULL, op TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, op)) STRICT;
+  CREATE INDEX ops_at ON ops(at);
+  CREATE TABLE notices (id TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
+`];
+
+export function openDb(file = ':memory:') {
+  const raw = new DatabaseSync(file), cache = new Map();
+  raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  const q = sql => { let s = cache.get(sql); if (!s) cache.set(sql, s = raw.prepare(sql)); return s; };
+  let deep = false;
+  const db = {
+    raw, get: (sql, ...a) => q(sql).get(...a), all: (sql, ...a) => q(sql).all(...a), run: (sql, ...a) => q(sql).run(...a),
+    // fn must be synchronous: nothing else can run in between, and IMMEDIATE also keeps a second process out.
+    tx(fn) {
+      if (deep) return fn();
+      raw.exec('BEGIN IMMEDIATE'); deep = true;
+      try { const r = fn(); if (typeof r?.then === 'function') throw Error('tx must be synchronous'); raw.exec('COMMIT'); return r; } catch (e) { raw.exec('ROLLBACK'); throw e; } finally { deep = false; }
+    },
+    close: () => raw.close(),
+  };
+  const { user_version: at } = raw.prepare('PRAGMA user_version').get();
+  if (at > MIGRATIONS.length) throw Error('database was written by a newer server');
+  for (let v = at; v < MIGRATIONS.length; v++) db.tx(() => { raw.exec(MIGRATIONS[v]); raw.exec(`PRAGMA user_version = ${v + 1}`); });
+  return db;
+}

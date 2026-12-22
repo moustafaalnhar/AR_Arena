@@ -1,0 +1,24 @@
+// Starts the server: node server/index.mjs
+import { readConfig } from './config.mjs';
+import { openDb } from './db.mjs';
+import { createApple } from './apple.mjs';
+import { createGoogle } from './google.mjs';
+import { createGame } from './game.mjs';
+import { createApp } from './http.mjs';
+
+const log = (event, data = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...data }));
+let cfg; try { cfg = readConfig(); } catch (e) { console.error('Not started: ' + e.message); process.exit(1); }
+const db = openDb(cfg.file), game = createGame({ db, secret: cfg.secret, apple: cfg.apple && createApple(cfg.apple), google: cfg.google && createGoogle(cfg.google), log });
+const server = createApp({ game, db, origins: cfg.origins, proxies: cfg.proxies, log });
+let sweeping = null; const sweep = () => sweeping ||= game.sweep().catch(e => log('sweep_failed', { error: e.message })).finally(() => sweeping = null);
+const timer = setInterval(sweep, 6 * 36e5), first = setTimeout(sweep, 30000);
+server.on('error', e => { console.error('Not started: ' + e.message); process.exit(1); });
+server.listen(cfg.port, cfg.host, () => log('started', { host: cfg.host, port: server.address().port, stores: game.stores, sandbox: cfg.allowSandbox }));
+
+let closing = false;
+async function stop(signal) {
+  if (closing) return; closing = true; log('stopping', { signal }); clearInterval(timer); clearTimeout(first);
+  const hard = setTimeout(() => server.closeAllConnections(), 10000);          // let running requests finish, but not for ever
+  await new Promise(r => { server.close(r); server.closeIdleConnections(); }); clearTimeout(hard); await sweeping; db.close(); log('stopped'); process.exit(0);
+}
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => stop(s));

@@ -92,11 +92,14 @@ export async function look(src, zoom = 1) {
   busy = true;
   try {
     const t0 = performance.now(), scale = SCALES[si], side = Math.min(W, H) * scale / zoom;
-    cx.drawImage(src, (W - side) / 2, (H - side) / 2, side, side, 0, 0, SIZE, SIZE);
+    const x = (W - side) / 2, y = (H - side) / 2; cx.drawImage(src, x, y, side, side, 0, 0, SIZE, SIZE);
     const body = classify(await infer()), t = performance.now();
     vision.ms = t - t0;
     if (body) {
-      body.sig = signature(body.k); body.side = side; body.t = t; vision.last = body; vision.at = t;
+      body.sig = signature(body.k); body.side = side; body.t = t;
+      // Where the crop was, in 0..1 of the video: keypoint k is at box.x + k.x * box.w, box.y + k.y * box.h. side is box.w; box.h differs because videos are not square.
+      body.box = { x: x / W, y: y / H, side: side / W, w: side / W, h: side / H };
+      vision.last = body; vision.at = t;
       if (body.len < .14 && si < SCALES.length - 1) si++;            // small in frame: look closer next time
       else if (body.len > .55 && si > 0) si--;
     } else {

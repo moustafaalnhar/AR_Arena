@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import Capacitor
 
 @UIApplicationMain
@@ -7,8 +8,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        NotificationCenter.default.addObserver(self, selector: #selector(audioRouteChanged), name: AVAudioSession.routeChangeNotification, object: nil)
         return true
+    }
+
+    // Team voice counts as a phone call, and iPhone may then use the quiet earpiece. The game is held in front of you, so use the loudspeaker.
+    // Headphones are left alone: this only acts when the earpiece is the output.
+    @objc private func audioRouteChanged(_ notification: Notification) {
+        let session = AVAudioSession.sharedInstance()
+        guard session.category == .playAndRecord, session.currentRoute.outputs.contains(where: { $0.portType == .builtInReceiver }) else { return }
+        try? session.overrideOutputAudioPort(.speaker)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

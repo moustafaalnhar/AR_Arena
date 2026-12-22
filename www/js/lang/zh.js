@@ -1,0 +1,42 @@
+export default {
+  // General
+  name: 'AR Arena', done: '完成', back: '返回', menu: '菜单', cancel: '取消', close: '关闭', retry: '重试', loading: '加载中…', comma: '，', settings: '设置', language: '语言', sound: '声音', on: '开', off: '关', tips_again: '重新显示提示', tips_reset: '提示会再次出现', got_it: '知道了',
+  // Weapons and gadgets
+  rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: '突击步枪', smg_d: '冲锋枪', lmg_d: '机枪', shotgun_d: '霰弹枪', sniper_d: '狙击步枪', pistol_d: '手枪',
+  dmg: '伤害', rate: '射速', magz: '弹匣', shield: '护甲', ammo: '补给', flash: '闪光弹', medkit: '强化针', rocket: '火箭弹', shield_d: '保护 3 秒', ammo_d: '5 秒无限弹药', flash_d: '使敌人眩晕', medkit_d: '+40 生命', rocket_d: '范围爆炸', reloading: '换弹中',
+  // Home
+  solo: '单人', solo_d: '无人机潮与首领', ffa: '自由混战', ffa_d: '各自为战', teams: '团队', teams_d: '红队对蓝队', joinroom: '输入房间码', range: '测试识别', safety: '注意脚下，远离马路和楼梯，切勿瞄准没有参与游戏的人。',
+  camT: '需要使用相机', camB: 'AR Arena 在你身边的真实环境中进行，因此需要相机。请允许使用相机后重试。', camP: 'Claude 应用不会把相机提供给网页。请在 Chrome 或 Safari 中打开此页面，允许使用相机后再玩。',
+  armory: '军械库', store: '商店', career: '生涯', level: '等级', lv: '{0} 级', lp: '点数', n_lp: '{0} 点数', xp: '经验', top_level: '最高等级', to_next: '距 {1} 级还差 {0} 经验',
+  // Rooms
+  mode: '比赛类型', last: '最后存活', dm: '先得 10 分', infect: '感染', last_d: '只有一条命', dm_d: '可以重生', infect_d: '至少 3 名玩家', tdm: '团队死斗', tdm_d: '击杀多的一队获胜', siege: '攻防战', siege_d: '进攻或守护一座真实位置上的塔', battle: '选择战斗',
+  yourname: '你的名字', host: '创建房间', join: '加入', roomcode: '房间码', share: '分享', copied: '已复制', start: '开始比赛', leave: '离开', leave_q: '要离开比赛吗？', waitHost: '等待房主开始。', need: '至少需要 {0|other:# 名玩家}。', needTeams: '每队至少需要一名玩家。', count: '房间内有 {0|other:# 名玩家}',
+  scanWhy: '请把每个人从头到膝扫描一次，游戏才知道你打中了谁。任何玩家都可以扫描。', scan: '扫描', rescan: '重新扫描', alike: '{0} 和 {1} 的衣服颜色相近，其中一人最好换一件。', scanAim: '瞄准 {0} 的上衣',
+  nonet: '和朋友对战需要安装应用或使用网页版：预览页面无法连接手机。单人模式可在这里玩。', connecting: '连接中…', e_timeout: '没有响应。请检查网络和房间码。', e_code: '没有这个房间码的房间。', late: '比赛正在进行，你将加入下一场。', e_lost: '与房间的连接已断开。', e_cam: '比赛需要相机。请允许后重试。', e_ai: '此手机无法启动玩家识别。',
+  team_size: '每队人数', no_limit: '不限', kill_goal: '获胜击杀数', auto: '自动', minutes: '分钟', full: '已满', uneven: '两队人数不等：{0} 对 {1}。仍然可以开始。', both_full: '两队都满了。有空位之前你先观战。', team_full: '这一队已满，请加入另一队。', watching: '观战', move_to: '移到{0}', less: '减少', more: '增加', red: '红队', teal: '蓝队',
+  // Voice
+  voice: '语音聊天', mic_off: '麦克风关', mic_on: '打开麦克风', ptt: '按住说话', open_mic: '自由麦', ch_team: '队伍', ch_all: '所有人', mute: '静音', unmute: '取消静音', earphones: '请戴上耳机，以免麦克风录到游戏声音。', mic_denied: '麦克风被禁用。请在手机设置中允许 AR Arena 使用后重试。', mic_none: '此手机没有找到麦克风。', talk_busy: '说话的人太多了，请稍后再试。', mic_preview: '语音聊天需要应用或网页版。',
+  // Match
+  wave: '第 {0} 波', boss: '武装直升机来袭，先打碎护盾', cleared: '+30 生命', over: '游戏结束', runover: '本局结束', endrun: '结束本局', newbest: '新纪录', score: '得分', waves: '波数', acc: '命中率', again: '再来一局', paused: '已暂停', resume: '继续', dodged: '闪避', head: '爆头', blocked: '护盾挡下', multi: '{0|=2:双杀|=3:三杀|=4:四杀|other:连续击杀}',
+  loadingAI: '正在加载玩家识别…', rangeTip: '瞄准一位朋友来测试识别', rangeNo: '准星内没有人', torso: '身体', limb: '手臂或腿', go: '开始！', out: '你已出局', back_in: '{0} 秒后返回', watch: '观看剩余比赛', who: '打中了，但是谁？请在房间里扫描玩家',
+  win: '你赢了', draw: '平局', winner: '{0} 获胜', red_wins: '红队获胜', blue_wins: '蓝队获胜', survivorsW: '幸存者获胜', infectedW: '感染者获胜', youInf: '你被感染了，去打中所有人！', runInf: '活下去！', tags: '击杀', deaths: '死亡', lobby: '返回房间',
+  // Team battles
+  down: '倒地', down_by: '被 {0} 击倒', down_show: '把屏幕朝外，让其他人看到', is_down: '{0} 已倒地', down_s: '{0} 秒', teammate: '队友', take_ammo: '拿走弹药', hold_take: '按住拿走弹药', got_ammo: '{0|other:+# 个弹匣}', from_n: '来自 {0}', looted_by: '{0} 拿走了你的弹药', respawned: '重返战场', fresh_ammo: '生命已满，弹药已补充', empty: '弹药耗尽', mags_full: '弹匣已经带满了', reserve: '备弹：{0|other:# 个弹匣}',
+  // Siege
+  attack: '进攻', defend: '防守', attack_d: '在时间结束前摧毁塔', defend_d: '守住这座塔', round: '第 {0} 回合', tower: '塔', charge_in: '{0} 秒后爆炸', plant: '安放炸药', defuse: '拆除', repair: '修理', find_tower: '寻找塔：把相机对准标记', planted: '炸药已安放', planted_def: '塔上有炸药！快去拆除', defused: '炸药已拆除', exploded: '炸药爆炸了', tower_low: '塔快要倒了', round_won: '本回合胜利', round_lost: '本回合失败', next_attack: '下回合你们进攻', next_defend: '下回合你们防守', overtime: '加时',
+  marker: '塔标记', marker_why: '塔会立在标记上。用一部闲置的手机、平板或电脑显示它，或者打印出来。', mk1: '显示或打印标记', mk2: '竖直放在大家都能到的地方', mk3: '透过游戏看它，塔就会出现', mk_show: '全屏显示', mk_save: '保存或打印', mk_shot: '截图保存标记，即可打印或发送。', mk_close: '点按关闭', marker_on: '标记显示在', on_a4: '打印纸', on_tablet: '平板或电脑', on_phone: '手机',
+  // Tips
+  tip_ammo: '团队战中弹药有限，每条命开始时有两个备用弹匣。', tip_empty: '没有弹匣了。换用手枪，或拿走倒地敌人的弹药。', tip_loot: '你击倒了敌人。12 秒内点“拿走弹药”就能得到他的弹匣。', tip_loot_aim: '这个敌人已倒地。靠近并瞄准他，按住按钮拿走弹药。', tip_down: '你将倒地 30 秒，之后满血并带着新弹药回来。', tip_colors: '颜色表示身份：红色是敌人，蓝色是队友，闪烁的粉色是倒地的人。', tip_marker: '塔立在标记上。把相机对准标记就能看到。', tip_plant: '你已经够近了。按住安放炸药，对塔造成重创。', tip_defuse: '塔上有炸药。靠近并按住即可拆除。', tip_repair: '你可以修理塔。靠近并按住按钮。', tip_ptt: '按住麦克风按钮说话，松开后没人能听到你。', tip_scan: '把每位玩家的衣服扫描一次，游戏才能分清你们。',
+  // Armory
+  tab_weapon: '武器', tab_upgrades: '升级', tab_skins: '皮肤', tab_tacticals: '战术装备', pick2: '选择两件战术装备', earned: '已获得', owned: '已拥有', not_owned: '尚未拥有', equipped: '已装备', from_level: '{0} 级起', sidearm: '副武器，始终携带', equipped_n: '已装备 {0}', equip_n: '装备 {0}', equip: '装备', take_off: '取下', buy: '购买', buy_equip: '购买并装备', buy_q: '购买 {0}？', price: '价格', bal_now: '你的余额', bal_after: '购买后余额', bought: '{0} 归你了',
+  need_level: '需要达到 {0} 级', need_lp: '还差 {0} 点数', need_weapon: '需要先拥有 {0}', buy_owned: '你已经拥有它了。', buy_max: '已升到最高级。', buy_locked: '现在还不能购买。', buy_offline: '没有网络，未购买任何东西。联网后再试。', buy_fail: '操作失败，余额没有变化。', skin_all: '一款皮肤可用于你的所有武器。', up_own: '拥有 {0} 后才能升级。',
+  rounds: '{0|other:# 发}', per_min: '{0} 发/分', secs: '{0} 秒', stock: '基础', max: '满级', lv_of: '{0} 级，共 {1} 级', u_mag: '弹匣', u_reload: '换弹', u_steady: '稳定性', fx_mag: '{0} 发提升到 {1|other:# 发}', fx_same: '暂时仍是 {0|other:# 发}，再升一级为 {1} 发', fx_reload: '{0} 秒缩短到 {1} 秒', fx_steady1: '后坐力和散布减少 {0}%', fx_steady: '后坐力减少 {0}% 提升到 {1}%',
+  s_black: '黑色', s_desert: '沙漠', s_wood: '丛林', s_urban: '城市', s_arctic: '极地', s_digital: '数码', s_carbon: '碳纤维', s_tiger: '虎纹', s_crimson: '绯红', s_mosaic: '马赛克', s_babil: '巴比伦', s_damascus: '大马士革', s_circuit: '电路', s_gold: '黄金', r_common: '普通', r_rare: '稀有', r_epic: '史诗', r_legendary: '传说', skin_n: '{0}皮肤',
+  // Store
+  store_web: '只能在 Android 和 iPhone 应用中购买。你可以在这里先看看有什么。', store_setup: '购买功能尚未开放。你可以先看看将会有什么。', store_offline: '暂时无法打开商店。请检查网络后重新打开。', store_note: '军械库里的一切都可以靠玩游戏获得。升级永远不会提高伤害。', debt: '退款后你还欠 {0} 点数，之后赚到的点数会先用来偿还。', sets: '礼包', packs: '等级点数', bundle_smg: 'Barq 礼包', bundle_heavy: '重火力礼包', bundle_sniper: 'Saqr 礼包', skins_epic: '史诗皮肤', restore: '恢复购买', not_sold: '暂不出售', bought_once: '已购买', own_all: '其中内容你都已拥有', paying: '等待商店…', thanks_b: '付款成功，所有物品已在你的账户中。', pay_pending: '付款处理中', pay_pending_b: '商店仍在确认这笔付款，通过后物品会自动到账。', pay_cancelled: '已取消购买', pay_failed: '购买没有完成。如果已扣款，请使用“恢复购买”。', pay_unavailable: '这里无法购买。', restored: '{0|=0:此账户没有可恢复的购买。|other:已恢复：#}', restore_fail: '无法连接商店，请稍后再试。',
+  // Career
+  track: '等级奖励', missions: '每日任务', missions_d: '每天三个新任务。', medals: '勋章', stats: '生涯数据', mi_kills: '{0|other:完成 # 次击杀}', mi_heads: '{0|other:完成 # 次精准击杀}', mi_matches: '{0|other:进行 # 场比赛}', mi_waves: '{0|other:单人模式迎战 # 波}', mi_bosses: '{0|other:击毁 # 架直升机}', mi_wins: '{0|other:和朋友对战赢 # 场}', mi_gadgets: '{0|other:使用 # 次战术装备}',
+  st_matches: '比赛', st_wins: '胜利', st_kills: '击杀', st_heads: '精准击杀', st_bosses: '直升机', st_waves: '迎战波数', st_gadgets: '战术装备使用', st_bestWave: '最高波数', st_bestScore: '单人最高分',
+  m_first_blood: '首战告捷', m_hunter: '猎手', m_ace: '王牌', m_wave10: '第十波', m_wave20: '第二十波', m_bossbane: '直升机克星', m_champion: '冠军', m_headhunter: '精准', m_veteran: '老兵', m_falcon: '猎鹰', m_lion: '雄狮', m_palm: '棕榈', m_crown: '王冠', me_bestWave: '在单人模式中到达第 {0} 波', me_buy: '其他玩家会在你的名字旁看到它。',
+  new_weapon: '新武器', new_skin: '新皮肤', new_medal: '获得勋章', mission_done: '任务完成', level_bonus: '等级奖励', cap: '今天的比赛点数已达上限，经验仍会累计。', cap_xp: '今天的经验已达上限，数据和任务仍会累计。', saving: '正在结算奖励…', save_fail: '这场比赛未能保存，请检查网络。', short_run: '时间太短，没有奖励。',
+};

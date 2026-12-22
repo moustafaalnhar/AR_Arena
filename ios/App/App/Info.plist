@@ -24,6 +24,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera shows the real world as your arena and finds players on this phone. Pictures are never sent or saved.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Lets you talk to your team or the whole room when you turn voice on. Sound goes directly to the other players and is never recorded.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Turning the phone aims your blaster, and moving quickly dodges shots.</string>
 	<key>NSLocalNetworkUsageDescription</key>

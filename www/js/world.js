@@ -1,12 +1,12 @@
 // 3D layer drawn over the live camera: drones, shots, effects and the weapon in your hands. The real world is always the scene.
 import * as T from '../lib/three.module.min.js';
-import { gun } from './guns.js'; import { ViewModel } from './viewmodel.js';
+import { gun, tickSkins } from './guns.js'; import { ViewModel } from './viewmodel.js'; import { ATLAS } from './hands.js'; import { SIZE, release, skinId } from '../lib/skins.js'; import { BodyHighlight } from '../lib/body.js'; import { Tower, solvePose, MARKER } from './tower.js';
 const V = T.Vector3, rand = (a, b) => a + Math.random() * (b - a), D = Math.PI / 180;
 export const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .03, 200);
 export let renderer;
 const field = new T.Group(), rig = new T.Group(); scene.add(field, camera); camera.add(rig);
 const hemi = new T.HemisphereLight('#dfe9f5', '#8d7a66', 1.6), sun = new T.DirectionalLight('#fff0d8', 2.9); sun.position.set(3, 8, 4); scene.add(hemi, sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -.55, right: .55, top: .55, bottom: -.55, near: .1, far: 3 }); sun.shadow.bias = -.0003; sun.shadow.normalBias = .0016; const sunDir = new V(-.42, .86, .5).normalize();
-const flashLight = new T.PointLight('#ffb45a', 0, 4); rig.add(flashLight);
+const flashLight = new T.PointLight('#ffb45a', 0, 4); camera.add(flashLight);        // always in the scene, so no shader is rebuilt when it fires; in the menu it is the rim light
 const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .5, metalness: .55, ...o });
 const glow = c => new T.MeshBasicMaterial({ color: c });
 const M = { hull: mat('#565b52'), dark: mat('#23272a'), steel: mat('#70767a', { roughness: .32, metalness: .9 }), hole: mat('#070808', { roughness: 1, metalness: 0 }), blade: new T.MeshStandardMaterial({ color: '#0c0d0e', transparent: true, opacity: .42, side: T.DoubleSide, roughness: .6 }), lens: mat('#1a2c3a', { roughness: .08, metalness: 1 }), stripe: mat('#c9502a', { metalness: .1 }) };
@@ -15,10 +15,11 @@ const add = (p, g, m, s, at = [0, 0, 0], r) => { const o = new T.Mesh(g, m); o.s
 const hull = (p, pts, w, m, at = [0, 0, 0], bevel = .03) => { const s = new T.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); const e = new T.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 }); e.translate(0, 0, -w / 2); e.rotateY(-Math.PI / 2); return add(p, e, m, 1, at); };
 
 export function initRenderer(canvas) {
+  if (navigator.deviceMemory <= 3) { ATLAS.size = 512; SIZE.n = 256; sun.shadow.mapSize.set(512, 512); }             // small phones get smaller textures
   renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   {                                                                  // soft studio reflections, so metal looks like metal
-    const e = new T.Scene(), put = (c, x, y, z, w, h, k) => { const o = new T.Mesh(G.box, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); o.scale.set(w, h, .2); o.lookAt(0, 0, 0); e.add(o); }; e.background = new T.Color('#4a4e52'); put('#ffffff', 0, 6, 0, 7, 7, 3.4); put('#ffe2bd', 6, 2, 2, 4, 6, 2.2); put('#bcd3e6', -6, 1, 1, 4, 6, 1.5); put('#20201e', 0, -5, 0, 12, 12, 1);
+    const e = new T.Scene(), put = (c, x, y, z, w, h, k) => { const o = new T.Mesh(G.box, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); o.scale.set(w, h, .2); o.lookAt(0, 0, 0); e.add(o); }; e.background = new T.Color('#565b60'); put('#ffffff', 0, 6, 0, 7, 7, 3.2); put('#ffe2bd', 6, 2, 2, 4, 6, 2.4); put('#bcd3e6', -6, 1, 1, 4, 6, 1.8); put('#fff4e6', -1.5, 2.2, 6, 5, 2.2, 1.7); put('#dbe6ee', 1, 1.5, -6, 8, 1.6, 1.3); put('#4a443c', 0, -5, 0, 12, 12, 1);
     const g = new T.PMREMGenerator(renderer); scene.environment = g.fromScene(e, .03).texture; scene.environmentIntensity = .75; g.dispose();
   }
   resize(); addEventListener('resize', resize);
@@ -43,14 +44,14 @@ export const setAds = v => adsOn = v, startReload = (ms, need) => vm.reload(ms /
 export const showBlaster = v => rig.visible = v;
 const muzzlePos = () => vm.u.muzzle.getWorldPosition(new V());
 let hideG = false; export const hideGun = v => hideG = v;
-const HIP = { rifle: [.098, -.158, -.3], smg: [.095, -.15, -.32], shotgun: [.1, -.155, -.3], sniper: [.1, -.17, -.3], lmg: [.108, -.168, -.3], pistol: [.055, -.145, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, pistol: -.42 };
+const HIP = { rifle: [.098, -.15, -.33], smg: [.095, -.146, -.35], shotgun: [.1, -.15, -.33], sniper: [.1, -.165, -.33], lmg: [.106, -.162, -.34], pistol: [.055, -.14, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, pistol: -.42 };
 function handStep(dt) {
   if (!vm) return; const u = vm.u, k = vm.step(dt); ads += ((adsOn && !vm.rel ? 1 : 0) - ads) * Math.min(1, dt * 13); swapT = Math.max(0, swapT - dt * 2.6); sway += dt;
   const dq = prev.clone().invert().multiply(camera.quaternion); prev.copy(camera.quaternion); lag.x += (Math.max(-.06, Math.min(.06, dq.y * 1.3)) - lag.x) * Math.min(1, dt * 8); lag.y += (Math.max(-.06, Math.min(.06, dq.x * 1.3)) - lag.y) * Math.min(1, dt * 8);
   const wide = camera.aspect > 1, h = HIP[cfg.id], m = (a, b) => a + (b - a) * ads, calm = 1 - ads * .9, rc = 1 - ads * .7, narrow = Math.min(1, camera.aspect * .5 + .6), br = Math.sin(sway * 1.5), e = swapT * swapT * (3 - 2 * swapT);
-  hand.position.set(m(h[0] * narrow, 0) + lag.x * calm + k.x * calm + Math.cos(sway * .75) * .0012 * calm, m(h[1] - (wide ? .006 : 0), -u.sight) + br * .0019 * calm - lag.y * calm + k.y * rc - e * .24, m(h[2] - (wide ? .1 : 0), ADSZ[cfg.id]) + k.z * (1 - ads * .35) + e * .05);
+  hand.position.set(m(h[0] * narrow, 0) + lag.x * calm + k.x * calm + Math.cos(sway * .75) * .0012 * calm, m(h[1] + (wide ? .008 : 0), -u.sight) + br * .0019 * calm - lag.y * calm + k.y * rc - e * .24, m(h[2] - (wide ? cfg.id === 'pistol' ? .05 : .1 : 0), ADSZ[cfg.id]) + k.z * (1 - ads * .35) + e * .05);
   hand.rotation.set(k.rx * rc + br * .003 * calm - lag.y * .5 * calm - e * .75, m(.055, 0) + k.ry + lag.x * .8 * calm + e * .35, k.rz * rc + lag.x * 1.4 * calm - e * .25);
-  hand.visible = !hideG; flashT -= dt; flash.visible = flashT > 0 && !hideG; flashLight.intensity = flashT > 0 ? 3 : 0;
+  hand.updateMatrix(); vm.arms(hand.matrix); hand.visible = !hideG; flashT -= dt; flash.visible = flashT > 0 && !hideG; if (flashT > 0) flashLight.color.set('#ffb45a'); flashLight.intensity = flashT > 0 ? 3 : 0;
   const c = aim().clone().multiplyScalar(.36).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.4);
 }
 let rt = null; const thumbs = {};
@@ -59,13 +60,19 @@ export function thumb(id, camo) {                                        // side
   const s = new T.Scene(), g = gun(id, camo); g.rotation.y = -Math.PI / 2; s.environment = scene.environment; s.environmentIntensity = 1.5; const d = new T.DirectionalLight('#fff', 5); d.position.set(-.5, 1, 1.5); s.add(g, d, new T.HemisphereLight('#fff', '#999', 2.4));
   const b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()), k = Math.max(z.x / W, z.y / H) * 1.06, cam = new T.OrthographicCamera(-W / 2 * k, W / 2 * k, H / 2 * k, -H / 2 * k, .1, 10); cam.position.set(c.x, c.y, 3); s.updateMatrixWorld(true);
   renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(s, cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = ((H - 1 - j) * W + i) * 4, q = (j * W + i) * 4, al = px[o + 3]; for (let n = 0; n < 3; n++) im.data[q + n] = al ? 255 * Math.min(1, px[o + n] / al * 1.25) ** .4545 : 0; im.data[q + 3] = al; } x.putImageData(im, 0, 0); g.traverse(o => o.geometry?.dispose()); return thumbs[key] = cv.toDataURL();
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = ((H - 1 - j) * W + i) * 4, q = (j * W + i) * 4, al = px[o + 3]; for (let n = 0; n < 3; n++) { const v = px[o + n] / (al || 1) * 1.35; im.data[q + n] = al ? 255 * Math.min(1, v / (1 + v * .42)) ** .4545 : 0; } im.data[q + 3] = al; } x.putImageData(im, 0, 0); { const k = skinId(camo); if (k !== skinId(cfg.camo) && k !== stand.children[0]?.userData.skin) release(k); } return thumbs[key] = cv.toDataURL();
 }
 /* Weapon on display in the menu */
-const stand = new T.Group(); stand.visible = false; camera.add(stand);
-export function display(id, camo) { stand.clear(); const g = gun(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); w.userData.len = b.max.z - b.min.z; stand.add(w); }
-export const showDisplay = v => stand.visible = v;
-function standStep(dt) { if (!stand.visible || !stand.children[0]) return; { const c = aim().clone().multiplyScalar(1.2).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.6); } const w = stand.children[0], wide = camera.aspect > 1; w.rotation.y = Math.PI / 2 + Math.sin(sway += dt) * .32; w.rotation.x = .02; const half = Math.tan(camera.fov * D / 2) * 1.2; stand.position.set(wide ? -half / 1.2 * camera.aspect * .57 : 0, wide ? .02 : half * .4, -1.2); stand.scale.setScalar(half * 2 * camera.aspect * (wide ? .32 : .84) / w.userData.len); }
+const stand = new T.Group(); stand.visible = false; camera.add(stand); let turn = 0, came = 0;
+export function display(id, camo) { stand.clear(); const g = gun(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); Object.assign(w.userData, { len: z.z, tall: z.y, skin: skinId(camo) }); stand.add(w); came = 0; }
+export const showDisplay = v => { if (v && !stand.visible) came = 0; stand.visible = v; if (!v) flashLight.intensity = 0; scene.environmentIntensity = v ? 1.4 : .75; };
+// A slow show of both sides: it rests in three-quarter view, sweeps past the muzzle, and lingers on the detail. A new weapon swings in.
+function standStep(dt) {
+  if (!stand.visible || !stand.children[0]) return; const c = aim().clone().multiplyScalar(1.2).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.6); turn += dt; came = Math.min(1, came + dt * 1.7);
+  const w = stand.children[0], wide = camera.aspect > 1, half = Math.tan(camera.fov * D / 2) * 1.2, hw = half * camera.aspect, q = 1 - (1 - came) ** 3, a = Math.sin(turn * .42), sweep = Math.sign(a) * Math.abs(a) ** .7; w.rotation.set(.05 + Math.sin(turn * .31) * .035, Math.PI / 2 - .12 + sweep * .44 + (1 - q) * 1.1, 0, 'XYZ');
+  const fit = Math.min(hw * 2 * (wide ? .31 : .84) / w.userData.len, half * 2 * (wide ? .4 : .24) / w.userData.tall); stand.scale.setScalar(fit * (.9 + .1 * q)); stand.position.set(wide ? -hw * .57 : 0, (wide ? .02 : half * .4) + Math.sin(turn * .9) * .004 - (1 - q) * .05, -1.2);
+  flashLight.position.set(stand.position.x + .5, stand.position.y + .42, -1.75); flashLight.color.set('#cfe4ff'); flashLight.intensity = 5;                    // cool light from behind draws the outline
+}
 
 /* Drones */
 export const KINDS = {
@@ -137,6 +144,22 @@ export function shot(to, heavy, rocket, last) {                                /
   vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.scale.setScalar(heavy ? .34 : .2); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .045; puff(muzzlePos(), '#b9b4ab', .16, .35, aim().clone().multiplyScalar(.6));
   if (!rocket && cfg.id !== 'sniper') { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
 }
+/* Team battles: highlight on a person, and the siege tower on its marker. Screen pixels in, everything else is worked out here. */
+const PAD = 14, ray = (x, y, o) => { const t = Math.tan(camera.fov * D / 2), n = o.set(((x + PAD) / (innerWidth + 2 * PAD) * 2 - 1) * t * camera.aspect, (1 - (y + PAD) / (innerHeight + 2 * PAD) * 2) * t, -1); return n; };   // the canvas is 14 px larger than the screen on every side
+const view = { get w() { return innerWidth + 2 * PAD; }, get h() { return innerHeight + 2 * PAD; }, get key() { return look.sensor; }, toWorld(x, y, o) { ray(x, y, o).normalize(); return look.sensor ? o.applyQuaternion(camera.quaternion) : o; }, toScreen(v, o) { const c = tmp.copy(v); if (look.sensor) c.applyQuaternion(iq.copy(camera.quaternion).invert()); const t = Math.tan(camera.fov * D / 2), z = Math.max(.05, -c.z); return o.set((c.x / z / t / camera.aspect + 1) / 2 * view.w, (1 - c.y / z / t) / 2 * view.h); } }, iq = new T.Quaternion();
+let bodyFx = null, tower = null;
+/** d: null, or { points: [{ x, y, s } x 17] in screen px, style: 'down' | 'mate' | 'foe', label, progress: 0..1 for the ring } */
+export function showBody(d) { if (!d && !bodyFx) return; (bodyFx ||= new BodyHighlight(scene)).show(d); }
+/** d: null, or { corners: four screen points in order around the marker, or null when it is not seen now, hp: 0..1, team: 0 | 1, charge: 0..1 | null, shake, size: side of the black square in metres (default 0.148, the A4 poster) } */
+export function showTower(d) {
+  if (!d) { tower?.show(null); return; } tower ||= new Tower(scene, { puff, fireball: (p, k) => fireball(p, k) }); let pose = null;
+  const sig = d.corners?.length === 4 ? d.corners.map(p => p.x + ',' + p.y).join() : '';
+  if (sig && sig === tower.sig) tower.age = 0; else if (sig) { tower.sig = sig; const c = d.corners.map(p => { ray(p.x, p.y, tmp); return [tmp.x, tmp.y]; }); const up = new V(0, 1, 0); if (look.sensor) up.applyQuaternion(iq.copy(camera.quaternion).invert()); pose = solvePose(c, up, d.size || MARKER); if (pose && look.sensor) for (const v of [pose.p, pose.n, pose.y]) v.applyQuaternion(camera.quaternion); }
+  tower.show({ ...d, pose, eye: Z });
+}
+/** True while the crosshair is on the tower; towerPoint() is where the shot lands, for W.shot() */
+export const towerAim = () => !!tower?.aimed, towerPoint = () => tower?.aimed ? tower.toWorld(tower.touch) : null;
+const I4 = new T.Matrix4(); function teamStep(dt) { if (bodyFx) bodyFx.step(dt, view); if (tower) { camera.updateMatrixWorld(); tower.step(dt, look.sensor ? I4 : camera.matrixWorld, { o: Z, d: look.sensor ? aim().clone() : new V(0, 0, -1) }); } }
 const Z = new V();
 export function step(dt, live, onStrike) {
   for (const d of drones) {
@@ -159,7 +182,7 @@ export function step(dt, live, onStrike) {
     if (f.beam) f.o.children.forEach(c => c.material.opacity = k); else if (f.puff) { f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(f.puff * (.35 + .65 * Math.sqrt(1 - k))); f.o.material.opacity = Math.min(1, k * 1.3); } else { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w * dt; f.o.rotation.y += f.w * dt; f.o.scale.copy(f.s).multiplyScalar(f.solid ? 1 : Math.max(.01, k)); }
     if (f.t <= 0) { if (f.beam) f.o.children.forEach(c => c.material.dispose()); if (f.puff) f.o.material.dispose(); drop(fx, f); }
   }
-  if (rig.visible) handStep(dt); standStep(dt);
+  tickSkins(dt); if (rig.visible) handStep(dt); standStep(dt); teamStep(dt);
 }
 function fire(d, side) {
   const o = new T.Group(), big = d.kind === 'stomper' ? 1.7 : 1; add(o, G.ball, glow('#fff3d0'), .055 * big); add(o, G.cyl, new T.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false }), [.075 * big, .7 * big, .075 * big], [0, 0, -.25], [Math.PI / 2, 0, 0]); add(o, G.ball, new T.MeshBasicMaterial({ color: '#ff6a2a', transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false }), .2 * big);
@@ -193,7 +216,7 @@ export function shakeStep(dt, els) { if (trauma <= 0) return; trauma = Math.max(
 let level = 0, slow = 0, seen = 0;
 export function adapt(dt) {
   if (++seen < 40 || level > 2) return; slow += ((dt > .03 ? 1 : 0) - slow) * .03; if (slow < .75) return; level++; slow = 0; seen = 0;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.4, 1, .7][level])); if (level > 1) { sun.castShadow = false; } resize();
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.4, 1, .7][level])); if (level === 1) { sun.shadow.mapSize.set(512, 512); sun.shadow.map?.dispose(); sun.shadow.map = null; } if (level > 1) { sun.castShadow = false; } resize();
 }
 export const quality = () => level;
 export const setRecoil = v => { if (vm) vm.recoil = v; };              // 1 = stock weapon, lower = steadier

@@ -1,6 +1,6 @@
 // The weapon as the player holds it: both hands, reloads, bolt and slide action, and recoil.
 import * as T from '../lib/three.module.min.js';
-import { gun } from './guns.js'; import { makeHand, setPose, mixPose, OPEN } from './hands.js'; import { GRIPS } from './grips.js';
+import { gun } from './guns.js'; import { makeHand, setPose, setArm, mixPose, OPEN } from './hands.js'; import { GRIPS } from './grips.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => clamp((t - a) / (b - a)), ease = t => t * t * (3 - 2 * t), outQ = t => 1 - (1 - t) ** 3, inQ = t => t * t * t, bell = t => Math.sin(clamp(t) * Math.PI);
 const frame = (dir, up, c, at) => { const z = V(...dir).negate().normalize(), x = V(...up).cross(z).normalize(), y = z.clone().cross(x), m = new T.Matrix4().makeBasis(x, y, z); return { p: V(...at).sub(V(...c).applyMatrix4(m)), q: new T.Quaternion().setFromRotationMatrix(m) }; };
 const from = g => ({ p: V(...g.p), q: new T.Quaternion(...g.q), c: [...g.c, 0, 0, 0, 0] }), pad = c => c.length < 25 ? [...c, ...Array(25 - c.length).fill(0)] : c;
@@ -20,6 +20,8 @@ export class ViewModel {
     this.hands(a.R, a.L);
   }
   put(h, a) { h.position.copy(a.p); h.quaternion.copy(a.q); setPose(h, a.c); }
+  // Elbows hang below and outside the hands; anchor() is the matrix that takes this weapon into the player's view
+  arms(anchor) { const m = anchor.clone().invert(), s = (h, x, y, z, px) => setArm(h, V(x, y, z).applyMatrix4(m), V(px, -1, .1).transformDirection(m)); s(this.R, .2, -.34, .06, .7); s(this.L, -.24, -.34, -.02, -.7); }
   hands(r, l) { this.put(this.R, r); this.put(this.L, l); }
   jolt(y, r, w = 0, z = 0) { const f = this.fx; f.vy += y; f.vr += r; f.vw += w; f.vz += z; }
   fire(heavy, last) { const k = { rifle: 1, smg: .7, lmg: 1.1, shotgun: 2.6, sniper: 3, pistol: 1.5 }[this.id] * (this.recoil ?? 1), s = Math.random() - .5; this.jolt(.05 * k, .62 * k, s * .9 * k, .62 * k); this.cyc = 0; this.empty = last; }
@@ -34,7 +36,13 @@ export class ViewModel {
     if (this.id === 'sniper' && !this.rel) { const t = this.cyc; if (t < 1.25) { const r = this.bolt(t); R = r.R; Object.assign(pose, r.pose); back = 0; } }
     if (this.rel) { const r = this.rel; r.t += dt / r.len; const o = this[this.id === 'shotgun' ? 'shells' : 'mag'](clamp(r.t), r); L = o.L; if (o.R) R = o.R; pose = o.pose; if (o.lock !== undefined) lock = o.lock; if (r.t >= 1) { this.rel = null; this.empty = false; this.rest(); } }
     const tr = Math.max(back, lock * .86); if (u.slide) u.slide.position.z = tr * .036; else if (u.bolt && this.id !== 'sniper') u.bolt.position.z = tr * (this.id === 'shotgun' ? .06 : .045); if (this.id === 'smg' && u.charge && !this.rel) u.charge.position.z = lock * .06;
-    this.hands(R, L); return { ...pose, z: pose.z + f.z, rx: pose.rx + f.r, y: pose.y + f.y, rz: pose.rz + f.w };
+    [R, L] = this.life(R, L, dt); this.hands(R, L); return { ...pose, z: pose.z + f.z, rx: pose.rx + f.r, y: pose.y + f.y, rz: pose.rz + f.w };
+  }
+  // Small life on top of every pose: breathing fingers, a squeeze and a jolt on each shot, the trigger finger laid along the frame while reloading
+  life(R, L, dt) {
+    const t = this.t, sq = this.cyc < .32 ? bell(this.cyc / .32) * (1 - this.cyc * 2) : 0, r = this.rel ? this.rel.t : 0, off = this.id === 'pistol' ? .8 : .42, busy = this.rel ? ease(seg(r, .02, .12)) * (1 - ease(seg(r, .88, .98))) : 0; this.off = (this.off || 0) + (busy - (this.off || 0)) * Math.min(1, dt * 14); const o = this.off * off, c = R.c.slice(), l = L.c.slice(), ripple = i => { const x = (t * .16 + i * .012) % 1; return x < .07 ? -bell(x / .07) * 7 : 0; };
+    [14, 26, 10, 9].forEach((v, i) => { c[i] += (v - c[i]) * o; }); for (let i = 1; i < 4; i++) { c[i * 4] += sq * 3 + Math.sin(t * 1.5 + i) * .5 - o * 3 * Math.sin(r * 9); c[i * 4 + 1] += sq * 5 - o * 4 * bell(seg(r, .05, .4)); } c[17] += sq * 4 + Math.sin(t * .8) * 1.1 - o * 5; c[19] += sq * 5 - o * 5 * bell(seg(r, .02, .3));
+    for (let i = 0; i < 4; i++) { l[i * 4] += sq * 4 + Math.sin(t * 1.5 + i * .7) * .6 + (this.rel ? 0 : ripple(i) * .5); l[i * 4 + 1] += sq * 6 + (this.rel ? 0 : ripple(i)); } l[19] += sq * 5 + Math.sin(t * .7) * 1.2; const f = this.fx, k = this.id === 'pistol' ? 0 : .12; return [{ ...R, c }, { ...L, p: L.p.clone().add(V(f.w * .02, -f.r * .012, -f.z * k)), c: l }];
   }
   rest() { const u = this.u; for (const k of ['mag', 'lid', 'bolt', 'charge', 'pump']) if (u[k]) { u[k].position.set(0, 0, 0); u[k].rotation.set(0, 0, 0); } if (u.mag) u.mag.visible = this.id !== 'shotgun'; }
   pump(p) { if (this.u.pump) this.u.pump.position.z = p * .078; }
@@ -63,9 +71,9 @@ export class ViewModel {
   lid(a) { const l = this.u.lid, P = V(0, .062, -.148), q = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), -a * .8); if (!l) return; l.quaternion.copy(q); l.position.copy(P).sub(P.clone().applyQuaternion(q)); }
   lidHand(a) { const l = this.u.lid, X = this.a.X; return { p: X.p.clone().applyQuaternion(l.quaternion).add(l.position), q: l.quaternion.clone().multiply(X.q), c: X.c }; }
   bolt(t) {                                                               // right hand leaves the grip, lifts, draws, closes and locks the bolt
-    const a = this.a, b = this.u.bolt, up = ease(seg(t, .38, .5)) * (1 - ease(seg(t, .84, .95))), z = ease(seg(t, .5, .64)) * (1 - ease(seg(t, .7, .84))), ang = up * .95, q = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), ang), P = V(0, .068, 0); b.quaternion.copy(q); b.position.copy(P).sub(P.clone().applyQuaternion(q)); b.position.z = z * .085;
-    const K = { p: a.K.p.clone().applyQuaternion(q).add(b.position), q: new T.Quaternion().setFromAxisAngle(V(0, 0, 1), ang * .5).multiply(a.K.q), c: a.K.c }; let R = a.R; if (t > .2 && t < .38) R = mix(a.R, K, ease(seg(t, .2, .38))); else if (t >= .38 && t < .97) R = K; else if (t >= .97) R = mix(K, a.R, ease(seg(t, .97, 1.2)));
-    const w = ease(seg(t, .22, .4)) * (1 - ease(seg(t, .9, 1.2))); return { R, pose: { x: -.05 * w, y: .045 * w, z: -.05 * w + z * .012, rx: .04 * w + z * .04, ry: -.06 * w, rz: .42 * w - up * .07 } };
+    const a = this.a, b = this.u.bolt, up = outQ(seg(t, .38, .5)) * (1 - inQ(seg(t, .84, .95))), z = ease(seg(t, .5, .64)) * (1 - ease(seg(t, .7, .84))), ang = up * .82, q = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), ang), P = V(0, .068, 0); b.quaternion.copy(q); b.position.copy(P).sub(P.clone().applyQuaternion(q)); b.position.z = z * .085;
+    const K = { p: a.K.p.clone().applyQuaternion(q).add(b.position), q: new T.Quaternion().setFromAxisAngle(V(0, 0, 1), ang * .3).multiply(a.K.q), c: a.K.c }; let R = a.R; if (t > .2 && t < .38) R = mix(a.R, K, ease(seg(t, .2, .38))); else if (t >= .38 && t < .97) R = K; else if (t >= .97) R = mix(K, a.R, ease(seg(t, .97, 1.2)));
+    const w = ease(seg(t, .22, .4)) * (1 - ease(seg(t, .9, 1.2))); return { R, pose: { x: -.055 * w, y: .035 * w, z: -.1 * w + z * .012, rx: .04 * w + z * .04, ry: -.06 * w, rz: .42 * w - up * .07 } };
   }
   shells(t, r) {                                                          // one shell at a time into the loading port, then rack if it was empty
     const a = this.a, m = this.u.mag, n = r.need, e0 = .1, e1 = r.empty ? .8 : .88, w = (e1 - e0) / n, i = Math.min(n - 1, Math.floor((t - e0) / w)), x = t < e0 ? 0 : clamp((t - e0 - i * w) / w), low = V(-.09, -.3, .12), port = V(0, -.035, -.045), seat = V(0, .012, -.095); let p, L; m.rotation.set(0, 0, 0);

@@ -1,0 +1,197 @@
+// Accounts, matches, buying and purchases. The rules and prices come from the same economy.js the game ships with.
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import * as E from '../www/js/economy.js';
+import { MODES } from '../www/js/rules.js';
+import { Refused } from './jws.mjs';
+import { googleKey } from './google.mjs';
+
+const HOUR = 36e5, OFFLINE = 12 * HOUR, TICKET_LIFE = 7 * 24 * HOUR;
+const LISTS = ['weapons', 'skins', 'medals'], sha = s => createHash('sha256').update(s).digest(), own = Object.hasOwn;
+const same = (a, b) => a.length === b.length && timingSafeEqual(a, b);
+
+// ---- strict shapes: every field is known, typed and bounded, anything else is refused
+const bad = why => { throw new Refused('bad_request', why); };
+export function shape(o, spec) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) bad('object expected');
+  for (const k of Object.keys(o)) if (!own(spec, k)) bad('unknown field');
+  const out = {}; for (const k of Object.keys(spec)) { const v = own(o, k) ? o[k] : undefined; if (!spec[k](v)) bad('field ' + k); out[k] = v; } return out;
+}
+const opt = f => v => v === undefined || f(v), num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0, name = v => typeof v === 'string' && /^[a-z][a-z0-9_]{0,31}(\.[a-z]{1,16})?$/.test(v), oneOf = (...l) => v => l.includes(v), text = max => v => typeof v === 'string' && v.length > 0 && v.length <= max;
+const RESULT = { mode: oneOf('solo', 'team', ...Object.keys(MODES)), seconds: num, won: opt(v => typeof v === 'boolean'), ...Object.fromEntries(['score', 'wave', 'kills', 'heads', 'bosses', 'gadgets'].map(k => [k, opt(num)])) };
+export const SHAPES = {
+  create: o => shape(o, { profile: opt(v => v === null || (typeof v === 'object' && !Array.isArray(v))) }),
+  start: o => shape(o, {}),
+  finish: o => { const r = shape(o, { ticket: text(300), result: v => !!v }); r.result = shape(r.result, RESULT); return r; },
+  buy: o => shape(o, { kind: oneOf('weapon', 'skin', 'medal', 'upgrade'), id: name, op: opt(v => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v)) }),
+  equip: o => shape(o, { slot: oneOf('weapon', 'skin', 'medal'), id: v => v === null || name(v), weapon: opt(name) }),
+  purchase: o => o?.store === 'apple' ? shape(o, { store: oneOf('apple'), jws: text(20000) }) : shape(o, { store: oneOf('google'), product: name, token: text(1500) }),
+};
+
+// ---- what a phone may bring along when its account is created. The phone's data can be edited by anyone, so it is worth at most
+// level 5 and one day of play: 1,500 LP, counting every item and upgrade at its price and the LP itself. Never a second time.
+export const IMPORT = { level: 5, lp: E.DAILY_LP_CAP, stats: { kills: 99, heads: 49, wins: 5, matches: 50, waves: 150, bosses: 9, gadgets: 100, bestWave: 9, bestScore: 20000 } };
+export function trusted(raw, now) {
+  let x; try { x = E.sanitize(raw); } catch { bad('profile'); } const p = E.newProfile(); let left = IMPORT.lp; const pay = n => n <= left && (left -= n, true);
+  p.xp = Math.min(x.xp, E.xpFor(IMPORT.level)); const level = E.levelOf(p.xp), free = new Set();
+  for (let n = 2; n <= level; n++) { const r = E.levelReward(n); for (const k of LISTS) for (const i of r[k] || []) free.add(k + i); }
+  for (const [k, T] of [['weapons', E.WEAPON_SHOP], ['skins', E.SKINS], ['medals', E.MEDALS]]) for (const i of x[k]) if (!p[k].includes(i) && (free.has(k + i) || (T[i].lp !== undefined && T[i].level <= level && pay(T[i].lp)))) p[k].push(i);
+  for (const w of p.weapons) for (const u of Object.keys(x.up[w] || {})) for (let i = 0; i < x.up[w][u] && pay(E.UPGRADE_LP[i]); i++) (p.up[w] ||= {})[u] = i + 1;
+  p.lp = Math.min(x.lp, left);
+  for (const s of Object.keys(IMPORT.stats)) p.stats[s] = Math.min(x.stats[s], IMPORT.stats[s]);
+  for (const [id, m] of Object.entries(E.MEDALS)) if (m.earn && p.stats[m.earn[0]] >= m.earn[1]) p.medals.push(id);
+  if (x.daily.day === E.dayOf(now)) p.daily = x.daily;                                         // so today's cap and missions cannot be used twice
+  return E.sanitize({ ...p, eq: x.eq });
+}
+
+export function createGame({ db, secret, apple = null, google = null, now = Date.now, log = () => { } }) {
+  if (typeof secret !== 'string' || secret.length < 32) throw Error('the ticket secret must have at least 32 characters');
+  const stores = { apple: !!apple, google: !!google };
+  const load = id => { const a = db.get('SELECT id, profile, version, debt, clock FROM accounts WHERE id = ?', id); if (!a) throw new Refused('auth'); return { ...a, profile: E.sanitize(JSON.parse(a.profile)) }; };
+  const view = a => ({ profile: a.profile, version: a.version, debt: a.debt, stores });
+  const entry = (a, delta, balance, debt, kind, ref) => db.run('INSERT INTO ledger (account, at, delta, balance, debt, kind, ref, version) VALUES (?,?,?,?,?,?,?,?)', a.id, now(), delta, balance, debt, kind, ref, a.version + 1);
+  // The only way a profile changes. Runs inside a transaction, writes the ledger, and fails if someone else changed the row first.
+  // With `earned`, LP won by playing first pays back LP that was refunded after it had been spent. Bought LP is never withheld.
+  function save(a, profile, kind, ref = '', { debt = a.debt, earned = false, clock = a.clock } = {}) {
+    let delta = profile.lp - a.profile.lp, bal = a.profile.lp;
+    if (delta || (debt !== a.debt)) { bal += delta; entry(a, delta, bal, debt, kind, ref); }
+    if (earned && delta > 0 && debt > 0) { const back = Math.min(debt, delta); debt -= back; bal -= back; entry(a, -back, bal, debt, 'debt', ref); }
+    const p = { ...profile, lp: bal };
+    const r = db.run('UPDATE accounts SET profile = ?, version = version + 1, debt = ?, clock = ?, seen = ? WHERE id = ? AND version = ?', JSON.stringify(p), debt, clock, now(), a.id, a.version);
+    if (r.changes !== 1) throw new Refused('retry', 'version', true);
+    return { ...a, profile: p, version: a.version + 1, debt, clock };
+  }
+
+  const sign = (id, account, start) => createHmac('sha256', secret).update(`match|${id}|${account}|${start}`).digest('base64url');
+  function ticket(a, start) { const id = randomUUID(); db.run('INSERT INTO tickets (id, account, start, issued) VALUES (?,?,?,?)', id, a.id, start, now()); return `${id}.${start}.${sign(id, a.id, start)}`; }
+
+  // ---- purchases
+  const units = (product, q) => E.PRODUCTS[product].type === 'consumable' ? q : 1;
+  const consumable = product => own(E.PRODUCTS, product) && E.PRODUCTS[product].type === 'consumable';
+  function settle(accountId, t) {
+    return db.tx(() => {
+      const row = db.get('SELECT * FROM purchases WHERE key = ?', t.key) || (t.order && db.get('SELECT * FROM purchases WHERE order_id = ?', t.order)), a = load(accountId);
+      if (row) { if (row.portion >= 1) throw new Refused('revoked'); if (row.account !== a.id) throw new Refused('claimed'); return { ...view(a), got: { lp: 0, weapons: [], skins: [], medals: [] }, repeat: true, key: row.key }; }
+      if (t.revoked) throw new Refused('revoked'); if (t.shared) throw new Refused('invalid', 'family sharing');
+      if (t.owner && t.owner !== a.id) throw new Refused('claimed', 'bought by another account');
+      if (t.consumed) throw new Refused('claimed', 'already used');                             // used up, yet unknown to us: never paid out twice
+      if (!own(E.PRODUCTS, t.product)) throw new Refused('invalid', 'product');
+      let p = a.profile; const got = { lp: 0, weapons: [], skins: [], medals: [] };
+      for (let i = 0, n = units(t.product, t.quantity); i < n; i++) { const r = E.grantProduct(p, t.product, `${t.key}#${i}`); if (!r.ok || r.repeat) throw new Refused('invalid', 'grant'); p = r.profile; got.lp += r.got.lp; for (const k of LISTS) got[k].push(...r.got[k]); }
+      db.run('INSERT INTO purchases (key, store, order_id, account, product, quantity, env, token, got, finished, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', t.key, t.store, t.order, a.id, t.product, t.quantity, t.env, t.token ?? null, JSON.stringify(got), t.store === 'apple' ? 1 : 0, now(), now());
+      return { ...view(save(a, p, 'purchase', t.key)), got, key: t.key };
+    });
+  }
+  // Tells Google the goods were delivered. Safe to repeat; the sweep repeats it until it works.
+  async function finish(key) {
+    const r = db.get(`SELECT product, token FROM purchases WHERE key = ? AND store = 'google' AND finished = 0 AND portion < 1`, key); if (!r || !google) return;
+    try { await google.finish(r.product, r.token, consumable(r.product)); db.run('UPDATE purchases SET finished = 1, updated = ? WHERE key = ?', now(), key); }
+    catch (e) { if (!e.retry) { const t = await google.purchase(r.product, r.token).catch(() => null); if (t && (t.consumed || (t.acknowledged && !consumable(r.product)))) return void db.run('UPDATE purchases SET finished = 1, updated = ? WHERE key = ?', now(), key); } log('finish_failed', { key, why: e.message }); }
+  }
+  function strip(p, k, x) { p[k] = p[k].filter(i => i !== x); if (k === 'weapons') { if (p.eq.weapon === x) p.eq.weapon = E.START_WEAPON; delete p.eq.skins[x]; } if (k === 'skins') for (const w of Object.keys(p.eq.skins)) if (p.eq.skins[w] === x) delete p.eq.skins[w]; if (k === 'medals' && p.eq.medal === x) p.eq.medal = null; }
+  /** The store gave money back: `portion` is the refunded share, 0 to 1. Repeats and late or out of order news change nothing. */
+  function revoke(store, key, portion, at, env = 'Production') {
+    return db.tx(() => {
+      const row = db.get('SELECT * FROM purchases WHERE key = ?', key), t = now();
+      if (!row) { if (portion >= 1) db.run(`INSERT INTO purchases (key, store, env, got, portion, finished, event_at, created, updated) VALUES (?,?,?,'{}',1,1,?,?,?)`, key, store, env, at, t, t); return 'unknown'; }   // refunded before we ever saw it: remembered, so it can never be claimed
+      if (at < row.event_at || portion <= row.portion) return 'old';
+      if (!row.account) return 'old';
+      const a = load(row.account), p = structuredClone(a.profile), got = JSON.parse(row.got), want = Math.round(got.lp * portion) - row.taken, take = Math.min(p.lp, want);
+      p.lp -= take;
+      if (portion >= 1) {
+        p.bought = p.bought.filter(b => !b.txn.startsWith(key + '#'));
+        const level = E.levelOf(p.xp), others = db.all('SELECT key, product, got FROM purchases WHERE account = ? AND key <> ? AND portion < 1', a.id, key);
+        for (const k of LISTS) for (const x of got[k]) {
+          let kept = false; for (let n = 2; n <= level && !kept; n++) kept = !!E.levelReward(n)[k]?.includes(x);      // the player had also earned it
+          const o = kept ? null : others.find(q => own(E.PRODUCTS, q.product) && E.PRODUCTS[q.product].give[k]?.includes(x));
+          if (o) { const g = JSON.parse(o.got); if (!g[k].includes(x)) g[k].push(x); o.got = JSON.stringify(g); db.run('UPDATE purchases SET got = ? WHERE key = ?', o.got, o.key); } else if (!kept) strip(p, k, x);   // also paid for elsewhere: that purchase carries it now
+        }
+      }
+      db.run('UPDATE purchases SET portion = ?, taken = taken + ?, event_at = ?, updated = ? WHERE key = ?', portion, want, at, t, key);
+      save(a, p, 'refund', key, { debt: a.debt + want - take }); log('refund', { key, portion, debt: want - take }); return 'revoked';
+    });
+  }
+  /** Apple took a refund back, for example after a dispute: the player gets the goods again. */
+  function unrevoke(key, at) {
+    return db.tx(() => {
+      const row = db.get('SELECT * FROM purchases WHERE key = ?', key); if (!row || at < row.event_at || !row.portion) return 'old';
+      if (!row.account) { db.run('DELETE FROM purchases WHERE key = ?', key); return 'open'; }
+      const a = load(row.account), p = structuredClone(a.profile), got = JSON.parse(row.got), pay = Math.min(a.debt, row.taken);
+      p.lp += row.taken - pay; for (const k of LISTS) for (const x of got[k]) if (!p[k].includes(x)) p[k].push(x);
+      if (row.portion >= 1) for (let i = 0; i < units(row.product, row.quantity); i++) p.bought.push({ id: row.product, txn: `${key}#${i}` });
+      db.run('UPDATE purchases SET portion = 0, taken = 0, event_at = ?, updated = ? WHERE key = ?', at, now(), key); save(a, p, 'refund_reversed', key, { debt: a.debt - pay }); return 'granted';
+    });
+  }
+  // The store says someone paid, and names our account: deliver even if the phone never came back with the receipt.
+  function deliver(t) { if (!t.owner || !db.get('SELECT 1 FROM accounts WHERE id = ?', t.owner)) return 'no account'; try { settle(t.owner, t); return 'granted'; } catch (e) { if (!(e instanceof Refused) || e.retry) throw e; return e.code; } }
+  const seen = id => !!db.get('SELECT 1 FROM notices WHERE id = ?', id), mark = id => db.run('INSERT OR IGNORE INTO notices (id, at) VALUES (?,?)', id, now());
+  async function partial(token) { const row = db.get('SELECT product, quantity FROM purchases WHERE key = ? AND account IS NOT NULL', googleKey(token)); if (!row) return null; const left = await google.remaining(row.product, token); return left === null ? null : Math.max(0, Math.min(1, 1 - left / row.quantity)); }
+  async function voidGoogle(token, isPartial, at) { const share = isPartial ? await partial(token) : 1; if (share) return revoke('google', googleKey(token), share, at); return 'old'; }
+
+  return {
+    stores, SHAPES,
+    /** Bearer "<id>.<secret>". Only a hash of the secret is stored; it is 32 random bytes, so a plain SHA-256 cannot be guessed back. */
+    auth(header) {
+      const m = /^Bearer ([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/.exec(header || ''), row = m && db.get('SELECT secret_hash FROM accounts WHERE id = ?', m[1]);
+      const good = same(sha(m ? m[2] : ''), row ? Buffer.from(row.secret_hash) : Buffer.alloc(32)); if (!row || !good) throw new Refused('auth'); return m[1];
+    },
+    create({ profile }) {
+      const id = randomUUID(), key = randomBytes(32).toString('base64url'), t = now(), p = profile ? trusted(profile, t) : E.newProfile();
+      return db.tx(() => { db.run('INSERT INTO accounts (id, secret_hash, profile, clock, created, seen) VALUES (?,?,?,?,?,?)', id, sha(key), JSON.stringify(p), t, t, t); if (p.lp) entry({ id, version: 0 }, p.lp, p.lp, 0, 'import', ''); const a = load(id); return { id, secret: key, ...view(a), ticket: ticket(a, t) }; });
+    },
+    profile: id => view(load(id)),
+    start: id => db.tx(() => ({ ticket: ticket(load(id), now()) })),
+    finish(id, { ticket: tk, result }) {
+      const [tid, start, sig, rest] = tk.split('.');
+      if (rest !== undefined || !sig || !/^\d{1,15}$/.test(start) || !same(sha(sig), sha(sign(tid, id, start)))) throw new Refused('ticket');
+      return db.tx(() => {
+        const row = db.get('SELECT * FROM tickets WHERE id = ? AND account = ?', tid, id), t = now(), a = load(id);
+        if (row?.used) return { ...JSON.parse(row.outcome), ...view(a), repeat: true, ticket: ticket(a, Math.max(a.clock, t - OFFLINE)) };   // the first answer got lost on the way
+        if (!row || row.issued < t - TICKET_LIFE) throw new Refused('expired');
+        // Only our own clock counts. a.clock makes sure the same minute is never paid twice, however many tickets someone collects.
+        const from = Math.max(row.start, a.clock, t - OFFLINE), seconds = Math.min(result.seconds, Math.max(0, Math.floor((t - from) / 1000)));
+        const r = E.applyMatch(a.profile, { ...result, seconds }, t), b = save(a, r.profile, 'match', tid, { earned: true, clock: Math.max(a.clock, from + Math.floor(seconds) * 1000) });
+        const outcome = { ok: true, xp: r.xp, lp: r.lp, levels: r.levels, got: r.got, missions: r.missions };
+        db.run('UPDATE tickets SET used = ?, outcome = ? WHERE id = ?', t, JSON.stringify(outcome), tid);
+        return { ...outcome, ...view(b), ticket: ticket(b, Math.max(b.clock, t - OFFLINE)) };
+      });
+    },
+    buy(id, { kind, id: item, op }) {
+      return db.tx(() => {
+        const a = load(id), tag = `${op}|${kind}:${item}`; if (op && db.get('SELECT 1 FROM ops WHERE account = ? AND op = ?', id, tag)) return { ok: true, ...view(a), repeat: true };
+        const r = E.buy(a.profile, kind, item); if (!r.ok) return { ok: false, code: r.code, ...view(a) };
+        if (op) db.run('INSERT INTO ops (account, op, at) VALUES (?,?,?)', id, tag, now());
+        return { ok: true, ...view(save(a, r.profile, 'buy', `${kind}:${item}`)) };
+      });
+    },
+    equip: (id, { slot, id: item, weapon }) => db.tx(() => { const a = load(id), r = E.equip(a.profile, slot, item, weapon); return r.ok ? { ok: true, ...view(save(a, r.profile, 'equip')) } : { ok: false, code: r.code, ...view(a) }; }),
+    async purchase(id, body) {
+      const side = body.store === 'apple' ? apple : google; if (!side) throw new Refused('unavailable');
+      let t; if (body.store === 'apple') t = apple.transaction(body.jws);
+      else { if (!own(E.PRODUCTS, body.product)) throw new Refused('invalid', 'product'); const k = googleKey(body.token), row = db.get('SELECT portion, account FROM purchases WHERE key = ?', k); if (row?.portion >= 1) throw new Refused('revoked'); if (row && row.account !== id) throw new Refused('claimed'); t = row ? { key: k } : await google.purchase(body.product, body.token); }
+      if (t.store === 'apple' && t.type !== undefined && own(E.PRODUCTS, t.product) && t.type !== (consumable(t.product) ? 'Consumable' : 'Non-Consumable')) log('product_type', { product: t.product, type: t.type });
+      const { key, ...r } = settle(id, t); if (body.store === 'google') await finish(key); return { ok: true, ...r };
+    },
+    async appleNotice(jws) {
+      if (!apple) throw new Refused('unavailable', '', true); const n = apple.notification(jws); if (seen(n.id)) return 'repeat';
+      return db.tx(() => {
+        let r = 'ignored'; const x = n.tx;
+        if (x && n.type === 'REFUND') r = revoke('apple', x.key, x.portion, n.at, x.env); else if (x && n.type === 'REVOKE') r = revoke('apple', x.key, 1, n.at, x.env); else if (x && n.type === 'REFUND_REVERSED') r = unrevoke(x.key, n.at); else if (x && n.type === 'ONE_TIME_CHARGE') r = deliver(x);
+        mark(n.id); log('apple_notice', { type: n.type, result: r }); return r;
+      });
+    },
+    async googleNotice(authorization, body) {
+      if (!google) throw new Refused('unavailable', '', true); const n = await google.push(authorization, body); if (seen('g:' + n.id)) return 'repeat';
+      let r = 'ignored'; const v = n.voidedPurchaseNotification, o = n.oneTimeProductNotification;
+      if (v && v.productType === 2 && typeof v.purchaseToken === 'string') r = await voidGoogle(v.purchaseToken, v.refundType === 2, +n.eventTimeMillis || now());
+      else if (o?.notificationType === 1 && own(E.PRODUCTS, o.sku)) { try { const t = await google.purchase(o.sku, o.purchaseToken); r = deliver(t); if (r === 'granted') await finish(t.key); } catch (e) { if (!(e instanceof Refused) || e.retry) throw e; r = e.code; } }
+      mark('g:' + n.id); log('google_notice', { result: r }); return r;
+    },
+    /** Every few hours: finish what Google still thinks is open, catch refunds whose message never arrived, and drop old rows. */
+    async sweep() {
+      const t = now(); db.run('DELETE FROM tickets WHERE issued < ?', t - TICKET_LIFE - 24 * HOUR); db.run('DELETE FROM ops WHERE at < ?', t - 30 * 24 * HOUR); db.run('DELETE FROM notices WHERE at < ?', t - 60 * 24 * HOUR);
+      if (!google) return;
+      for (const r of db.all(`SELECT key FROM purchases WHERE store = 'google' AND finished = 0 AND portion < 1 LIMIT 500`)) await finish(r.key);
+      for (const v of await google.voided()) await voidGoogle(v.token, v.partial, v.at || t);
+    },
+  };
+}

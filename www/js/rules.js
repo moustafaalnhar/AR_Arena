@@ -16,40 +16,75 @@ export const ZONES = { head: 1.5, torso: 1, limb: 0.6 };
 export const MODES = {
   last:   { time: 300, respawn: 0,    goal: 0,  min: 2 },
   dm:     { time: 300, respawn: 4000, goal: 10, min: 2 },
-  team:   { time: 420, respawn: 5000, goal: 20, min: 2, teams: true },
   infect: { time: 180, respawn: 5000, goal: 0,  min: 3 },
+  tdm:    { time: 600, respawn: 30000, goal: 20, min: 2, teams: true },
+  siege:  { time: 240, respawn: 30000, goal: 2,  min: 2, teams: true },       // time is one round, goal is rounds to win
 };
+Object.defineProperty(MODES, 'team', { value: MODES.tdm });                    // the old name of tdm still works, but no list shows it
 export const SHIELD_MS = 3000, FLASH_MS = 2500, HP = 100, COUNTDOWN = 5000;
+export const OPTIONS = { goal: [0, 10, 20, 30, 50], minutes: [3, 5, 10, 15], maxTeam: 20 };
+// Team battles: every life starts with this many spare magazines, and nobody carries more than max.
+export const AMMO = { mags: 2, max: 4, killerMs: 12000, aimMs: 1200 };
+export const SIEGE = { base: 600, perPlayer: 150, plant: 4000, fuse: 25000, blast: .45, defuse: 5000, repair: 12, repairTo: .6, low: .25, pause: 15000, stale: 1000 };
 
-export function createMatch(mode = 'last') {
-  return { mode, phase: 'lobby', startAt: 0, endsAt: 0, players: Object.create(null), winner: null, teamScore: [0, 0], log: [] };
+const modeId = x => x === 'team' ? 'tdm' : typeof x === 'string' && Object.hasOwn(MODES, x) ? x : null;
+export function createMatch(mode = 'last', settings) {
+  const m = { mode: modeId(mode) || 'last', phase: 'lobby', startAt: 0, endsAt: 0, players: Object.create(null), winner: null, teamScore: [0, 0], log: [], options: { teamSize: 0, goal: 0, minutes: 10 }, siege: null, events: [] };
+  setOptions(m, settings); return m;
 }
-export function addPlayer(m, id, name, weapon = 'rifle') {
+// News for single players or for everyone (to: null). Whoever runs the match collects it with drain() after each call.
+const tell = (m, to, msg) => m.events.push({ to, msg }); export const drain = m => m.events.splice(0);
+/** Lobby only. goal and minutes are for tdm; teamSize is for both team battles. Wrong values are ignored. Returns whether anything was accepted. */
+export function setOptions(m, o) {
+  if (m.phase !== 'lobby' || !o || typeof o !== 'object') return false; let ok = false;
+  if (modeId(o.mode)) { m.mode = modeId(o.mode); ok = true; } if (Number.isInteger(o.teamSize) && o.teamSize >= 0 && o.teamSize <= OPTIONS.maxTeam) { m.options.teamSize = o.teamSize; ok = true; }
+  for (const k of ['goal', 'minutes']) if (OPTIONS[k].includes(o[k])) { m.options[k] = o[k]; ok = true; } if (ok) seat(m); return ok;
+}
+/** Back to the lobby after a match. */
+export function toLobby(m) { m.phase = 'lobby'; m.winner = m.siege = null; seat(m); }
+const isTeams = m => !!MODES[m.mode].teams, size = (m, t, not) => Object.values(m.players).reduce((n, p) => n + (p !== not && !p.waiting && p.team === t), 0), full = (m, t, not) => m.options.teamSize > 0 && size(m, t, not) >= m.options.teamSize;
+// Gives everyone a place between matches, in the order they came. Someone without a place watches (waiting) until one is free.
+function seat(m) {
+  const all = Object.values(m.players); if (!isTeams(m)) { for (const p of all) p.waiting = false; return; }
+  const was = all.map(p => p.waiting); for (const p of all) p.waiting = true;
+  for (const first of [false, true]) all.forEach((p, i) => { if (was[i] !== first || !p.waiting) return; const t = full(m, p.team) || (first && size(m, 1 - p.team) < size(m, p.team)) ? 1 - p.team : p.team; if (!full(m, t)) { p.team = t; p.waiting = false; } });
+}
+/** Changes sides in the lobby; a full side says no. The host may also place someone who is only watching while a match runs. */
+export function setTeam(m, id, team, byHost = false) {
+  const p = m.players[id]; if (!p || (team !== 0 && team !== 1) || !isTeams(m)) return false;
+  if (m.phase !== 'lobby') { if (!byHost || !p.waiting) return false; p.team = team; return true; }
+  if (full(m, team, p)) return false; p.team = team; p.waiting = false; seat(m); return true;
+}
+const fresh = () => ({ hp: HP, alive: true, respawnAt: 0, downAt: 0, downBy: null, looted: false, mags: AMMO.mags, ammo: 1, shieldUntil: 0, blindUntil: 0, lastShot: 0 });
+// Another phone sends this, so only a plain id gets through: never markup, a long string or a name that every object has.
+export const medalId = x => typeof x === 'string' && /^[a-z][a-z0-9_]{0,23}$/.test(x) && !(x in {}) ? x : null;
+export function addPlayer(m, id, name, weapon = 'rifle', medal = null) {
   if (m.players[id]) return true;
-  const waiting = m.phase !== 'lobby';                       // no player limit: late arrivals sit out until the next round
-  const n = [0, 0]; Object.values(m.players).forEach(p => n[p.team]++);
-  m.players[id] = { id, name: String(name || 'Player').slice(0, 14), weapon: PRIMARY.includes(weapon) ? weapon : 'rifle', team: n[0] <= n[1] ? 0 : 1, sig: null,
-    waiting, hp: HP, alive: !waiting, score: 0, kills: 0, deaths: 0, respawnAt: 0, shieldUntil: 0, blindUntil: 0, infected: false, lastShot: 0, used: {} };
+  const waiting = m.phase !== 'lobby';                       // late arrivals sit out until the next round
+  const n = [0, 0]; Object.values(m.players).forEach(p => n[p.team] += !p.waiting || waiting);
+  m.players[id] = { id, name: String(name || 'Player').slice(0, 14), weapon: PRIMARY.includes(weapon) ? weapon : 'rifle', medal: medalId(medal), team: n[0] <= n[1] ? 0 : 1, sig: null,
+    waiting, voice: null, floor: 0, ...fresh(), alive: !waiting, score: 0, kills: 0, deaths: 0, infected: false, used: {} };
+  if (!waiting && isTeams(m) && full(m, m.players[id].team, m.players[id])) { m.players[id].waiting = true; seat(m); }
   return true;
 }
 const active = m => Object.values(m.players).filter(p => !p.waiting);
-export const goalOf = m => MODES[m.mode].teams ? Math.max(MODES[m.mode].goal, active(m).length * 3) : MODES[m.mode].goal;
+export const goalOf = m => m.mode !== 'tdm' ? MODES[m.mode].goal : m.options.goal || Math.max(MODES.tdm.goal, active(m).length * 3);
 export function removePlayer(m, id, now) {
-  delete m.players[id];
-  if (m.phase === 'play') checkEnd(m, now);
+  delete m.players[id]; if (m.siege) delete m.siege.holds[id];
+  if (m.phase === 'lobby') seat(m); else if (m.phase === 'play' || (m.phase === 'count' && m.siege)) checkEnd(m, now);
 }
 export function canStart(m) {
-  const ps = Object.values(m.players);
+  const ps = active(m);
   if (ps.length < MODES[m.mode].min) return false;
   return !MODES[m.mode].teams || (ps.some(p => p.team === 0) && ps.some(p => p.team === 1));
 }
 export function start(m, now, rnd = Math.random) {
-  if (!canStart(m)) return false;
-  const ps = Object.values(m.players);
-  ps.forEach(p => Object.assign(p, { waiting: false, hp: HP, alive: true, score: 0, kills: 0, deaths: 0, respawnAt: 0, shieldUntil: 0, blindUntil: 0, infected: false, lastShot: 0, used: {} }));
+  if (m.phase === 'count' || m.phase === 'play') return false; seat(m); if (!canStart(m)) return false;
+  const ps = active(m), time = m.mode === 'tdm' ? m.options.minutes * 60 : MODES[m.mode].time;
+  Object.values(m.players).forEach(p => Object.assign(p, fresh(), { alive: !p.waiting, score: 0, kills: 0, deaths: 0, infected: false, used: {} }));
   if (m.mode === 'infect') for (let k = Math.ceil(ps.length / 8), pool = [...ps]; k > 0; k--) pool.splice(Math.floor(rnd() * pool.length), 1)[0].infected = true;
-  Object.assign(m, { phase: 'count', startAt: now + COUNTDOWN, endsAt: now + COUNTDOWN + MODES[m.mode].time * 1000, winner: null, teamScore: [0, 0], log: [] });
-  return true;
+  Object.assign(m, { phase: 'count', startAt: now + COUNTDOWN, endsAt: now + COUNTDOWN + time * 1000, winner: null, teamScore: [0, 0], log: [], siege: null, events: [] });
+  if (m.mode === 'siege') { m.siege = { round: 1, score: [0, 0], attackers: 0, coin: rnd() < .5 ? 0 : 1, charge: null, holds: Object.create(null), fed: 0 }; tower(m); } return true;
 }
 export const isFoe = (m, a, b) => a.id !== b.id &&
   (MODES[m.mode].teams ? a.team !== b.team : m.mode === 'infect' ? a.infected !== b.infected : true);
@@ -58,7 +93,7 @@ function damage(m, a, b, dmg, now, zone) {
   if (b.shieldUntil > now) return { r: 'shield' };
   b.hp = Math.max(0, b.hp - dmg);
   if (b.hp > 0) return { r: 'hit', dmg, zone };
-  b.alive = false; b.deaths++; a.kills++; a.score++;
+  b.alive = false; b.deaths++; a.kills++; a.score++; b.downAt = now; b.downBy = a.id; b.looted = false; if (m.siege) delete m.siege.holds[b.id];
   if (MODES[m.mode].teams) m.teamScore[a.team]++;
   const rs = MODES[m.mode].respawn;
   b.respawnAt = rs ? now + rs : 0;
@@ -80,22 +115,86 @@ export function gadget(m, id, g, target, now) {
   if (m.phase !== 'play' || !p || !p.alive || !Object.hasOwn(GADGETS, g) || now < (p.used[g] || 0)) return null;
   p.used[g] = now + GADGETS[g].cd - 500;
   const t = m.players[target], ok = t && t.alive && isFoe(m, p, t);
+  if (g === 'ammo' && isTeams(m)) p.mags = Math.min(AMMO.max, p.mags + 1);
   if (g === 'shield') p.shieldUntil = now + SHIELD_MS;
   if (g === 'medkit') p.hp = Math.min(HP, p.hp + 40);
   if (g === 'flash' && ok) t.blindUntil = now + FLASH_MS;
   if (g === 'rocket' && ok) return damage(m, p, t, 80, now, 'torso');
   return { r: g };
 }
+// Did this player win? null while the match is still running. `s` is a match or a snapshot of one.
+export function won(s, id) {
+  if (s.phase !== 'over' || !s.winner) return null;
+  const w = s.winner, p = Array.isArray(s.players) ? s.players.find(x => x.id === id) : s.players[id]; if (!p || p.waiting) return false;
+  return w.kind === 'player' ? w.id === id : w.kind === 'team' ? w.team === p.team : w.kind === 'infected' ? p.infected : w.kind === 'survivors' ? !p.infected : false;
+}
+
+/* Ammunition in team battles. Each phone counts its own rounds and reports; the host decides who gets whose. */
+/** f: primary rounds left, magazine plus reserve, as a share of the starting three magazines (0 to 1). mags: spare magazines, if the phone says. */
+export function ammo(m, id, f, mags) {
+  const p = m.players[id]; if (!p || !p.alive || typeof f !== 'number' || !(f >= 0)) return; p.ammo = Math.min(1, f);
+  if (typeof mags === 'number' && mags >= 0) p.mags = Math.min(AMMO.max, mags); else if (f < 1) p.mags = Math.min(p.mags, f * (AMMO.mags + 1));
+}
+const down = (m, p, now) => isTeams(m) && m.phase === 'play' && !p.waiting && !p.alive && p.respawnAt > now;
+/** Once per fall. The killer needs one tap within 12 s; any other enemy aims from close up. Returns { r: 'loot', mags } or { r: 'full' } or null. */
+export function loot(m, from, victim, now, viaAim = false) {
+  const a = m.players[from], v = m.players[victim]; if (!a || !v || !a.alive || !down(m, v, now) || !isFoe(m, a, v) || v.looted) return null;
+  if (!(from === v.downBy && now - v.downAt <= AMMO.killerMs) && !(viaAim === true && now - v.downAt >= AMMO.aimMs)) return null;
+  const room = Math.ceil(AMMO.max - a.mags - .05); if (room < 1) return { r: 'full' };               // left lying there for someone who needs it
+  const mags = Math.min(room, Math.max(1, Math.min(2, Math.ceil(v.ammo * 2)))); v.looted = true; a.mags = Math.min(AMMO.max, a.mags + mags);
+  tell(m, from, { t: 'loot', mags, from: v.name }); tell(m, victim, { t: 'looted', by: a.name }); return { r: 'loot', mags };
+}
+
+/* Siege: one team attacks a tower that stands on a marker in the real place, the other keeps it standing. */
+function tower(m) { const max = SIEGE.base + SIEGE.perPlayer * Math.min(size(m, 0), size(m, 1)); m.siege.tower = { hp: max, max }; }
+function harm(m, dmg, now) {
+  const { tower: w } = m.siege, was = w.hp, low = w.max * SIEGE.low; w.hp = Math.max(0, w.hp - dmg);
+  if (!w.hp) endRound(m, m.siege.attackers, now); else if (was > low && w.hp <= low) tell(m, null, { t: 'tower', kind: 'low' });
+}
+export function towerHit(m, from, now, sidearm = false) {
+  const a = m.players[from], g = m.siege; if (!g || m.phase !== 'play' || !a?.alive || a.team !== g.attackers) return null;
+  const w = WEAPONS[sidearm === true ? SIDEARM : a.weapon]; if (now - a.lastShot < w.cd * 0.6) return null; a.lastShot = now; harm(m, w.dmg, now); return { r: 'tower', dmg: w.dmg };
+}
+const NEED = { plant: SIEGE.plant, defuse: SIEGE.defuse, repair: 0 };
+function holdOk(m, p, action) {
+  const g = m.siege; if (!g || m.phase !== 'play' || !p?.alive) return false; if (action === 'plant') return p.team === g.attackers && !g.charge;
+  return p.team !== g.attackers && (action === 'defuse' ? !!g.charge : action === 'repair' && !g.charge && g.tower.hp < g.tower.max * SIEGE.repairTo);
+}
+/** Starts, keeps alive (repeat with on = true) or stops a hold. One that is not repeated for a second is dropped: the phone lost the marker or went to sleep. */
+export function hold(m, from, action, on, now) {
+  const g = m.siege; if (!g || !Object.hasOwn(NEED, action)) return null; const h = g.holds[from];
+  if (on !== true) { if (h?.action === action) delete g.holds[from]; return { r: 'off' }; }
+  if (!holdOk(m, m.players[from], action)) { delete g.holds[from]; return null; }
+  if (h?.action === action) h.last = now; else g.holds[from] = { action, since: now, last: now }; return { r: action };
+}
+function siegeTick(m, now) {
+  const g = m.siege, w = g.tower, dt = Math.min(1000, Math.max(0, now - g.fed)) / 1000; g.fed = now; let repairing = false;
+  for (const [id, h] of Object.entries(g.holds)) {
+    if (now - h.last > SIEGE.stale || !holdOk(m, m.players[id], h.action)) { delete g.holds[id]; continue; } if (h.action === 'repair') { repairing = true; continue; } if (now - h.since < NEED[h.action]) continue;
+    if (h.action === 'plant') g.charge = { at: now + SIEGE.fuse }; else g.charge = null; g.holds = Object.create(null); tell(m, null, { t: 'tower', kind: h.action === 'plant' ? 'planted' : 'defused' }); break;
+  }
+  if (repairing) w.hp = Math.min(w.max * SIEGE.repairTo, w.hp + SIEGE.repair * dt);                  // more hands do not repair faster
+  if (g.charge && now >= g.charge.at) { g.charge = null; g.holds = Object.create(null); tell(m, null, { t: 'tower', kind: 'exploded' }); harm(m, w.max * SIEGE.blast, now); }
+}
+function endRound(m, team, now) {
+  const g = m.siege; g.score[team]++; g.charge = null; g.holds = Object.create(null); const over = g.score[team] >= MODES.siege.goal;
+  for (const p of active(m)) tell(m, p.id, { t: 'round', won: p.team === team, next: over ? 0 : SIEGE.pause });
+  if (over) { m.phase = 'over'; m.winner = { kind: 'team', team }; return; }
+  g.round++; g.attackers = g.round === 3 ? g.coin : 1 - g.attackers; m.phase = 'count'; m.startAt = now + SIEGE.pause; m.endsAt = m.startAt + MODES.siege.time * 1000; seat(m);        // time to change places; late arrivals join in
+  for (const p of Object.values(m.players)) { Object.assign(p, fresh(), { alive: !p.waiting, used: {} }); if (!p.waiting) tell(m, p.id, { t: 'respawn' }); } tower(m);
+}
+
 export function tick(m, now) {
-  if (m.phase === 'count' && now >= m.startAt) m.phase = 'play';
+  if (m.phase === 'count' && now >= m.startAt) { m.phase = 'play'; if (m.siege) m.siege.fed = now; }
   if (m.phase !== 'play') return;
   Object.values(m.players).forEach(p => {
-    if (!p.alive && p.respawnAt && now >= p.respawnAt) Object.assign(p, { alive: true, hp: HP, respawnAt: 0, shieldUntil: now + 1500 });
+    if (!p.alive && p.respawnAt && now >= p.respawnAt) { Object.assign(p, fresh(), { shieldUntil: now + (isTeams(m) ? 2000 : 1500) }); if (isTeams(m)) tell(m, p.id, { t: 'respawn' }); }
   });
+  if (m.siege) siegeTick(m, now);
   checkEnd(m, now);
 }
 function checkEnd(m, now) {
-  if (m.phase !== 'play') return;
+  if (m.phase !== 'play' && !(m.siege && m.phase === 'count')) return;
   const ps = active(m), R = MODES[m.mode], late = now >= m.endsAt;
   let w = null;
   if (m.mode === 'infect') {
@@ -104,7 +203,8 @@ function checkEnd(m, now) {
     else if (late || clean.length === ps.length) w = { kind: 'survivors' };
   } else if (R.teams) {
     const has = [0, 1].map(t => ps.some(p => p.team === t)), s = m.teamScore;
-    if (!has[0] || !has[1]) w = { kind: 'team', team: has[0] ? 0 : 1 };
+    if (!has[0] && !has[1]) w = { kind: 'draw' }; else if (!has[0] || !has[1]) w = { kind: 'team', team: has[0] ? 0 : 1 };
+    else if (m.siege) { if (late && m.phase === 'play' && !m.siege.charge) endRound(m, 1 - m.siege.attackers, now); }
     else if (Math.max(...s) >= goalOf(m) || late) w = s[0] === s[1] ? { kind: 'draw' } : { kind: 'team', team: s[0] > s[1] ? 0 : 1 };
   } else {
     const live = ps.filter(p => p.alive);
@@ -119,7 +219,9 @@ function checkEnd(m, now) {
 }
 // What each phone receives: absolute state, with every time as "ms from now" so phone clocks don't have to agree.
 export function snapshot(m, now) {
-  const left = t => Math.max(0, t - now);
+  const left = t => Math.max(0, t - now), g = m.siege, n = [size(m, 0), size(m, 1)];
   return { mode: m.mode, phase: m.phase, startIn: left(m.startAt), endIn: left(m.endsAt), winner: m.winner, teamScore: m.teamScore, goal: goalOf(m), log: m.log.map(l => ({ a: l.a, b: l.b, zone: l.zone })),
-    canStart: canStart(m), players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, respawnIn: left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
+    canStart: canStart(m), options: { ...m.options }, uneven: isTeams(m) && n[0] !== n[1],
+    siege: g && { round: g.round, score: [...g.score], attackers: g.attackers, tower: { hp: Math.ceil(g.tower.hp), max: g.tower.max }, charge: g.charge && { in: left(g.charge.at) }, holds: Object.entries(g.holds).map(([id, h]) => ({ id, action: h.action, done: +Math.min(1, h.action === 'repair' ? g.tower.hp / (g.tower.max * SIEGE.repairTo) : (now - h.since) / NEED[h.action]).toFixed(2) })) },
+    players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, medal: p.medal, team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, voice: p.voice, floor: !!p.floor, lootable: down(m, p, now) && !p.looted, mags: +p.mags.toFixed(2), respawnIn: left(p.respawnAt), downIn: p.alive ? 0 : left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
 }
