@@ -11,6 +11,8 @@ export const SKINS = {
   black:   { rarity: 'common',    lp: 0,    level: 1 }, desert: { rarity: 'common', lp: 200, level: 1 }, wood: { rarity: 'common', lp: 200, level: 1 }, urban: { rarity: 'common', lp: 250, level: 2 }, arctic: { rarity: 'common', lp: 250, level: 2 },
   digital: { rarity: 'rare',      lp: 500,  level: 3 }, carbon: { rarity: 'rare', lp: 600, level: 4 }, tiger: { rarity: 'rare', lp: 700, level: 5 }, crimson: { rarity: 'rare', lp: 700, level: 6 },
   mosaic:  { rarity: 'epic',      lp: 1400, level: 8 }, babil: { rarity: 'epic', lp: 1600, level: 10 }, damascus: { rarity: 'epic', lp: 1600, level: 12 },
+  // Season skins have no price: they are only earned on the season track.
+  dunes: { rarity: 'rare', season: 1 }, monsoon: { rarity: 'epic', season: 1 }, ember: { rarity: 'legendary', season: 1 }, glacier: { rarity: 'rare', season: 2 }, nightfall: { rarity: 'epic', season: 2 }, sunstone: { rarity: 'legendary', season: 2 },
   circuit: { rarity: 'legendary', lp: 3000, level: 15 }, gold: { rarity: 'legendary', lp: 3500, level: 18 },
 };
 // Upgrades change ammunition, reload time and steadiness, never damage, so a paying player cannot out-damage anyone.
@@ -39,31 +41,41 @@ export function levelReward(n) { const r = { lp: n % 5 ? 100 : 300 }; const s = 
 export const MISSIONS = {                                              // three are active each day, the same for everyone
   kills30: { stat: 'kills', goal: 30, lp: 80 }, kills80: { stat: 'kills', goal: 80, lp: 150 }, heads10: { stat: 'heads', goal: 10, lp: 90 }, play5: { stat: 'matches', goal: 5, lp: 80 }, waves15: { stat: 'waves', goal: 15, lp: 100 }, boss2: { stat: 'bosses', goal: 2, lp: 120 }, win1: { stat: 'wins', goal: 1, lp: 100 }, medkits: { stat: 'gadgets', goal: 8, lp: 60 },
 };
+// Seasons last eight weeks and roll over by themselves. Season points are the XP earned while the season runs. The track is free.
+export const SEASON_DAYS = 56, SEASON_START = 20808, SEASON_TIERS = 30, TIER_XP = 1200;
+export const seasonOn = day => { const i = Math.max(0, Math.floor((day - SEASON_START) / SEASON_DAYS)); return { n: i + 1, ends: SEASON_START + (i + 1) * SEASON_DAYS, skins: i % 2 ? ['glacier', 'nightfall', 'sunstone'] : ['dunes', 'monsoon', 'ember'] }; };
+export function tierReward(n, tier) { const s = seasonOn(SEASON_START + (n - 1) * SEASON_DAYS).skins, k = { 5: 0, 15: 1, 30: 2 }[tier]; return k === undefined ? { lp: tier % 5 ? 40 : 120 } : { skins: [s[k]], lp: 40 }; }
+export const tierOf = xp => Math.min(SEASON_TIERS, Math.floor(xp / TIER_XP));
+export const WEEKLY = { wkills: { stat: 'kills', goal: 200, lp: 300 }, wwins: { stat: 'wins', goal: 5, lp: 300 }, wmatches: { stat: 'matches', goal: 20, lp: 250 }, wwaves: { stat: 'waves', goal: 60, lp: 300 }, wheads: { stat: 'heads', goal: 50, lp: 300 }, wbosses: { stat: 'bosses', goal: 6, lp: 300 } };
+export const weekOf = day => Math.floor((day + 3) / 7);                  // weeks start on Monday
+export function weeklyOn(week) { const k = Object.keys(WEEKLY), a = week % k.length; return [k[a], k[(a + 2) % k.length], k[(a + 3) % k.length]]; }
 export const dayOf = now => Math.floor(now / 864e5);
 export function missionsOn(day) { const k = Object.keys(MISSIONS), a = day * 7 % k.length; return [k[a], k[(a + 3) % k.length], k[(a + 5) % k.length]]; }
 
 const STATS = ['kills', 'heads', 'wins', 'matches', 'waves', 'bosses', 'gadgets', 'bestWave', 'bestScore'], own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
 export function newProfile() {
-  return { v: VERSION, xp: 0, lp: 0, weapons: [START_WEAPON, SIDEARM], skins: [START_SKIN], medals: [], up: {}, eq: { weapon: START_WEAPON, skins: {}, medal: null }, stats: Object.fromEntries(STATS.map(s => [s, 0])), bought: [], daily: { day: 0, lp: 0, xp: 0, prog: {}, done: [] } };
+  return { v: VERSION, xp: 0, lp: 0, weapons: [START_WEAPON, SIDEARM], skins: [START_SKIN], medals: [], up: {}, eq: { weapon: START_WEAPON, skins: {}, medal: null }, stats: Object.fromEntries(STATS.map(s => [s, 0])), bought: [], daily: { day: 0, lp: 0, xp: 0, prog: {}, done: [] }, weekly: { week: 0, prog: {}, done: [] }, season: { n: 0, xp: 0 } };
 }
 const clone = p => JSON.parse(JSON.stringify(p)), fail = code => ({ ok: false, code });
 function give(p, g) { const got = { lp: 0, weapons: [], skins: [], medals: [] }; if (g.lp) { p.lp += g.lp; got.lp += g.lp; } for (const k of ['weapons', 'skins', 'medals']) for (const x of g[k] || []) if (!p[k].includes(x)) { p[k].push(x); got[k].push(x); } return got; }
 const add = (a, b) => { a.lp += b.lp; for (const k of ['weapons', 'skins', 'medals']) a[k].push(...b[k]); };
-function today(p, now) { const d = dayOf(now); if (p.daily.day !== d) p.daily = { day: d, lp: 0, xp: 0, prog: {}, done: [] }; }
+function today(p, now) { const d = dayOf(now); if (p.daily.day !== d) p.daily = { day: d, lp: 0, xp: 0, prog: {}, done: [] }; const w = weekOf(d), n = seasonOn(d).n; if (p.weekly.week !== w) p.weekly = { week: w, prog: {}, done: [] }; if (p.season.n !== n) p.season = { n, xp: 0 }; }
 
-/** result: { mode, score, wave, kills, heads, bosses, gadgets, won, seconds }. Never mutates p. Returns { ok, profile, xp, lp, levels:[n], got, missions:[id] } */
+/** result: { mode, score, wave, kills, heads, bosses, gadgets, won, seconds }. Never mutates p. Returns { ok, profile, xp, lp, levels:[n], tiers:[n], got, missions:[id] (daily and weekly) } */
 export function applyMatch(prev, result, now) {
   const p = clone(prev), sec = int(result?.seconds, 3600); today(p, now);
-  if (sec < 10) return { ok: true, profile: p, xp: 0, lp: 0, levels: [], got: give(p, {}), missions: [] };
+  if (sec < 10) return { ok: true, profile: p, xp: 0, lp: 0, levels: [], tiers: [], got: give(p, {}), missions: [] };
   const solo = result.mode === 'solo', r = { kills: int(result.kills, Math.min(400, sec * 2)), heads: 0, bosses: int(result.bosses, solo ? Math.floor(int(result.wave, 200) / 5) : 0), gadgets: int(result.gadgets, Math.ceil(sec / 8)), waves: solo ? int(result.wave, Math.ceil(sec / 4)) : 0, wins: !solo && result.won === true ? 1 : 0, matches: 1 };
   r.heads = int(result.heads, r.kills); const score = solo ? int(result.score, r.kills * 700 + r.bosses * 4000 + sec * 40) : 0;
   for (const k of ['kills', 'heads', 'wins', 'matches', 'waves', 'bosses', 'gadgets']) p.stats[k] += r[k]; p.stats.bestWave = Math.max(p.stats.bestWave, r.waves); p.stats.bestScore = Math.max(p.stats.bestScore, score);
   const xp = Math.min(DAILY_XP_CAP - p.daily.xp, Math.round(solo ? score / 12 + r.waves * 15 : r.kills * 45 + r.heads * 15 + (r.wins ? 220 : 80))), want = Math.round(solo ? r.waves * 8 + r.kills + r.bosses * 25 : r.kills * 8 + (r.wins ? 60 : 20)), lp = Math.min(want, Math.max(0, DAILY_LP_CAP - p.daily.lp));
   const l0 = levelOf(p.xp), got = give(p, {}), missions = []; p.xp += xp; p.daily.xp += xp; p.lp += lp; p.daily.lp += lp;
   for (const id of missionsOn(p.daily.day)) { const m = MISSIONS[id]; p.daily.prog[id] = Math.min(m.goal, (p.daily.prog[id] || 0) + r[m.stat]); if (p.daily.prog[id] >= m.goal && !p.daily.done.includes(id)) { p.daily.done.push(id); missions.push(id); add(got, give(p, { lp: m.lp })); } }
+  for (const id of weeklyOn(p.weekly.week)) { const m = WEEKLY[id]; p.weekly.prog[id] = Math.min(m.goal, (p.weekly.prog[id] || 0) + r[m.stat]); if (p.weekly.prog[id] >= m.goal && !p.weekly.done.includes(id)) { p.weekly.done.push(id); missions.push(id); add(got, give(p, { lp: m.lp })); } }
+  const t0 = tierOf(p.season.xp), tiers = []; p.season.xp += xp; for (let t = t0 + 1; t <= tierOf(p.season.xp); t++) { tiers.push(t); add(got, give(p, tierReward(p.season.n, t))); }
   const levels = []; for (let n = l0 + 1; n <= levelOf(p.xp); n++) { levels.push(n); add(got, give(p, levelReward(n))); }
   for (const [id, m] of Object.entries(MEDALS)) if (m.earn && p.stats[m.earn[0]] >= m.earn[1]) add(got, give(p, { medals: [id] }));
-  return { ok: true, profile: p, xp, lp, levels, got, missions };
+  return { ok: true, profile: p, xp, lp, levels, tiers, got, missions };
 }
 /** kind: 'weapon' | 'skin' | 'medal' | 'upgrade' (id 'rifle.mag'). Returns { ok, profile } or { ok:false, code } with code unknown|owned|level|poor|locked|max */
 export function priceOf(p, kind, id) {
@@ -91,5 +103,7 @@ export function sanitize(x) {
   const p = newProfile(); if (!x || typeof x !== 'object') return p; p.xp = int(x.xp, 1e9); p.lp = int(x.lp, 1e8); for (const [k, T] of [['weapons', WEAPON_SHOP], ['skins', SKINS], ['medals', MEDALS]]) if (Array.isArray(x[k])) for (const i of x[k]) if (own(T, i) && !p[k].includes(i)) p[k].push(i);
   for (const w of p.weapons) for (const u in UPGRADES) { const l = int(x.up?.[w]?.[u], UPGRADES[u].max); if (l) (p.up[w] ||= {})[u] = l; } for (const s of STATS) p.stats[s] = int(x.stats?.[s], 1e9);
   if (Array.isArray(x.bought)) p.bought = x.bought.filter(b => b && own(PRODUCTS, b.id) && typeof b.txn === 'string').map(b => ({ id: b.id, txn: b.txn })); if (x.eq) { let r = equip(p, 'weapon', x.eq.weapon); if (r.ok) p.eq = r.profile.eq; for (const w of p.weapons) { r = equip(p, 'skin', x.eq.skins?.[w], w); if (r.ok) p.eq = r.profile.eq; } r = equip(p, 'medal', x.eq.medal ?? null); if (r.ok) p.eq = r.profile.eq; }
-  if (x.daily && Number.isInteger(x.daily.day) && x.daily.day >= 0) { p.daily = { day: x.daily.day, lp: int(x.daily.lp, DAILY_LP_CAP), xp: int(x.daily.xp, DAILY_XP_CAP), prog: {}, done: [] }; for (const m of missionsOn(x.daily.day)) { const v = int(x.daily.prog?.[m], MISSIONS[m].goal); if (v) p.daily.prog[m] = v; if (x.daily.done?.includes?.(m)) p.daily.done.push(m); } } return p;
+  if (x.daily && Number.isInteger(x.daily.day) && x.daily.day >= 0) { p.daily = { day: x.daily.day, lp: int(x.daily.lp, DAILY_LP_CAP), xp: int(x.daily.xp, DAILY_XP_CAP), prog: {}, done: [] }; for (const m of missionsOn(x.daily.day)) { if (own(x.daily.prog || {}, m)) p.daily.prog[m] = int(x.daily.prog[m], MISSIONS[m].goal); if (x.daily.done?.includes?.(m)) p.daily.done.push(m); } }
+  if (Number.isInteger(x.weekly?.week) && x.weekly.week >= 0) { p.weekly.week = x.weekly.week; for (const m of weeklyOn(x.weekly.week)) { if (own(x.weekly.prog || {}, m)) p.weekly.prog[m] = int(x.weekly.prog[m], WEEKLY[m].goal); if (x.weekly.done?.includes?.(m)) p.weekly.done.push(m); } }
+  if (Number.isInteger(x.season?.n) && x.season.n > 0) p.season = { n: x.season.n, xp: int(x.season.xp, 1e8) }; return p;
 }
