@@ -6,7 +6,7 @@ const N = 16, V2 = T.Vector2, V3 = T.Vector3, clamp = (v, a = 0, b = 1) => v < a
 // [from, to, radius at each end], in units of torso length; a letter pair means the middle of two points
 const BONES = [[5, 11, .13, .12], [6, 12, .13, .12], [5, 6, .115, .115], [11, 12, .13, .13], ['s', 'h', .2, .17], [5, 7, .115, .09], [7, 9, .09, .062], [6, 8, .115, .09], [8, 10, .09, .062], [11, 13, .165, .118], [13, 15, .118, .075], [12, 14, .165, .118], [14, 16, .118, .075], ['s', 'n', .12, .1], ['n', 'c', .2, .165], ['s', 's', .16, .16]];
 const STYLE = {                                                          // colour, outline px, fill strength, fill colour, pulse, glow px
-  down: { col: '#ff1450', line: 3.6, fill: .66, tint: '#8b9094', pulse: 1, glow: 17 }, mate: { col: '#45a8ff', line: 2.2, fill: .13, tint: '#3f9cf5', pulse: 0, glow: 10 }, foe: { col: '#ff3b2f', line: 1.6, fill: .05, tint: '#ff3b2f', pulse: 0, glow: 5 } };
+  down: { col: '#c22bff', line: 3.6, fill: .66, tint: '#8b9094', pulse: 1, glow: 17 }, mate: { col: '#45a8ff', line: 2.2, fill: .13, tint: '#3f9cf5', pulse: 0, glow: 10 }, foe: { col: '#ff3b2f', line: 1.6, fill: .05, tint: '#ff3b2f', pulse: 0, glow: 5 } };
 const VERT = 'varying vec2 vP; uniform vec4 uBox; uniform vec2 uRes; void main() { vP = mix( uBox.xy, uBox.zw, uv ); gl_Position = vec4( vP.x / uRes.x * 2. - 1., 1. - vP.y / uRes.y * 2., .9995, 1. ); }';
 const FRAG = `varying vec2 vP; uniform vec4 uA[${N}]; uniform vec2 uR[${N}]; uniform float uK, uT, uVis, uLine, uFill, uPulse, uGlow, uTop, uH; uniform vec3 uCol, uTint;
 void main() {

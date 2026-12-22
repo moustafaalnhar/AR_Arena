@@ -8,7 +8,7 @@ async def main():
       b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',f'--use-file-for-fake-video-capture=/tmp/cam{tag}.mjpeg'])
       c=await b.new_context(viewport=vp,locale='en-US',permissions=['camera'],device_scale_factor=2); pg=await c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
       await pg.goto('http://127.0.0.1:8123/'); await pg.wait_for_timeout(2500); S=lambda n:pg.screenshot(path=f'/tmp/{tag}_{n}.png'); await S('home')
-      await pg.click('#bGear'); await pg.wait_for_timeout(900); await S('gear'); await pg.click('#gearDone'); await pg.click('#lang'); await pg.wait_for_timeout(500); await S('ar'); await pg.click('#lang')
+      await pg.click('#bGear'); await pg.wait_for_timeout(900); await S('gear'); await pg.click('#gearDone'); await pg.evaluate("()=>__shuaa.setLang('ar')"); await pg.wait_for_timeout(500); await S('ar'); await pg.evaluate("()=>__shuaa.setLang('en')")
       await pg.click('#bSolo'); await pg.wait_for_timeout(2500)
       if tag=='L':
         r=await pg.evaluate("""()=>{const a=__shuaa,L=a.W.look;for(let i=0;i<14000&&!a.G.done;i++){const d=a.W.drones[0];if(d){const p=(d.orbs[0]&&d.orbs[0].o.getWorldPosition(d.o.position.clone()))||d.o.position;L.yaw+=(Math.atan2(-p.x,-p.z)-L.yaw)*.15;L.pitch+=(Math.asin(p.y/p.length())-L.pitch)*.15;a.W.applyDrag();a.W.camera.updateMatrixWorld();if(i%5==0)a.trigger()}a.tickFrame(.025)}return {wave:a.G.wave,score:a.G.score,done:a.G.done,acc:a.G.hits/a.G.shots,sec:a.now/1000}}"""); print('bot',r)

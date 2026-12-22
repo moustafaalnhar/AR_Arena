@@ -29,7 +29,7 @@ export const SIEGE = { base: 600, perPlayer: 150, plant: 4000, fuse: 25000, blas
 
 const modeId = x => x === 'team' ? 'tdm' : typeof x === 'string' && Object.hasOwn(MODES, x) ? x : null;
 export function createMatch(mode = 'last', settings) {
-  const m = { mode: modeId(mode) || 'last', phase: 'lobby', startAt: 0, endsAt: 0, players: Object.create(null), winner: null, teamScore: [0, 0], log: [], options: { teamSize: 0, goal: 0, minutes: 10 }, siege: null, events: [] };
+  const m = { mode: modeId(mode) || 'last', phase: 'lobby', startAt: 0, endsAt: 0, players: Object.create(null), winner: null, teamScore: [0, 0], log: [], options: { teamSize: 0, goal: 0, minutes: 10, marker: 'a4' }, siege: null, events: [] };
   setOptions(m, settings); return m;
 }
 // News for single players or for everyone (to: null). Whoever runs the match collects it with drain() after each call.
@@ -37,7 +37,7 @@ const tell = (m, to, msg) => m.events.push({ to, msg }); export const drain = m 
 /** Lobby only. goal and minutes are for tdm; teamSize is for both team battles. Wrong values are ignored. Returns whether anything was accepted. */
 export function setOptions(m, o) {
   if (m.phase !== 'lobby' || !o || typeof o !== 'object') return false; let ok = false;
-  if (modeId(o.mode)) { m.mode = modeId(o.mode); ok = true; } if (Number.isInteger(o.teamSize) && o.teamSize >= 0 && o.teamSize <= OPTIONS.maxTeam) { m.options.teamSize = o.teamSize; ok = true; }
+  if (modeId(o.mode)) { m.mode = modeId(o.mode); ok = true; } if (['a4', 'tablet', 'phone'].includes(o.marker)) { m.options.marker = o.marker; ok = true; } if (Number.isInteger(o.teamSize) && o.teamSize >= 0 && o.teamSize <= OPTIONS.maxTeam) { m.options.teamSize = o.teamSize; ok = true; }
   for (const k of ['goal', 'minutes']) if (OPTIONS[k].includes(o[k])) { m.options[k] = o[k]; ok = true; } if (ok) seat(m); return ok;
 }
 /** Back to the lobby after a match. */

@@ -40,50 +40,54 @@ const leftOf = p => Math.max(0, p.downIn - (performance.now() - X.stAt));
 // Side of the marker's black square in metres, by what it is shown on. The room says which one (options.marker); without that, the A4 page counts.
 export const MARKS = { a4: .148, tablet: .124, phone: .054 };
 /* The tower: a marker in the real place, looked for ten times a second while a siege runs */
-let mk = null, seeker = null, finder = null; const near = () => mk && performance.now() - mk.at < 600 ? mk : null;
+let mk = null, misses = 0, seeker = null, finder = null; const near = () => mk && (performance.now() - mk.at < 600 || misses < 3) ? mk : null;       // lost only when we really looked and saw nothing: a phone that stutters has not lost it
 async function seek() {
   finder ||= import('./marker.js').catch(e => { console.warn(e); return null; }); const F = await finder; if (!F) return; const mine_ = seeker = {};
-  while (seeker === mine_) { if (!document.hidden && X.camOn()) { try { const r = await F.findMarker($('cam'), X.zoom()); if (r) mk = { ...r, at: performance.now() }; } catch (e) { console.warn(e); } } await new Promise(r => setTimeout(r, 90)); }
+  while (seeker === mine_) { if (!document.hidden && X.camOn()) { try { const r = await F.findMarker($('cam'), X.zoom()); if (r) { mk = { ...r, at: performance.now() }; misses = 0; } else misses++; } catch (e) { console.warn(e); } } await new Promise(r => setTimeout(r, 90)); }
 }
 export function stop() { seeker = null; mk = null; clear(); W.showTower?.(null); release(); $('down').hidden = $('siege').hidden = $('act').hidden = true; pipKey = ''; }
 export const towerAim = () => X.st?.mode === 'siege' && !!W.towerAim?.();
+// The tower stands three quarters of a metre in front of its marker, so someone close enough to plant a charge would be inside it and see nothing.
+// Its nearest place is therefore 2.4 m away: up close the marker counts as larger than it is, which moves only the drawing, not the rules.
+const NEAREST = 2.4; function sizeFor(q) { const real = MARKS[X.st.options?.marker] || MARKS.a4; if (!q) return real; const side = q.reduce((s, p, i) => s + Math.hypot(p.x - q[(i + 1) % 4].x, p.y - q[(i + 1) % 4].y), 0) / 4; return Math.max(real, NEAREST * side / (innerHeight + 28) * 2 * Math.tan(W.camera.fov * Math.PI / 360)); }
 let shook = 0; function siege(me) {
   const g = X.st.siege, box = $('siege'); if (!g) { box.hidden = true; return; } if (!seeker) seek(); box.hidden = false; const m = near(), wall = performance.now(), f = g.tower.hp / g.tower.max, attack = me.team === g.attackers, fuse = g.charge ? Math.max(0, g.charge.in - (wall - X.stAt)) : null, v = $('cam');
-  W.showTower?.({ corners: m ? m.corners.map(c => { const q = toScreen(c.x * v.videoWidth, c.y * v.videoHeight); return { x: q.x, y: q.y }; }) : null, hp: f, team: 1 - g.attackers, charge: fuse === null ? null : fuse / SIEGE.fuse, shake: wall < shook, size: MARKS[X.st.options?.marker] || MARKS.a4 });
-  X.txt('sgRole', t(attack ? 'attack' : 'defend')); X.txt('sgHp', `${Math.ceil(f * 100)}%`); $('sgBar').style.transform = `scaleX(${f})`; box.dataset.team = 1 - g.attackers; box.classList.toggle('low', f <= SIEGE.low);
-  const lost = !mk || wall - mk.at > 1500; $('sgNote').hidden = fuse === null && !lost; if (fuse !== null) { const s = Math.ceil(fuse / 1000); X.txt('sgNote', t('charge_in', s)); $('sgNote').className = 'hot'; if (s !== X.G.fuse) { X.G.fuse = s; if (s <= 10) sfx.tick(); } } else if (lost) { X.txt('sgNote', t('find_tower')); $('sgNote').className = ''; tip('marker'); }
+  const at = m && m.corners.map(c => { const q = toScreen(c.x * v.videoWidth, c.y * v.videoHeight); return { x: q.x, y: q.y }; });
+  W.showTower?.({ corners: at, hp: f, team: 1 - g.attackers, charge: fuse === null ? null : fuse / SIEGE.fuse, shake: wall < shook, size: sizeFor(at) });
+  X.txt('sgRole', t(attack ? 'attack' : 'defend')); X.txt('sgHp', `${Math.ceil(f * 100)}%`); X.txt('sgOwn', t(g.attackers ? 'red' : 'teal')); $('sgBar').style.transform = `scaleX(${f})`; box.dataset.team = 1 - g.attackers; box.classList.toggle('low', f <= SIEGE.low);
+  const lost = !m && (!mk || wall - mk.at > 1500); $('sgNote').hidden = fuse === null && !lost; if (fuse !== null) { const s = Math.ceil(fuse / 1000); X.txt('sgNote', t('charge_in', s)); $('sgNote').className = 'hot'; if (s !== X.G.fuse) { X.G.fuse = s; if (s <= 10) sfx.tick(); } } else if (lost) { X.txt('sgNote', t('find_tower')); $('sgNote').className = ''; tip('marker'); }
 }
 
 /* One button for everything that is done close up. Which one it is follows from what the camera sees. */
 let act = null, holding = null;                                        // holding: { kind, of, at }
 function wish(me) {
   const G = X.G, st = X.st, g = st.siege; if (!me.alive || !G.live || X.busy()) return null;
-  if (g && (near()?.size || 0) >= CLOSE_TOWER) { if (me.team === g.attackers) { if (!g.charge) return { kind: 'plant' }; } else if (g.charge) return { kind: 'defuse' }; }
+  if (g && (near()?.size || 0) >= CLOSE_TOWER) { if (me.team === g.attackers) { return { kind: g.charge ? 'fuse' : 'plant' }; } else if (g.charge) return { kind: 'defuse' }; }
   if (G.res) { const prey = G.prey && performance.now() < G.prey.until && st.players.find(p => p.id === G.prey.id); if (prey?.lootable) return { kind: 'take', of: prey.id, name: prey.name }; const a = aimed(); if (a?.lootable && a.team !== me.team) return { kind: 'hold', of: a.id, name: a.name }; }
   if (g && me.team !== g.attackers && !g.charge && g.tower.hp < g.tower.max * SIEGE.repairTo - 1 && (near()?.size || 0) >= CLOSE_TOWER) return { kind: 'repair' }; return null;
 }
 function aimed() { const h = X.target(); if (!h) return null; const b = h.b, v = $('cam'); if (b.len * b.side / Math.min(v.videoWidth, v.videoHeight) < CLOSE_BODY) return null; return Vis.identify(b.sig, X.st.players.filter(p => p.id !== X.st.me && !p.waiting)); }
-const SITE = ['plant', 'defuse', 'repair'], LABEL = { plant: 'plant', defuse: 'defuse', repair: 'repair', take: 'take_ammo', hold: 'hold_take' }, ICON = { plant: 'charge', defuse: 'cut', repair: 'wrench', take: 'mag', hold: 'mag' };
-let lostAt = 0, okAt = 0; function action(me) {
+const SITE = ['plant', 'defuse', 'repair'], LABEL = { fuse: 'planted', plant: 'plant', defuse: 'defuse', repair: 'repair', take: 'take_ammo', hold: 'take_ammo' }, ICON = { fuse: 'charge', plant: 'charge', defuse: 'cut', repair: 'wrench', take: 'mag', hold: 'mag' };
+const st = () => X.st; let lostAt = 0, okAt = 0; function action(me) {
   const w = wish(me), wall = performance.now(), b = $('act');
   if (holding) {                                                       // a short glitch in the picture must not cancel a hold; the host forgives one second, we forgive 0.6
     const same = w && w.kind === holding.kind && w.of === holding.of; if (same) lostAt = 0; else lostAt ||= wall; if (!same && (wall - lostAt > 600 || !me.alive)) { release(); return; }
     const done = holding.kind === 'hold' ? (wall - holding.at) / AMMO.aimMs : X.st.siege?.holds.find(h => h.id === X.st.me)?.done || 0; $('actRing').style.strokeDashoffset = 201 * (1 - Math.min(1, done));
     if (holding.kind === 'hold' && done >= 1) { send({ t: 'loot', of: holding.of, aim: true }); release(); } return;
   }
-  const k = w ? w.kind + (w.of || '') : ''; if (w) okAt = wall; if ((act?.k || '') === k || (!w && wall - okAt < 450 && me.alive)) return; act = w && { ...w, k }; b.hidden = !w; if (!w) return; $('actRing').style.strokeDashoffset = 201; $('actI').replaceChildren(ico(ICON[w.kind])); $('actT').textContent = t(LABEL[w.kind]); $('actN').textContent = w.name || ''; b.dataset.kind = w.kind;
-  if (w.kind === 'hold') tip('loot_aim'); else if (w.kind !== 'take') tip(w.kind);
+  const k = w ? w.kind + (w.of || '') : ''; if (w) okAt = wall; if (w?.kind === 'fuse') { const s = Math.max(0, st().siege.charge.in - (wall - X.stAt)); $('actRing').style.strokeDashoffset = 201 * (1 - s / SIEGE.fuse); if (act?.k === 'fuse') X.txt('actT', t('down_s', Math.ceil(s / 1000))); } if ((act?.k || '') === k || (!w && wall - okAt < 450 && me.alive)) return; act = w && { ...w, k }; b.hidden = !w; if (!w) return; if (w.kind !== 'fuse') $('actRing').style.strokeDashoffset = 201; $('actI').replaceChildren(ico(ICON[w.kind])); X.txt('actT', t(LABEL[w.kind])); $('actN').textContent = w.name || ''; b.dataset.kind = w.kind; b.ariaLabel = `${t(w.kind === 'hold' ? 'hold_take' : LABEL[w.kind])} ${w.name || ''}`;
+  if (w.kind === 'hold') tip('loot_aim'); else if (SITE.includes(w.kind)) tip(w.kind);
 }
 function press(e) {
-  e.preventDefault(); if (!act) return; grip($('act'), e); if (act.kind === 'take') { sfx.click(); send({ t: 'loot', of: act.of, aim: false }); return; }
+  e.preventDefault(); if (!act || act.kind === 'fuse') return; grip($('act'), e); if (act.kind === 'take') { sfx.click(); send({ t: 'loot', of: act.of, aim: false }); return; }
   holding = { ...act, at: performance.now() }; lostAt = 0; $('act').classList.add('down'); sfx.click(); if (SITE.includes(act.kind)) send({ t: 'hold', action: act.kind, on: true });
 }
-function release() { if (!holding) return; const h = holding; holding = null; act = null; $('act').classList.remove('down'); $('actRing').style.strokeDashoffset = 201; if (SITE.includes(h.kind)) send({ t: 'hold', action: h.kind, on: false }); }
+function release() { if (!holding) return; const h = holding; holding = null; act = null; $('act').hidden = true; $('act').classList.remove('down'); $('actRing').style.strokeDashoffset = 201; if (SITE.includes(h.kind)) send({ t: 'hold', action: h.kind, on: false }); }
 { const b = $('act'); b.onpointerdown = press; b.onpointerup = b.onpointercancel = release; }
 
 /* Down: the whole phone turns into a light that people nearby can read */
 function downed(me) {
-  const on = !me.alive && isTeams(X.st.mode) && !me.waiting && X.st.phase === 'play'; if (on === $('down').hidden) { $('down').hidden = !on; if (on) { X.released(); X.txt('downT', t('down')); X.txt('downBy', X.G.by ? t('down_by', X.G.by) : ''); X.txt('downWhy', t('down_show')); X.txt('downL', ''); X.txt('downTip', X.S.tips.includes('down') ? '' : t('tip_down')); if (!X.S.tips.includes('down')) { X.S.tips.push('down'); X.save(); } } } if (on) X.txt('downN', num(Math.ceil(leftOf(me) / 1000)));
+  const on = !me.alive && isTeams(X.st.mode) && !me.waiting && X.st.phase === 'play'; if (on === $('down').hidden) { $('down').hidden = !on; if (on) { X.released(); X.txt('downT', t('down')); $('downT').style.setProperty('--n', [...t('down')].reduce((n, c) => n + (c > '\u2e80' ? 1.45 : 1), 0)); X.txt('downBy', X.G.by ? t('down_by', X.G.by) : ''); X.txt('downWhy', t('down_show')); X.txt('downL', ''); X.txt('downTip', X.S.tips.includes('down') ? '' : t('tip_down')); if (!X.S.tips.includes('down')) { X.S.tips.push('down'); X.save(); } } } if (on) X.txt('downN', num(Math.ceil(leftOf(me) / 1000)));
 }
 
 export function step() {

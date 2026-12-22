@@ -14,8 +14,8 @@ export function options(X) {
 export function sides(X) {
   const { st } = X, me = st.players.find(p => p.id === st.me), cap = st.options?.teamSize || 0;
   const row = p => { const v = Voice.state(p.id), need = X.unscanned(p), b = btn('pp' + (p.id === st.me ? ' me' : ''), 'p' + p.id, click(() => card(X, p.id)), p.sig && (() => { const s = el('span', 'sw'); s.style.background = X.hue(p.sig); return s; })(), medal(p.medal), el('span', 'nm', p.name), v.muted ? ico('micoff', 'dimmed') : v.talking ? ico('mic', 'live') : p.voice ? ico('mic', 'dimmed') : null); return el('div', 'ppr', b, need ? btn('chip', 's' + p.id, click(() => X.scan(p)), t('scan')) : null); };
-  const col = n => { const list = st.players.filter(p => !p.waiting && p.team === n), full = cap && list.length >= cap, mine = me && !me.waiting && me.team === n; return el('div', 'side t' + n, el('div', 'sh', el('b', '', side(n)), el('span', '', cap ? `${num(list.length)}/${num(cap)}` : num(list.length))), ...list.map(row), mine ? null : full ? el('div', 'state off', t('full')) : btn('btn', 'join' + n, click(() => X.room.send({ t: 'team', team: n })), t('join'))); };
-  const wait = st.players.filter(p => p.waiting); return [el('div', 'sides', col(0), col(1)), wait.length ? el('div', 'side', el('div', 'sh', el('b', '', t('watching'))), ...wait.map(row)) : null];
+  const col = n => { const list = st.players.filter(p => !p.waiting && p.team === n), full = cap && list.length >= cap, mine = me && !me.waiting && me.team === n; return el('div', 'camp t' + n, el('div', 'sh', el('b', '', side(n)), el('span', '', cap ? `${num(list.length)}/${num(cap)}` : num(list.length))), ...list.map(row), mine ? null : full ? el('div', 'state off', t('full')) : btn('btn', 'join' + n, click(() => X.room.send({ t: 'team', team: n })), t('join'))); };
+  const wait = st.players.filter(p => p.waiting); return [el('div', 'camps', col(0), col(1)), wait.length ? el('div', 'camp', el('div', 'sh', el('b', '', t('watching'))), ...wait.map(row)) : null];
 }
 /** What can be done with one player */
 function card(X, id) {
@@ -45,6 +45,6 @@ async function save() {                                               // a pictu
 /* Language and settings */
 export function languages(cur, pick) { const b = LANGS.map(l => { const x = btn('lg', 'l' + l.id, () => { sfx.click(); dismiss(); pick(l.id); }, l.name); x.lang = l.tag; x.dir = 'auto'; x.ariaPressed = l.id === cur; return x; }); ask({ title: t('language'), body: [el('div', 'langs', ...b)], no: t('close') }); }
 export function settings({ lang, sound, setSound, pickLang }) {
-  const snd = btn('set', 'snd', () => { sound = !sound; setSound(sound); sfx.click(); s.textContent = t(sound ? 'on' : 'off'); }, el('span', '', t('sound'))), s = el('b', '', t(sound ? 'on' : 'off')); snd.append(s);
-  ask({ title: t('settings'), body: [btn('set', 'lang', () => { sfx.click(); languages(lang, pickLang); }, el('span', '', t('language')), el('b', '', LANGS.find(l => l.id === lang).name)), snd, btn('set', 'tips', () => { sfx.click(); U.S.tips = []; U.save(); toast(t('tips_reset')); }, el('span', '', t('tips_again')))], no: t('done') });
+  const snd = btn('setr', 'snd', () => { sound = !sound; setSound(sound); sfx.click(); s.textContent = t(sound ? 'on' : 'off'); }, el('span', '', t('sound'))), s = el('b', '', t(sound ? 'on' : 'off')); snd.append(s);
+  ask({ title: t('settings'), body: [btn('setr', 'lang', () => { sfx.click(); languages(lang, pickLang); }, el('span', '', t('language')), el('b', '', LANGS.find(l => l.id === lang).name)), snd, btn('setr', 'tips', () => { sfx.click(); U.S.tips = []; U.save(); toast(t('tips_reset')); }, el('span', '', t('tips_again')))], no: t('done') });
 }

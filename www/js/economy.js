@@ -85,7 +85,7 @@ export function grantProduct(prev, product, txn) {
 }
 export const skinOf = (p, w) => p.eq.skins[w] || START_SKIN;
 /** Weapon numbers after upgrades. steady scales spread and recoil. */
-export function tuned(p, w) { const b = WEAPONS[w], u = p.up[w] || {}, L = k => Math.min(UPGRADES[k].max, u[k] || 0) * UPGRADES[k].step; return { ...b, mag: Math.round(b.mag * (1 + L('mag'))) + (L('mag') && b.mag < 10 ? Math.ceil((u.mag || 0) / 2) - Math.round(b.mag * L('mag')) : 0), reload: Math.round(b.reload * (1 - L('reload'))), spread: +(b.spread * (1 - L('steady'))).toFixed(2), recoil: +(1 - L('steady')).toFixed(2) }; }
+export function tuned(p, w) { const b = WEAPONS[w], u = p.up[w] || {}, n = k => Math.min(UPGRADES[k].max, u[k] || 0), L = k => n(k) * UPGRADES[k].step; return { ...b, mag: b.mag < 10 ? b.mag + n('mag') : Math.round(b.mag * (1 + L('mag'))), reload: Math.round(b.reload * (1 - L('reload'))), spread: +(b.spread * (1 - L('steady'))).toFixed(2), recoil: +(1 - L('steady')).toFixed(2) }; }
 /** Accepts anything and returns a valid profile, for saved data. */
 export function sanitize(x) {
   const p = newProfile(); if (!x || typeof x !== 'object') return p; p.xp = int(x.xp, 1e9); p.lp = int(x.lp, 1e8); for (const [k, T] of [['weapons', WEAPON_SHOP], ['skins', SKINS], ['medals', MEDALS]]) if (Array.isArray(x[k])) for (const i of x[k]) if (own(T, i) && !p[k].includes(i)) p[k].push(i);
