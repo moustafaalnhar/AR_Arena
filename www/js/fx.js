@@ -46,11 +46,12 @@ export function bullet(a, b, col = '#ffc27a', w = .012, speed = 150) { const d =
 let lightAt = new V(), lightT = 0, lightL = 1, lightK = 0;
 /** What the scene light should do now: { p, i } or null */
 export const light = () => lightT > 0 ? { p: lightAt, i: lightK * (lightT / lightL) ** 2 } : null;
+let light2 = false; export const lite = v => { light2 = v; };
 /** An explosion. k: radius of what blew up, in metres. big: a chain of blasts */
 export function boom(p, k, big = false) {
-  const j = s => new V(rand(-s, s), rand(-s, s), rand(-s, s)); gas(p, k * 8 + 1, .2, { mode: 2, near: k }); gas(p, k * 4 + .35, rand(1, 1.25), { near: k * 1.2, v: new V(0, .35, 0) }); gas(p.clone().add(j(k * .8)), k * 2.9 + .2, rand(.75, 1), { near: k * 1.4, wait: .05, v: j(.4).add(new V(0, .5, 0)) }); gas(p, k * 6.5 + 1, .4, { mode: 1, near: k });
-  sparks(p, Math.round(16 + k * 34), { v: 7 + k * 7, life: .75, w: .008 + k * .005, len: .035 }); sparks(p, 10, { v: 3 + k * 3, life: 1.1, g: 5, w: .012, len: .016 });
-  if (big) for (let i = 1; i < 6; i++) { gas(p.clone().add(j(k * 1.1)), k * rand(3, 5), rand(.8, 1.2), { near: k * 1.5, wait: i * .13 + rand(0, .05), v: j(.5).add(new V(0, .5, 0)) }); }
+  const j = s => new V(rand(-s, s), rand(-s, s), rand(-s, s)); gas(p, k * 5.5 + .8, .2, { mode: 2, near: k }); gas(p, k * 2.8 + .3, rand(1, 1.25), { near: k * 1.2, v: new V(0, .35, 0) }); if (!light2) gas(p.clone().add(j(k * .8)), k * 2.1 + .2, rand(.75, 1), { near: k * 1.4, wait: .05, v: j(.4).add(new V(0, .5, 0)) }); if (!light2) gas(p, k * 4.6 + .8, .4, { mode: 1, near: k });
+  sparks(p, Math.round((16 + k * 34) * (light2 ? .5 : 1)), { v: 7 + k * 7, life: .75, w: .008 + k * .005, len: .035 }); sparks(p, 10, { v: 3 + k * 3, life: 1.1, g: 5, w: .012, len: .016 });
+  if (big) for (let i = 1; i < (light2 ? 3 : 6); i++) { gas(p.clone().add(j(k * 1.1)), k * rand(1.9, 3), rand(.8, 1.2), { near: k * 1.5, wait: i * .13 + rand(0, .05), v: j(.5).add(new V(0, .5, 0)) }); }
   lightAt.copy(p); lightK = 14 + k * 16; lightT = lightL = big ? .7 : .32;
 }
 /** A round striking metal. dir: back toward the shooter */

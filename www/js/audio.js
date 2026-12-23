@@ -1,7 +1,9 @@
 // Music, menu and combat sounds are files that tools/make-audio.py makes from nothing, so nothing needs a licence. Small ones are made here, live, and stand in until the files have arrived.
 import { UI, FX, LOOP, LOOP_NOEL } from './audio-map.js';
-let ac, out, noise; export const snd = { on: true };
-export function unlock() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (!out) { out = ac.createDynamicsCompressor(); out.connect(ac.destination); noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } } catch { } fetchAll(); }
+let ac, out, main, noise, volume = .36; export const snd = { on: true };
+/** Loudness of everything, 0..1. The ear hears power, so half on the slider is a quarter of the signal. */
+export const setVolume = v => { volume = v * v; if (main) main.gain.setTargetAtTime(volume, ac.currentTime, .03); };
+export function unlock() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (!out) { main = ac.createGain(); main.gain.value = volume; main.connect(ac.destination); out = ac.createDynamicsCompressor(); out.threshold.value = -16; out.knee.value = 12; out.ratio.value = 5; out.connect(main); noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } } catch { } fetchAll(); }
 
 /* Files: fetched once sound is allowed, then kept */
 const bufs = {}, asked = {}; const ALL = ['ui.wav', 'fx.wav', 'start.mp3', 'theme.mp3']; let theme = 'theme.mp3';
@@ -17,7 +19,7 @@ function voice() { const b = bufs['fx.wav']; if (!cut) { const n = Math.floor(FX
 function air(d) {
   if (!ac || !bufs['fx.wav']) return; const t = ac.currentTime, list = d && snd.on ? d.hum : [], keep = new Set(list.map(h => h.id));
   for (const [id, v] of voices) if (!keep.has(id)) { v.g.gain.setTargetAtTime(0, t, .06); v.s.stop(t + .4); voices.delete(id); }
-  for (const h of list) { let v = voices.get(h.id); if (!v) voices.set(h.id, v = voice()); const near = Math.max(1.5, h.d), big = h.k === 'boss' || h.k === 'carrier' ? 2.2 : h.k === 'stomper' ? 1.6 : h.k === 'phantom' ? .5 : 1; v.g.gain.setTargetAtTime(h.off ? .01 : Math.min(.3, .42 * big / near) * (h.dive ? 1.8 : 1), t, .08); v.s.playbackRate.setTargetAtTime((PITCH[h.k] || 1.2) * (h.off ? .5 : 1 - h.v * .035) * (h.dive ? 1.35 : 1), t, .07); v.f.frequency.setTargetAtTime(700 + 9000 / near, t, .1); v.p?.pan.setTargetAtTime(h.x * .9, t, .05); }
+  for (const h of list) { let v = voices.get(h.id); if (!v) voices.set(h.id, v = voice()); const near = Math.max(1.5, h.d), big = h.k === 'boss' || h.k === 'carrier' ? 2.2 : h.k === 'stomper' ? 1.6 : h.k === 'phantom' ? .5 : 1; v.g.gain.setTargetAtTime(h.off ? .01 : Math.min(.15, .22 * big / near) * (h.dive ? 1.8 : 1), t, .08); v.s.playbackRate.setTargetAtTime((PITCH[h.k] || 1.2) * (h.off ? .5 : 1 - h.v * .035) * (h.dive ? 1.35 : 1), t, .07); v.f.frequency.setTargetAtTime(700 + 9000 / near, t, .1); v.p?.pan.setTargetAtTime(h.x * .9, t, .05); }
   if (d) for (const s of d.shots) s.rkt ? fx('rocket', .5, vary(), s.x) : fx('foe', .34, vary(.08), s.x);
 }
 /** What a tap means can be read from the button itself, so every menu gets the right sound without asking for it. */
@@ -30,7 +32,7 @@ const glide = s => { if (bed) { const t = ac.currentTime; bed.gain.cancelSchedul
 function play(f, at, into, loop) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = bufs[f]; if (loop) { s.loop = true; [s.loopStart, s.loopEnd] = theme === 'noel.mp3' ? LOOP_NOEL : LOOP; } g.gain.setValueAtTime(into ? .0001 : 1, at); if (into) g.gain.exponentialRampToValueAtTime(1, at + into); s.connect(g).connect(bed); s.start(at, loop ? LOOP[0] : 0); return s; }
 async function begin() {
   if (begun || !ac || ac.state !== 'running' || !on) return; begun = true; await fetchAll(); if (!bufs[theme]) { begun = false; return; }
-  bed = ac.createGain(); bed.gain.value = level(); bed.connect(ac.destination); const t = ac.currentTime + .05, intro = scene === 'menu' && bufs['start.mp3']; if (intro) play('start.mp3', t); playing = play(theme, t + (intro ? 3.6 : 0), intro ? 2.4 : 1.2, true);
+  bed = ac.createGain(); bed.gain.value = level(); bed.connect(main); const t = ac.currentTime + .05, intro = scene === 'menu' && bufs['start.mp3']; if (intro) play('start.mp3', t); playing = play(theme, t + (intro ? 3.6 : 0), intro ? 2.4 : 1.2, true);
 }
 export const music = {
   /** Tries at once (the app may), otherwise the first touch starts it (a browser insists on one). */

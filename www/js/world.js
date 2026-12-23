@@ -20,19 +20,28 @@ let snow = null; export function festive() {
 }
 function snowStep(dt) { if (!snow) return; const a = snow.geometry.attributes.position, p = a.array, v = snow.userData.v, t = performance.now() / 1000; for (let i = 0; i < v.length / 2; i++) { const s = v[i * 2]; p[i * 3 + 1] -= s * dt * pace; p[i * 3] += Math.sin(t * .8 + v[i * 2 + 1]) * dt * .22; p[i * 3 + 2] += Math.cos(t * .6 + v[i * 2 + 1] * 2) * dt * .16; if (p[i * 3 + 1] < -3) { p[i * 3 + 1] = 6; p[i * 3] = rand(-7, 7); p[i * 3 + 2] = rand(-7, 7); } if (Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) < .7) p[i * 3 + 1] = -3; } a.needsUpdate = true; }
 
+/* Quality: 0 best .. 3 lightest. 'auto' starts where this phone ended last time, 'smooth' never goes above 2, 'high' stays at 0. */
+const RES = [1.5, 1.15, .9, .7]; let level = 0, mode = 'auto', win = [], locked = false, before = 0, fps = 0;
+export function setGfx(m, start = 0) { mode = m; level = m === 'high' ? 0 : m === 'smooth' ? Math.max(2, start) : start; locked = m === 'high'; win = []; if (renderer) setLevel(level); }
+function setLevel(n) { level = n; Fx.lite(n > 1); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, RES[n])); const on = n < 1; sun.shadow.intensity = on ? 1 : 0; renderer.shadowMap.autoUpdate = on; resize(); }      // the shadow is faded, not removed: removing it would rebuild every shader
 export function initRenderer(canvas) {
   if (navigator.deviceMemory <= 3) { ATLAS.size = 512; SIZE.n = 256; Dr.small(); sun.shadow.mapSize.set(512, 512); }             // small phones get smaller textures
-  renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: level < 2, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   {                                                                  // soft studio reflections, so metal looks like metal
     const e = new T.Scene(), put = (c, x, y, z, w, h, k) => { const o = new T.Mesh(G.box, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); o.scale.set(w, h, .2); o.lookAt(0, 0, 0); e.add(o); }; e.background = new T.Color('#565b60'); put('#ffffff', 0, 6, 0, 7, 7, 3.2); put('#ffe2bd', 6, 2, 2, 4, 6, 2.4); put('#bcd3e6', -6, 1, 1, 4, 6, 1.8); put('#fff4e6', -1.5, 2.2, 6, 5, 2.2, 1.7); put('#dbe6ee', 1, 1.5, -6, 8, 1.6, 1.3); put('#4a443c', 0, -5, 0, 12, 12, 1);
     const g = new T.PMREMGenerator(renderer); scene.environment = g.fromScene(e, .03).texture; scene.environmentIntensity = .75; g.dispose();
   }
-  Fx.warm(renderer, scene, camera);
+  if (level > 0) { sun.castShadow = false; } setLevel(level); Fx.warm(renderer, scene, camera);
   resize(); addEventListener('resize', resize);
 }
 export function resize() { const w = innerWidth + 28, h = innerHeight + 28; renderer.setSize(w, h, false); camera.aspect = w / h; setZoom(zoom); }
-let zoom = 1; export function setZoom(z) { zoom = z; const base = innerWidth > innerHeight ? 46 : 62; camera.fov = 2 * Math.atan(Math.tan(base * D / 2) / z) / D; camera.updateProjectionMatrix(); }
+/* The field of view must be the one the camera picture really shows, or drones slide with the phone instead of staying in the room.
+   Phones film about 66 degrees along the long side; the picture is cropped to fill the screen, which is worked out here. */
+const lens = { w: 0, h: 0 }; export function setLens(w, h) { if (w && h && (w !== lens.w || h !== lens.h)) { lens.w = w; lens.h = h; setZoom(zoom); } }
+function realFov() { const w = innerWidth + 28, h = innerHeight + 28; if (!lens.w) return innerWidth > innerHeight ? 46 : 62; const f = Math.max(lens.w, lens.h) / 2 / Math.tan(33 * D) * Math.max(w / lens.w, h / lens.h); return 2 * Math.atan(h / 2 / f) / D; }
+let zoom = 1; export function setZoom(z) { zoom = z; const base = realFov(), s = Math.tan(base * D / 2) / Math.tan((innerWidth > innerHeight ? 46 : 62) * D / 2); rig.scale.set(s, s, 1);                 // the weapon keeps its size on screen
+  camera.fov = 2 * Math.atan(Math.tan(base * D / 2) / z) / D; camera.updateProjectionMatrix(); }
 
 /* Light the 3D objects like the real place: brightness and tint come from the camera picture */
 const lc = document.createElement('canvas'); lc.width = lc.height = 8; const lx = lc.getContext('2d', { willReadFrequently: true });
@@ -103,7 +112,7 @@ export const rules = { crit: 1.5, hp: 1, bolt: 1 };
 /** mk 1..4: how far this one has evolved. power: what a courier carries. */
 export function spawn(kind, wave, yaw, mk = 1, power = null) {
   const K = KINDS[kind], o = Dr.build(kind, power ? 'aid' : mk), hp = K.hp * (power ? 1 : rules.hp) * (1 + wave * .04) * (1 + (mk - 1) * .45) * (power ? 1 / (1 + wave * .04) : 1), low = kind === 'stomper' || !!K.boss;
-  const pitch = low ? rand(-.02, .1) : kind === 'guardian' ? rand(0, .16) : rand(.05, .36), d = { kind, mk, power, o, hp, max: hp, yaw, base: yaw, pitch, py: pitch, dist: K.boss ? 20 : rand(14, 18), near: { boss: 9, carrier: 10.5, stomper: 8, guardian: 6.5, striker: 10, courier: 6 }[kind] || rand(5, 8), t: rand(0, 9), next: rand(1.5, K.fire + 1), wind: 0, stun: 0, flash: 0, orbs: [], wave, vy: 0, vp: 0, vd: 0, gy: yaw, gp: pitch, think: rand(.2, 1), burst: 0, gap: 0, bank: 0, nose: 0, open: 0, seen: 1, smoke: 0, life: 14, bay: 5 };
+  const pitch = low ? rand(-.02, .1) : kind === 'guardian' ? rand(0, .16) : rand(.05, .36), d = { kind, mk, power, o, hp, max: hp, yaw, base: yaw, pitch, py: pitch, dist: K.boss ? 20 : rand(14, 18), near: { boss: 10.5, carrier: 12, stomper: 9.5, guardian: 7.5, striker: 11, courier: 7 }[kind] || rand(6, 9.5), t: rand(0, 9), next: rand(1.5, K.fire + 1), wind: 0, stun: 0, flash: 0, orbs: [], wave, vy: 0, vp: 0, vd: 0, gy: yaw, gp: pitch, think: rand(.2, 1), burst: 0, gap: 0, bank: 0, nose: 0, open: 0, seen: 1, smoke: 0, life: 14, bay: 5 };
   if (kind === 'boss') for (let i = 0; i < 3; i++) { const e = Dr.emitter(); e.scale.setScalar(1.35); field.add(e); d.orbs.push({ o: e, hp: 14 + wave * 4, a: i * 2.09 }); }
   if (power) { const c = Dr.POWERS[power], q = d.sign = Dr.sign(power); q.position.y = .56; o.add(q); o.userData.own.push(...q.userData.own); o.userData.cell.forEach(m => { m.color.set(c); m.emissive?.set(c); }); }
   o.scale.setScalar(.01); field.add(o); drones.push(d); return d;
@@ -150,7 +159,7 @@ const drop = (list, x) => { x.o.removeFromParent(); const i = list.indexOf(x); i
 export const stunAll = s => drones.forEach(d => { d.stun = s; d.wind = 0; });
 function explode(d) {                                                    // a flash and flying parts; what is left of the body falls burning
   const p = d.o.position.clone(), k = KINDS[d.kind].r, u = d.o.userData, big = KINDS[d.kind].boss || d.kind === 'stomper'; Fx.boom(p, k, big); d.orbs.forEach(b => b.o.removeFromParent()); d.sign?.removeFromParent(); u.halo.visible = false; if (u.cell) u.cell[1].opacity = 0;
-  u.rotors.forEach((r, i) => { if (i > 5) return; const w = r.getWorldPosition(new V()), s = r.children[0].scale.x; r.removeFromParent(); r.children[1].visible = false; r.position.copy(w); field.add(r); fx.push({ o: r, v: w.clone().sub(p).multiplyScalar(5).add(new V(rand(-2, 2), rand(1, 4.5), rand(-2, 2))), w: rand(14, 26) * (i % 2 ? 1 : -1), life: 1.5, t: 1.5, g: 8, s: r.scale.clone(), solid: true }); });
+  u.rotors.forEach((r, i) => { if (i > 5) return; r.children[0].visible = true; const w = r.getWorldPosition(new V()), s = r.children[0].scale.x; r.removeFromParent(); r.children[1].visible = false; r.position.copy(w); field.add(r); fx.push({ o: r, v: w.clone().sub(p).multiplyScalar(5).add(new V(rand(-2, 2), rand(1, 4.5), rand(-2, 2))), w: rand(14, 26) * (i % 2 ? 1 : -1), life: 1.5, t: 1.5, g: 8, s: r.scale.clone(), solid: true }); });
   for (let i = 0; i < 5 + k * 5; i++) { const o = Dr.debris(d.power ? 'aid' : d.mk); o.scale.setScalar(rand(.6, 1.1) * (.5 + k)); o.position.copy(p); field.add(o); fx.push({ o, v: new V(rand(-1, 1), rand(-.2, 1), rand(-1, 1)).multiplyScalar(3.4 + k * 2), w: rand(-14, 14), life: 1.4, t: 1.4, g: 9, s: o.scale.clone(), solid: true, hot: i < (big ? 4 : 2) ? .02 : 0 }); }
   const i = drones.indexOf(d); if (i >= 0) drones.splice(i, 1); Dr.scorch(d.o); fx.push({ o: d.o, wreck: d, v: new V(rand(-.8, .8), rand(0, 1.2), rand(-.6, .6)), spin: new V(rand(-2, 2), rand(-3, 3), rand(-2, 2)).multiplyScalar(big ? .45 : 1), life: big ? 1.9 : 1.3, t: big ? 1.9 : 1.3, g: 7.5, puffAt: 0 });
 }
@@ -200,7 +209,7 @@ export function step(dt, live, onStrike, onAlly) {
   for (const b of [...bolts]) { b.o.position.addScaledVector(b.v, dt * pace * rules.bolt); if (b.rocket) { b.v.multiplyScalar(1 + dt * pace * .5); b.o.rotateZ(dt * 6); if ((b.trail -= dt * pace) <= 0) { b.trail = .05; puff(b.o.position.clone(), '#c9c6c0', .3, .7, new V(0, .1, 0)); } } if (b.o.position.length() < .7) { drop(bolts, b); onStrike(b); } }
   for (const f of [...fx]) {
     f.t -= dt; const k = Math.max(0, f.t / f.life);
-    if (f.wreck) { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.spin.x * dt; f.o.rotation.y += f.spin.y * dt; f.o.rotation.z += f.spin.z * dt; if ((f.puffAt -= dt) <= 0) { f.puffAt = .06; const r = KINDS[f.wreck.kind].r; puff(f.o.position.clone(), '#2a2826', r * 1.7, .9, new V(0, .7, 0)); Fx.sparks(f.o.position, 2, { v: 1.6, life: .55, g: 3 }); if (Math.random() > .55) Fx.trail(f.o.position, r * 2.1); } if (f.o.position.y < -1.7 && !f.hit) { f.hit = true; f.t = Math.min(f.t, .12); Fx.boom(f.o.position, KINDS[f.wreck.kind].r * .34); } f.o.scale.setScalar(Math.min(1, f.t / .12)); }
+    if (f.wreck) { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.spin.x * dt; f.o.rotation.y += f.spin.y * dt; f.o.rotation.z += f.spin.z * dt; if ((f.puffAt -= dt) <= 0) { f.puffAt = level > 1 ? .16 : .09; const r = KINDS[f.wreck.kind].r; puff(f.o.position.clone(), '#2a2826', r * 1.7, .9, new V(0, .7, 0)); Fx.sparks(f.o.position, 2, { v: 1.6, life: .55, g: 3 }); if (Math.random() > .55) Fx.trail(f.o.position, r * 2.1); } if (f.o.position.y < -1.7 && !f.hit) { f.hit = true; f.t = Math.min(f.t, .12); Fx.boom(f.o.position, KINDS[f.wreck.kind].r * .34); } f.o.scale.setScalar(Math.min(1, f.t / .12)); }
     else if (f.beam) f.o.children.forEach(c => c.material.opacity = k); else if (f.puff) { f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(f.puff * (.35 + .65 * Math.sqrt(1 - k))); f.o.material.opacity = Math.min(1, k * 1.3); } else { if (f.hot && f.t > .3 && (f.hot -= dt) <= 0) { f.hot = .085; Fx.sparks(f.o.position, 2, { v: 1.2, life: .5, g: 3 }); puff(f.o.position.clone(), '#3a3632', .3, .6, new V(0, .4, 0)); } f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w * dt; f.o.rotation.y += f.w * dt; f.o.scale.copy(f.s).multiplyScalar(f.solid ? 1 : Math.max(.01, k)); }
     if (f.t <= 0) { if (f.beam) f.o.children.forEach(c => c.material.dispose()); if (f.puff) f.o.material.dispose(); if (f.wreck) Dr.dispose(f.o); drop(fx, f); }
   }
@@ -223,7 +232,7 @@ function fly(d, K, q, live, onStrike) {
   if (d.dive && d.dist < 1.1) { Fx.boom(p, .5); onStrike({ dmg: K.dmg, from: d, o: d.o, crash: true }); gone(d); return; }
   const side = d.dive ? 0 : d.vy * d.dist, tilt = (x, y, k) => x + (y - x) * Math.min(1, q * k); d.bank = tilt(d.bank, Math.max(-.5, Math.min(.5, side * (K.boss ? .04 : .13))), 6); d.nose = tilt(d.nose, d.dive ? 0 : Math.max(-.3, Math.min(.34, -d.vd * .1)), 5); d.o.lookAt(d.kind === 'striker' && !d.dive && d.wind <= 0 ? tmp.set(-p.x * .2 + side * 5 * Math.cos(d.yaw), p.y * .7, -p.z * .2 + side * 5 * Math.sin(d.yaw)) : Z);
   u.body.rotation.set(d.nose + (d.stun ? Math.sin(d.t * 21) * .12 : 0), 0, d.bank + (d.dive ? d.dive * 9 : 0) + (d.stun ? Math.sin(d.t * 27) * .14 : 0) + (hurt > .6 ? Math.sin(d.t * 7) * .06 : 0));
-  u.rotors.forEach((r, i) => { r.rotateY((i % 2 ? 1 : -1) * q * (d.stun ? 9 : 47)); }); if (u.gun) u.gun.rotation.z += q * (d.burst || d.wind > 0 ? 30 : 3);
+  const far = level > 0 && d.dist > 8; u.rotors.forEach((r, i) => { r.children[0].visible = !far; r.rotateY((i % 2 ? 1 : -1) * q * (d.stun ? 9 : 47)); }); if (u.gun) u.gun.rotation.z += q * (d.burst || d.wind > 0 ? 30 : 3);
   d.orbs.forEach(b => { b.a += q * 1.3; tmp.set(Math.cos(b.a) * 2.9, Math.sin(b.a) * 1.55 + .1, 1.1).applyQuaternion(d.o.quaternion).add(p); b.o.position.copy(tmp); b.o.lookAt(Z); });
   if (hurt > .45 && (d.smoke -= q) <= 0) { d.smoke = hurt > .75 ? .07 : .15; puff(p.clone().add(tmp.set(rand(-.1, .1), .1, -.1)), hurt > .75 ? '#26241f' : '#77736c', K.r * 1.3, 1, new V(-d.vy * .3, .9, 0)); if (hurt > .75 && Math.random() > .5) spark(p, 1); }
   if (live && !d.stun && !d.power && !d.dive && d.dist < 13.5) {
@@ -261,15 +270,27 @@ export function sounds() { const s = shots.splice(0), hum = [...drones.map(d => 
 export function threats() {
   return drones.map(d => { tmp.copy(d.o.position).applyMatrix4(camera.matrixWorldInverse); const p = tmp.clone(); const n = p.clone().applyMatrix4(camera.projectionMatrix); const vis = p.z < 0 && Math.abs(n.x) < .92 && Math.abs(n.y) < .92; return vis || d.dead ? null : { a: Math.atan2(p.x, p.y), hot: d.wind > 0 || !!d.dive, power: d.power && Dr.POWERS[d.power] }; }).filter(Boolean);
 }
-export const render = () => renderer.render(scene, camera);
+/* A program that nothing uses is thrown away and built again at the next explosion, which stalls a phone. So each one is kept. */
+let kept = 0; const keep = () => { const l = renderer.info.programs; if (l.length > kept) { for (const p of l) if (!p.kept) { p.kept = true; p.usedTimes++; } kept = l.length; } };
+export const render = () => { renderer.render(scene, camera); keep(); };
+/** Build every drone's shaders before the fight, not in it */
+let warmed = false; export function warmup() { if (warmed) return; warmed = true; const g = new T.Group(); for (const k of ['scout', 'phantom', 'guardian', 'carrier']) g.add(Dr.build(k, 2)); const w = Dr.build('scout', 1); Dr.scorch(w); g.add(w, Dr.emitter()); puff(Z, '#fff', .01, .01, new V()); puff(Z, '#fff', .01, .01, new V(), true); renderer.compile(g, camera, scene); renderer.compile(scene, camera); keep(); g.children.forEach(o => Dr.dispose(o)); }
 
 /* Aiming: phone sensors, or drag when there are none */
 const zee = new V(0, 0, 1), e = new T.Euler(), q0 = new T.Quaternion(), q1 = new T.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), qy = new T.Quaternion(), qs = new T.Quaternion();
 export const look = { yaw: 0, pitch: .06, sensor: false, base: null };
-export function orient(alpha, beta, gamma, screen) {
+/* The sensors are faster than the camera picture. The 3D layer uses the pose from the moment the shown picture was taken, so both turn together. */
+const poses = []; let late = 45;
+export const setLag = ms => { late += (Math.max(0, Math.min(130, ms)) - late) * .08; };
+export function orient(alpha, beta, gamma, screen, at = performance.now()) {
   e.set(beta * D, alpha * D, -gamma * D, 'YXZ'); qs.setFromEuler(e).multiply(q1).multiply(q0.setFromAxisAngle(zee, -screen * D));
-  if (look.base === null) { const f = new V(0, 0, -1).applyQuaternion(qs); look.base = Math.atan2(-f.x, -f.z); }
-  camera.quaternion.copy(qy.setFromAxisAngle(new V(0, 1, 0), -look.base)).multiply(qs); look.sensor = true;
+  if (look.base === null) { const f = new V(0, 0, -1).applyQuaternion(qs); look.base = Math.atan2(-f.x, -f.z); poses.length = 0; }
+  const p = poses.length > 24 ? poses.shift() : { q: new T.Quaternion(), t: 0 }; p.q.copy(qy.setFromAxisAngle(new V(0, 1, 0), -look.base)).multiply(qs); p.t = at; poses.push(p); if (!look.sensor) { look.sensor = true; camera.quaternion.copy(p.q); }
+}
+/** Call once a frame, before anything aims */
+export function pose() {
+  if (!look.sensor || !poses.length) return; const t = performance.now() - late; let i = poses.length - 1; while (i > 0 && poses[i].t > t) i--; const a = poses[i], b = poses[i + 1];
+  if (b && b.t > a.t && t > a.t) camera.quaternion.slerpQuaternions(a.q, b.q, Math.min(1, (t - a.t) / (b.t - a.t))); else camera.quaternion.copy(a.q); camera.updateMatrixWorld();
 }
 export function drag(dx, dy) { if (look.sensor) return; const k = .0042 / zoom; look.yaw += dx * k; look.pitch = Math.max(-1.1, Math.min(1.2, look.pitch + dy * k)); applyDrag(); }
 export function applyDrag() { if (!look.sensor) { e.set(look.pitch, look.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(e); } }
@@ -282,11 +303,13 @@ export const vmRef = () => vm;
 // Impact shake moves the camera picture and the 3D layer together, so virtual objects stay locked to the real scene.
 let trauma = 0; export const shake = v => trauma = Math.min(1, trauma + v);
 export function shakeStep(dt, els) { if (trauma <= 0) return; trauma = Math.max(0, trauma - dt * 2.4); const k = trauma * trauma, a = performance.now() / 1000, x = Math.sin(a * 71) * k * 15, y = Math.sin(a * 93 + 1) * k * 13; els.forEach(e => { e.style.translate = trauma ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : ''; }); }
-// Keeps the game smooth on weaker phones: watches the frame time and lowers resolution, then shadows, when it stays slow.
-let level = 0, slow = 0, seen = 0;
+// Keeps the game smooth: every half second it looks at the real frame rate and lowers the quality, by two steps when it is far off.
 export function adapt(dt) {
-  if (++seen < 40 || level > 2) return; slow += ((dt > .03 ? 1 : 0) - slow) * .03; if (slow < .75) return; level++; slow = 0; seen = 0;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, [2, 1.4, 1, .7][level])); if (level === 1) { sun.shadow.mapSize.set(512, 512); sun.shadow.map?.dispose(); sun.shadow.map = null; } if (level > 1) { sun.castShadow = false; } resize();
+  if (dt > .4) return; win.push(dt); if (win.length < (level ? 40 : 24)) return; fps = win.length / win.reduce((a, b) => a + b, 0); win = []; if (locked) return;
+  if (before) { if (fps < before * 1.08 && fps > 26) { locked = true; setLevel(level - 1); before = 0; return; } before = 0; }                 // it did not help: the phone itself caps the rate, so take the better picture back
+  if (level < 3 && fps < 45) { before = fps; setLevel(Math.min(3, level + (fps < 26 ? 2 : 1))); }
 }
 export const quality = () => level;
+/** One line for a screenshot when something is slow */
+export const report = () => { let g = ''; try { const c = renderer.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); g = String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER)).replace(/ANGLE \(|\)$/g, '').slice(0, 40); } catch { } const n = poses.length, hz = n > 2 ? Math.round((n - 1) * 1000 / Math.max(1, poses[n - 1].t - poses[0].t)) : 0; return `FPS ${Math.round(fps)} · Q${level} · CAM ${lens.w}×${lens.h} · GYRO ${hz} · LAG ${Math.round(late)} · ${g}`; };
 export const setRecoil = v => { if (vm) vm.recoil = v; };              // 1 = stock weapon, lower = steadier

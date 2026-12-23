@@ -1,7 +1,7 @@
 import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js';
 import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS } from './rules.js'; import { POWERS, ICONS } from './drones.js'; import { PERKS, LEVELS, HELP, deal, boosted } from './perks.js'; import * as Train from './ui-train.js';
 import { U, el, btn, grip, ico, fill, medal, stage, toast, dismiss } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
-import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, haptics, music, unlock, snd, buzz } from './audio.js';
+import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, haptics, setVolume, music, unlock, snd, buzz } from './audio.js';
 const $ = id => document.getElementById(id), hooks = window.claude, preview = !!hooks || (window.top !== window && !window.Capacitor);
 const ICON = { shield: 'M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z', ammo: 'M6 12c0-4 1-6 3-8 2 2 3 4 3 8v12H6zM13 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM20 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM5 27h22', flash: 'M18 2L7 18h8l-2 12 12-17h-8z', medkit: 'M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z', rocket: 'M16 2c6 5 7 12 5 19H11C9 14 10 7 16 2zM11 17l-5 7 6-1M21 17l5 7-6-1M14 25l2 5 2-5' };
 const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${ICON[g]}"/></svg>`;
@@ -9,7 +9,7 @@ const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentC
 const holiday = E.holidayOn(E.dayOf(Date.now() + 108e5));               // hats, snow and carols, 15 December to 7 January; Baghdad time
 
 /* Saved on the phone */
-const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'last', battle: 'tdm', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', vib: true, lefty: false };
+const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'last', battle: 'tdm', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', vib: true, lefty: false, vol: '60%', gfx: 'auto', q: 0 };
 try { const o = JSON.parse(localStorage.shuaa || '{}'); for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch { }
 S.gads = S.gads.filter(g => GADGETS[g]).slice(0, 2); if (S.gads.length < 2) S.gads = ['shield', 'rocket']; S.tips = S.tips.filter(x => typeof x === 'string');
 const FFA = ['last', 'dm', 'infect'], TEAMS = ['tdm', 'siege']; if (!FFA.includes(S.mode)) S.mode = 'last'; if (!TEAMS.includes(S.battle)) S.battle = 'tdm'; if (!LANGS.some(l => l.id === S.lang)) S.lang = detect();
@@ -50,7 +50,8 @@ const cam = { on: false, denied: false, stream: null }; let perms = null, sensor
 if (hooks?.use) hooks.use('permissions').then(p => perms = p).catch(() => { });
 function listen() {
   if (listening) return; listening = true;
-  addEventListener('deviceorientation', e => { if (e.alpha === null || e.beta === null) return; sensorAt = performance.now(); W.orient(e.alpha, e.beta, e.gamma, screen_angle()); });
+  const turn = e => { if (e.alpha === null || e.beta === null) return; sensorAt = performance.now(); W.orient(e.alpha, e.beta, e.gamma, screen_angle(), e.timeStamp || performance.now()); };
+  addEventListener('deviceorientation', turn); setTimeout(() => { if (!sensorAt) addEventListener('deviceorientationabsolute', turn); }, 1500);          // some phones only send the second kind
   addEventListener('devicemotion', e => { const a = e.acceleration; if (a && a.x !== null && Math.hypot(a.x, a.y || 0, a.z || 0) > 4.2) dodgeAt = performance.now(); });
 }
 const screen_angle = () => window.screen.orientation?.angle ?? window.orientation ?? 0;
@@ -60,11 +61,15 @@ async function sensors() {
   if (perms?.request && !cam.on && !cam.denied) { try { await perms.request(['camera', 'motion']); } catch { } }
   await Promise.all(ask); listen(); await camera();
 }
+/* How old the shown picture is, where the browser tells */
+function watchLag(v, stream) { if (!v.requestVideoFrameCallback) return; const f = (at, m) => { if (cam.stream !== stream) return; if (m.captureTime) W.setLag(m.expectedDisplayTime - m.captureTime); v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }
+/* A tower marker far away needs a sharper picture than drones do */
+const sharp = on => cam.stream?.getVideoTracks()[0]?.applyConstraints({ width: { ideal: on ? 1920 : 1280 }, height: { ideal: on ? 1080 : 720 } }).catch(() => { });
 async function camera() {
   if (cam.on && cam.stream?.getVideoTracks()[0]?.readyState === 'live') return true;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    cam.stream = stream; $('cam').srcObject = stream; $('cam').hidden = false; await $('cam').play(); cam.on = true; cam.denied = false;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    cam.stream = stream; $('cam').srcObject = stream; $('cam').hidden = false; await $('cam').play(); cam.on = true; cam.denied = false; const v = $('cam'), size = () => W.setLens(v.videoWidth, v.videoHeight); size(); v.onresize = size; watchLag(v, stream);
   } catch (e) { cam.on = false; cam.denied = true; $('cam').hidden = true; }
   return cam.on;
 }
@@ -111,7 +116,7 @@ function struck(r) {
 const HEAT = [0, 18, 40, 68, 102, 144, 194, 252, 318, 392];
 function downed(d, crit, mine = true) {
   G.combo = now < G.comboEnd ? Math.min(5, G.combo + 1) : 1; G.comboEnd = now + 3500; G.kills++; if (crit) G.heads++; if (W.KINDS[d.kind].boss) { G.bosses++; G.hero = now + 420; W.setPace(.22); } const pts = Math.round(G.lv.score * W.KINDS[d.kind].pts * (1 + (d.mk - 1) * .25) * (1 + (G.combo - 1) * .25)); G.score += pts; if (mine) points(pts);
-  sfx.blast(W.KINDS[d.kind].r); buzz(25); if (mine) { mark('#ff3b28'); hitStop = W.KINDS[d.kind].boss ? .16 : .05; } W.shake(W.KINDS[d.kind].boss ? 1 : d.kind === 'stomper' ? .6 : .28); if (G.combo > 1 && !d.power) msg(t('multi', G.combo), '', 900); if (d.power) { power(d.power, d.o.position.clone()); return; }
+  sfx.blast(W.KINDS[d.kind].r); buzz(25); if (mine) { mark('#ff3b28'); if (W.KINDS[d.kind].boss) hitStop = .12; } W.shake(W.KINDS[d.kind].boss ? 1 : d.kind === 'stomper' ? .45 : .14); if (G.combo > 1 && !d.power) msg(t('multi', G.combo), '', 900); if (d.power) { power(d.power, d.o.position.clone()); return; }
   if (G.perk.leech) G.hp = Math.min(HP, G.hp + 3 * G.perk.leech); if (G.perk.boom && mine && Math.random() < .2 * G.perk.boom) { const at = d.o.position.clone(); setTimeout(() => { if (G?.kind === 'solo' && !G.done) for (const x of W.blast(at, 3.4, 70)) downed(x, false, false); }, 70); }
   G.heat += G.lv.heat * ({ stomper: 3, phantom: 2, guardian: 2, boss: 7, carrier: 9 }[d.kind] || 1); const lv = HEAT.filter(x => G.heat >= x).length; if (lv > G.threat) { G.threat = lv; msg(t('threat', lv), t('threat_up'), 2000); sfx.alarm(); }
 }
@@ -168,15 +173,15 @@ const white = o => { $('white').animate([{ opacity: o }, { opacity: 0 }], 700); 
 /* Solo: drone waves */
 function needCam(again) { results(t('camT'), '', [], t('retry'), () => { cam.denied = false; again(); }); const p = document.createElement('p'); p.textContent = t(preview ? 'camP' : 'camB'); $('ovL').replaceChildren(p); }
 async function solo() {
-  await sensors(); await ready; if (!cam.on) return needCam(solo); W.look.base = null; if (!S.trained) return train(); W.clearField(); G = reset('solo'); G.live = true; Object.assign(W.rules, { crit: 1.5, bolt: 1, hp: G.lv.hp }); const m = acct.profile.mate; W.setMate(m.lv ? { paint: m.paint, role: m.role, lv: m.lv } : null); G.tend = G.wardAt = now + 5000; show('hud'); stayAwake(true); nextWave(); hideBehind(G); Clips.begin();
+  await sensors(); await ready; if (!cam.on) return needCam(solo); W.look.base = null; if (!S.trained) return train(); W.clearField(); G = reset('solo'); G.live = true; Object.assign(W.rules, { crit: 1.5, bolt: 1, hp: G.lv.hp }); const m = acct.profile.mate; W.setMate(m.lv ? { paint: m.paint, role: m.role, lv: m.lv } : null); G.tend = G.wardAt = now + 5000; W.warmup(); show('hud'); stayAwake(true); nextWave(); hideBehind(G); Clips.begin();
 }
 /* The first minute, once. It pays nothing and costs nothing. */
 async function train() {
   await sensors(); await ready; if (!cam.on) return needCam(train); W.look.base = null; W.clearField(); G = reset('solo'); G.live = G.train = G.sent = true; Object.assign(W.rules, { crit: 1.5, bolt: .75, hp: 1 }); show('hud'); stayAwake(true); const g = G;
   Train.start({ G: g, zoomed: () => zoomed, end: skipped => { S.trained = true; save(); if (G !== g) return; if (skipped) return solo(); msg(t('tr_done'), '', 2600); sfx.level(); setTimeout(() => { if (G === g) solo(); }, 2600); } });
 }
-// Drones pass behind real people once the detector has loaded. It loads quietly: the run does not wait for it, and a phone that cannot run it plays as before.
-async function hideBehind(g) { try { await Vis.loadCrowd(); } catch (e) { console.warn(e); return; } if (G === g && !g.done) Battle.lookout(true); }
+// Best graphics only, because the detector and the game share one graphics chip: drones pass behind real people once it has loaded. It loads quietly: the run does not wait for it, and a phone that cannot run it plays as before.
+async function hideBehind(g) { if (S.gfx !== 'high') return; try { await Vis.loadCrowd(); } catch (e) { console.warn(e); return; } if (G === g && !g.done) Battle.lookout(true); }
 // A wave is bought from a budget: which drones it can afford depends on the wave, and which exist depends on the threat the player has earned.
 const mkOf = k => Math.max(1, Math.min(4, 1 + Math.floor((G.threat - W.KINDS[k].from) / 2)));
 const wardMs = () => (26 - 2.6 * acct.profile.mate.lv) * 1000;
@@ -248,7 +253,7 @@ function results(title, sub, cells, label, fn, rows = [], pay = null) {
   $('ovT').textContent = title + (sub ? ' · ' + sub : ''); $('ovR').replaceChildren(...cells.map(([k, v]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v; d.append(b, k); return d; }));
   $('ovL').replaceChildren(...rows); $('ovA').textContent = label; $('ovA').hidden = !label; $('ovA').onclick = () => { sfx.click(); fn(); }; show('over'); $('over').scrollTop = 0; setZoom(false); if (pay) Clips.panel();
 }
-function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
+function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); sharp(false); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
 
 /* Range and matches share the player detector */
 async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd().catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
@@ -276,7 +281,7 @@ function onState(s) {
   const m = mine(), n = s.players.length; if (heads.room === room && s.phase === 'lobby' && n !== heads.n) (n > heads.n ? sfx.join : sfx.leave)(); heads = { room, n };
   if (s.phase === 'lobby') { if (screen !== 'lobby' && screen !== 'marker' && !scan) { G = null; Battle.stop(); show('lobby'); } lobby(); }
   if (s.phase !== 'lobby' && !G && m?.waiting) { if (screen !== 'lobby') show('lobby'); lobby(); }
-  if (s.phase === 'count' && m && !m.waiting && (G?.kind !== 'tag' || G.done)) { scan = null; dismiss(); W.clearField(); G = reset('tag'); Battle.outfit(G, s.mode); show('hud'); Clips.begin(); const att = s.siege && m.team === s.siege.attackers; msg(t(s.mode), s.mode === 'infect' ? t(m.infected ? 'youInf' : 'runInf') : s.siege ? t(att ? 'attack_d' : 'defend_d') : MODES[s.mode].teams ? t(m.team ? 'teal' : 'red') : '', s.siege ? 3200 : 1900); }
+  if (s.phase === 'count' && m && !m.waiting && (G?.kind !== 'tag' || G.done)) { scan = null; if (s.mode === 'siege') sharp(true); dismiss(); W.clearField(); G = reset('tag'); Battle.outfit(G, s.mode); show('hud'); Clips.begin(); const att = s.siege && m.team === s.siege.attackers; msg(t(s.mode), s.mode === 'infect' ? t(m.infected ? 'youInf' : 'runInf') : s.siege ? t(att ? 'attack_d' : 'defend_d') : MODES[s.mode].teams ? t(m.team ? 'teal' : 'red') : '', s.siege ? 3200 : 1900); }
   else if (s.phase === 'count' && was === 'play' && G) G.live = false;    // a new round of a siege
   if (!G) return;
   if (s.phase === 'play' && !G.live && G.kind === 'tag') { G.live = true; G.startAt ??= now; msg(t('go'), '', 900); sfx.go(); }
@@ -357,7 +362,7 @@ let heads = {};                                                       // who was
 /* Loop */
 let lightAt = 0, hitStop = 0;
 function frame(ts) {
-  const dt = Math.min(.05, (ts - last) / 1000); last = ts; if (screen === 'hud') W.adapt(dt); if (!G?.paused) now += dt * 1000; if (cam.on && ts - lightAt > 500) { lightAt = ts; W.matchLight($('cam')); }
+  const raw = (ts - last) / 1000, dt = Math.min(.05, raw); last = ts; W.pose(); if (screen === 'hud' && !G?.paused) { W.adapt(raw); if (S.gfx === 'auto' && S.q !== W.quality()) { S.q = W.quality(); save(); } } if (!G?.paused) now += dt * 1000; if (cam.on && ts - lightAt > 2000) { lightAt = ts; W.matchLight($('cam')); }
   if (hitStop > 0) { hitStop -= dt; tickFrame(dt * .06); } else tickFrame(dt);                 // a few hundredths of a second of near-freeze sells the kill
   W.shakeStep(dt, [$('cam'), $('gl')]); W.render(); requestAnimationFrame(frame);
 }
@@ -369,7 +374,8 @@ function tickFrame(dt) {
   if (screen === 'hud') hud(dt);
 }
 /* Settings with a list of answers: [text key, answers, read, write] */
-const yes = v => v ? 'on' : 'off', MORE = [['diff', Object.keys(LEVELS), () => S.diff, v => { S.diff = v; save(); }], ['help', Object.keys(HELP), () => S.help, v => { S.help = v; save(); }], ['vib', ['on', 'off'], () => yes(S.vib), v => { S.vib = haptics.on = v === 'on'; save(); buzz(40); }], ['lefty', ['off', 'on'], () => yes(S.lefty), v => { S.lefty = v === 'on'; save(); document.body.classList.toggle('lefty', S.lefty); }]];
+const yes = v => v ? 'on' : 'off', MORE = [['vol', ['30%', '60%', '100%'], () => S.vol, v => { S.vol = v; save(); setVolume(parseInt(v) / 100); }], ['gfx', ['auto', 'smooth', 'high'], () => S.gfx, v => { S.gfx = v; if (v === 'auto') S.q = 0; save(); W.setGfx(v, S.q); }], ['diff', Object.keys(LEVELS), () => S.diff, v => { S.diff = v; save(); }], ['help', Object.keys(HELP), () => S.help, v => { S.help = v; save(); }], ['vib', ['on', 'off'], () => yes(S.vib), v => { S.vib = haptics.on = v === 'on'; save(); buzz(40); }], ['lefty', ['off', 'on'], () => yes(S.lefty), v => { S.lefty = v === 'on'; save(); document.body.classList.toggle('lefty', S.lefty); }]];
+if (!/^\d+%$/.test(S.vol)) S.vol = '60%'; if (!['auto', 'smooth', 'high'].includes(S.gfx)) S.gfx = 'auto'; S.q = Math.max(0, Math.min(3, S.q | 0)); setVolume(parseInt(S.vol) / 100);
 haptics.on = S.vib; document.body.classList.toggle('lefty', S.lefty);
 /* Controls */
 const on = (id, f) => $(id).onclick = () => { unlock(); sfx.click(); f(); };
@@ -380,7 +386,7 @@ $('over').addEventListener('pointerdown', skipRewards);
 function friends(kind) { entry = kind; modes(); $('frT').textContent = t(kind); $('hostPart').hidden = kind === 'joinroom'; if (kind === 'joinroom') $('bMarker').hidden = true; $('noNet').hidden = !preview; $('netForm').hidden = preview; $('pname').value = S.name; $('netMsg').textContent = ''; show('friends'); }
 on('bFfa', () => friends('ffa')); on('bTeams', () => friends('teams')); on('bJoinRoom', () => friends('joinroom')); on('frBack', () => show('home'));
 on('bHost', () => connect(true)); on('bJoin', () => connect(false)); on('bStart', () => room?.start()); on('bLeave', quit);
-on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, tune: S.music, setTune: x => { S.music = x; music.set(x); save(); }, more: MORE, train: () => { quit(); train(); }, pickLang, account: Account.open })); on('bSocial', Social.open);
+on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, tune: S.music, setTune: x => { S.music = x; music.set(x); save(); }, more: MORE, info: W.report(), train: () => { quit(); train(); }, pickLang, account: Account.open })); on('bSocial', Social.open);
 on('share', async () => { const web = /^https/.test(location.protocol) && location.hostname !== 'localhost', txt = `${t('name')} · ${t('roomcode')}: ${st.code}` + (web ? `\n${location.origin}${location.pathname}?join=${st.code}` : ''); try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); $('share').textContent = t('copied'); setTimeout(() => $('share').textContent = t('share'), 1200); } } catch { } });
 for (const id of ['fire']) { const f = $(id); let px = 0, py = 0;
   f.onpointerdown = e => { e.preventDefault(); grip(f, e); held = true; px = e.clientX; py = e.clientY; f.classList.add('down'); trigger(); };
@@ -397,7 +403,7 @@ document.addEventListener('visibilitychange', async () => { if (document.hidden)
 
 const people = { get G() { return G; }, get st() { return st; }, get stAt() { return stAt; }, get room() { return room; }, get now() { return now; }, S, save, mine: () => mine(), spec, target, msg, mark, points, txt, zoom: zoomOf, camOn: () => cam.on, busy: () => !!(G?.done || scan), released: () => { held = false; setZoom(false); },
   teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
-snd.on = S.snd; if (holiday) { W.festive(); document.body.classList.add('xmas'); } music.boot(S.music, holiday); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
+snd.on = S.snd; if (holiday) { W.festive(); document.body.classList.add('xmas'); } music.boot(S.music, holiday); W.setGfx(S.gfx, S.q); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
 const j = new URLSearchParams(location.search).get('join'); if (j && !preview) { friends('joinroom'); $('code').value = j.slice(0, 4).toUpperCase(); }
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !preview && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => { });
