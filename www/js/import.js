@@ -11,6 +11,7 @@ export function trusted(raw, now) {
   for (let n = 2; n <= level; n++) { const r = E.levelReward(n); for (const k of LISTS) for (const i of r[k] || []) free.add(k + i); }
   for (const [k, T] of [['weapons', E.WEAPON_SHOP], ['skins', E.SKINS], ['medals', E.MEDALS]]) for (const i of x[k]) if (!p[k].includes(i) && (free.has(k + i) || (T[i].lp !== undefined && T[i].level <= level && pay(T[i].lp)))) p[k].push(i);
   for (const w of p.weapons) for (const u of Object.keys(x.up[w] || {})) for (let i = 0; i < x.up[w][u] && pay(E.UPGRADE_LP[i]); i++) (p.up[w] ||= {})[u] = i + 1;
+  p.mate = { ...p.mate, role: x.mate.role, lv: level >= E.MATE.from ? 1 : 0 }; while (p.mate.lv && p.mate.lv < x.mate.lv && E.MATE.level[p.mate.lv] <= level && pay(E.MATE.lp[p.mate.lv])) p.mate.lv++; for (const k of x.mate.paints) if (!p.mate.paints.includes(k) && E.MATE.paint[k].level <= level && pay(E.MATE.paint[k].lp)) p.mate.paints.push(k); if (p.mate.paints.includes(x.mate.paint)) p.mate.paint = x.mate.paint;
   p.lp = Math.min(x.lp, left);
   for (const s of Object.keys(IMPORT.stats)) p.stats[s] = Math.min(x.stats[s], IMPORT.stats[s]);
   for (const [id, m] of Object.entries(E.MEDALS)) if (m.earn && p.stats[m.earn[0]] >= m.earn[1]) p.medals.push(id);

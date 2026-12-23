@@ -14,7 +14,7 @@ def check(ok,what): print(('ok   ' if ok else 'FAIL ')+what); ok or bad.append(w
 async def run(p,o,lang):
   vp={'width':844,'height':390} if o=='L' else {'width':390,'height':800}; tag=f'{o}_{lang}'; print('==',tag)
   b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=FLAGS+[f'--use-file-for-fake-video-capture=/tmp/cam{o}.mjpeg'])
-  c=await b.new_context(viewport=vp,locale='ar-IQ' if lang=='ar' else 'en-US',permissions=['camera'],device_scale_factor=2,has_touch=True); g=await c.new_page(); errs=[]; g.on('pageerror',lambda e:errs.append(str(e))); g.set_default_timeout(60000)
+  c=await b.new_context(viewport=vp,locale='ar-IQ' if lang=='ar' else 'en-US',permissions=['camera'],device_scale_factor=2,has_touch=True); await c.add_init_script("if(!localStorage.shuaa)localStorage.shuaa=JSON.stringify({trained:true})"); g=await c.new_page(); errs=[]; g.on('pageerror',lambda e:errs.append(str(e))); g.set_default_timeout(60000)
   prof=lambda k:g.evaluate(f"()=>{{const p=__shuaa.acct.profile;return {k}}}")
   async def shot(n,ms=900):
     await g.wait_for_timeout(ms); await g.screenshot(path=f'{OUT}/{tag}_{n}.png'); a=await g.evaluate(AUDIT); check(not a,f'{n} layout {a}' if a else f'{n} layout')
@@ -56,11 +56,11 @@ async def run(p,o,lang):
 # A pretend store, so every answer it can give is tried. Prices here are the fake store's own text.
 async def shopfront(p,lang='en'):
   print('== store answers',lang); b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=FLAGS); g=await (await b.new_context(viewport={'width':390,'height':800},locale='ar-IQ' if lang=='ar' else 'en-US',device_scale_factor=2)).new_page(); errs=[]; g.on('pageerror',lambda e:errs.append(str(e)))
-  await g.goto(f'http://127.0.0.1:{PORT}/'); await g.wait_for_function('()=>window.__shuaa'); await g.evaluate("""async()=>{await __shuaa.ready;const s=__shuaa.acct.store,E=__shuaa.E,put=(k,v)=>Object.defineProperty(s,k,{value:v,configurable:true});window.ans={ok:true,got:{}};put('available',true);put('products',async()=>Object.keys(E.PRODUCTS).filter(i=>i!='lp_7000').map(id=>({id,price:'TEST '+id.length})));put('purchase',async id=>{window.asked=id;await new Promise(r=>setTimeout(r,300));return ans});put('restore',async()=>({ok:true,count:2}))}""")
+  await g.goto(f'http://127.0.0.1:{PORT}/'); await g.wait_for_function('()=>window.__shuaa'); await g.evaluate("""async()=>{await __shuaa.ready;const s=__shuaa.acct.store,E=__shuaa.E,put=(k,v)=>Object.defineProperty(s,k,{value:v,configurable:true});window.ans={ok:true,got:{}};put('available',true);put('products',async()=>Object.keys(E.PRODUCTS).filter(i=>i!='lp_7000').map(id=>({id,price:'TEST '+id.length})));put('purchase',async id=>{window.asked=id;await new Promise(r=>setTimeout(r,1200));return ans});put('restore',async()=>({ok:true,count:2}))}""")
   await g.click('#bStore'); await g.wait_for_selector('.pack .btn'); await g.wait_for_timeout(2500); await g.screenshot(path=f'{OUT}/P_{lang}_store_open.png'); a=await g.evaluate(AUDIT); check(not a,f'open store layout {a}')
   check(len(await g.query_selector_all('.pack .btn'))==3,'a product the store did not return has no buy button')
   for code in ('cancelled','pending','failed'):
-    await g.evaluate("c=>ans={ok:false,code:c}",code); await g.click('[data-k=lp_500]'); check(await g.is_disabled('[data-k=lp_1200]'),'one purchase at a time'); await g.wait_for_timeout(900); await g.screenshot(path=f'{OUT}/P_{lang}_pay_{code}.png'); check(await g.is_visible('#dlg') if code=='pending' else await g.is_visible('#toast.on'),f'{code} is explained')
+    await g.evaluate("c=>ans={ok:false,code:c}",code); await g.click('[data-k=lp_500]'); check(await g.is_disabled('[data-k=lp_1200]'),'one purchase at a time'); await g.wait_for_timeout(1900); await g.screenshot(path=f'{OUT}/P_{lang}_pay_{code}.png'); check(await g.is_visible('#dlg') if code=='pending' else await g.is_visible('#toast.on'),f'{code} is explained')
     if code=='pending': await g.click('#dlg [data-k=no]')
   await g.evaluate("()=>ans={ok:true,got:{lp:500}}"); await g.click('[data-k=bundle_smg]'); await g.wait_for_selector('#dlg:not([hidden])'); await g.wait_for_timeout(300); await g.screenshot(path=f'{OUT}/P_{lang}_pay_ok.png'); await g.click('#dlg [data-k=no]'); await g.click('[data-k=restore]'); await g.wait_for_timeout(300); check('2' in await g.inner_text('#toast'),'restore reports the count'); check(not errs,f'no page errors {errs}'); await b.close()
 async def main():

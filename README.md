@@ -9,6 +9,7 @@ One game, three outputs: Android app, iPhone app, and a web build that runs in S
 3. Open Actions > Build AR Arena. When it finishes:
    - `AR-Arena-android` contains the APK. Each build has a new debug key, so uninstall the old app before installing a new one.
    - The `web` job shows a link. Open it on any phone, allow camera and motion, and play, matches included.
+   - The Android test builds share one public test key (`android/app/test.keystore`) and count upwards, so a new one installs over the old one and progress stays. Never sign a store release with that key.
    - `AR-Arena-ios-unsigned` must be signed with an Apple developer account before an iPhone will install it.
 
 On a computer with Android Studio: `npm install`, `npx cap sync`, `npx cap open android`. On a Mac with Xcode: `npx cap open ios`.

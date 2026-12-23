@@ -12,12 +12,12 @@ function ui(k, vol = .5, delay = 0) { if (!ac || !snd.on) return true; const b =
 function fx(k, vol = .6, rate = 1, x = 0) { if (!ac || !snd.on) return true; const b = bufs['fx.wav']; if (!b) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); if (x && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = x * .85; g.connect(p).connect(out); } else g.connect(out); s.start(ac.currentTime, ...FX[k]); return true; }
 const vary = (a = .05) => 1 + (Math.random() - .5) * 2 * a; let flip = 0; const gunshot = (k, vol) => fx(FX[k] ? k : k + (flip ^= 1), vol, vary(.045));
 /* Rotors: the nearest drones hum from where they are. Closer is louder and brighter, coming at you is higher. */
-const PITCH = { scout: 1.5, striker: 2.1, gunner: 1.12, guardian: 1, phantom: 1.75, stomper: .72, boss: .5, courier: 1.25 }, voices = new Map(); let cut = null;
+const PITCH = { scout: 1.5, striker: 2.1, gunner: 1.12, guardian: 1, phantom: 1.75, stomper: .72, boss: .5, carrier: .42, courier: 1.25 }, voices = new Map(); let cut = null;
 function voice() { const b = bufs['fx.wav']; if (!cut) { const n = Math.floor(FX.rotor[1] * b.sampleRate), o = Math.floor(FX.rotor[0] * b.sampleRate); cut = ac.createBuffer(1, n, b.sampleRate); cut.copyToChannel(b.getChannelData(0).slice(o, o + n), 0); } const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner?.(); s.buffer = cut; s.loop = true; f.type = 'lowpass'; g.gain.value = 0; s.connect(f).connect(g); p ? g.connect(p).connect(out) : g.connect(out); s.start(0, Math.random()); return { s, f, g, p }; }
 function air(d) {
   if (!ac || !bufs['fx.wav']) return; const t = ac.currentTime, list = d && snd.on ? d.hum : [], keep = new Set(list.map(h => h.id));
   for (const [id, v] of voices) if (!keep.has(id)) { v.g.gain.setTargetAtTime(0, t, .06); v.s.stop(t + .4); voices.delete(id); }
-  for (const h of list) { let v = voices.get(h.id); if (!v) voices.set(h.id, v = voice()); const near = Math.max(1.5, h.d), big = h.k === 'boss' ? 2.2 : h.k === 'stomper' ? 1.6 : h.k === 'phantom' ? .5 : 1; v.g.gain.setTargetAtTime(h.off ? .01 : Math.min(.3, .42 * big / near) * (h.dive ? 1.8 : 1), t, .08); v.s.playbackRate.setTargetAtTime((PITCH[h.k] || 1.2) * (h.off ? .5 : 1 - h.v * .035) * (h.dive ? 1.35 : 1), t, .07); v.f.frequency.setTargetAtTime(700 + 9000 / near, t, .1); v.p?.pan.setTargetAtTime(h.x * .9, t, .05); }
+  for (const h of list) { let v = voices.get(h.id); if (!v) voices.set(h.id, v = voice()); const near = Math.max(1.5, h.d), big = h.k === 'boss' || h.k === 'carrier' ? 2.2 : h.k === 'stomper' ? 1.6 : h.k === 'phantom' ? .5 : 1; v.g.gain.setTargetAtTime(h.off ? .01 : Math.min(.3, .42 * big / near) * (h.dive ? 1.8 : 1), t, .08); v.s.playbackRate.setTargetAtTime((PITCH[h.k] || 1.2) * (h.off ? .5 : 1 - h.v * .035) * (h.dive ? 1.35 : 1), t, .07); v.f.frequency.setTargetAtTime(700 + 9000 / near, t, .1); v.p?.pan.setTargetAtTime(h.x * .9, t, .05); }
   if (d) for (const s of d.shots) s.rkt ? fx('rocket', .5, vary(), s.x) : fx('foe', .34, vary(.08), s.x);
 }
 /** What a tap means can be read from the button itself, so every menu gets the right sound without asking for it. */
@@ -55,4 +55,4 @@ export const sfx = {
 };
 // For match clips: a copy of the mixer's output. It holds the game's own effects and nothing else.
 let film = null; export function tap() { if (!ac || !out) return null; if (!film) { film = ac.createMediaStreamDestination(); out.connect(film); } return film.stream; }
-export function buzz(ms) { try { if (window.Capacitor?.isNativePlatform?.()) window.Capacitor.nativePromise('Haptics', 'vibrate', { duration: ms }).catch(() => { }); else navigator.vibrate?.(ms); } catch { } }
+export const haptics = { on: true }; export function buzz(ms) { if (!haptics.on) return; try { if (window.Capacitor?.isNativePlatform?.()) window.Capacitor.nativePromise('Haptics', 'vibrate', { duration: ms }).catch(() => { }); else navigator.vibrate?.(ms); } catch { } }

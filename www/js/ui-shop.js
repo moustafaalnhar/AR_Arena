@@ -1,19 +1,20 @@
 // Armory (weapons, upgrades, skins, tacticals) and the real-money store.
 import * as E from './economy.js'; import { WEAPONS, MAINS, GADGETS } from './rules.js'; import { sfx } from './audio.js';
-import { $, U, el, btn, fill, ico, lpTag, pic, stage, ask, toast, purchase, wear, offer, offerBtn, refusal, num, ltr, seasonOf } from './ui-core.js';
-const ALL = [...MAINS].sort((a, b) => E.WEAPON_SHOP[a].level - E.WEAPON_SHOP[b].level), SKIN_IDS = Object.keys(E.SKINS), TABS = ['weapon', 'upgrades', 'skins', 'tacticals'];
-let w = 'pistol', tab = 'weapon', look = null, gadIcon = () => '';                                             // look = the skin being tried on, null = the one it wears
+import { $, U, el, btn, fill, ico, lpTag, pic, stage, stageMate, ask, toast, purchase, wear, offer, offerBtn, refusal, num, ltr, seasonOf } from './ui-core.js';
+const ALL = [...MAINS].sort((a, b) => E.WEAPON_SHOP[a].level - E.WEAPON_SHOP[b].level), SKIN_IDS = Object.keys(E.SKINS), TABS = ['weapon', 'upgrades', 'skins', 'tacticals', 'mate'];
+let w = 'pistol', tab = 'weapon', look = null, tint = null, gadIcon = () => '';                                             // look = the skin being tried on, null = the one it wears
 export const setGadIcon = f => gadIcon = f;
 export function openArmory(weapon, at) { w = weapon || U.acct.profile.eq.weapon; if (at) tab = at; look = null; U.go('gear'); $('gearBody').scrollTop = 0; $('weapons').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 const owned = k => U.acct.profile.weapons.includes(k), worn = k => E.skinOf(U.acct.profile, k), pick = f => () => { sfx.click(); f(); armory(); };
 
 export function armory() {
-  const p = U.acct.profile, t = U.t, skin = look || worn(w), mine = owned(w), on = p.eq.weapon === w; stage(w, skin);
+  const p = U.acct.profile, t = U.t, skin = look || worn(w), mine = owned(w), on = p.eq.weapon === w, mt = tab === 'mate'; mt ? stageMate(tint || p.mate.paint, p.mate.role) : stage(w, skin);
   $('tagN').textContent = t(w); $('tagD').textContent = t(w + '_d'); const st = $('tagS'); st.className = mine ? 'own' : ''; st.replaceChildren(ico(mine ? 'check' : 'lock'), mine ? t(on ? 'equipped' : 'owned') : t(E.levelOf(p.xp) < E.WEAPON_SHOP[w].level ? 'from_level' : 'not_owned', E.WEAPON_SHOP[w].level));
-  fill($('weapons'), ...ALL.map(k => { const b = btn('wp', k, pick(() => { w = k; look = null; }), pic(k, worn(k)), el('span', '', owned(k) ? null : ico('lock'), t(k))); b.ariaPressed = k === w; b.classList.toggle('on', p.eq.weapon === k); return b; }));
-  fill($('gearTabs'), ...TABS.map(k => { const b = btn('', k, pick(() => { tab = k; if (k !== 'skins') look = null; $('gearBody').scrollTop = 0; }), t('tab_' + k)); b.role = 'tab'; b.ariaSelected = k === tab; return b; }));
-  fill($('gearBody'), ...{ weapon: stats, upgrades, skins, tacticals }[tab]()); $('gearBody').dataset.tab = tab;
-  const act = $('gearAct'); act.hidden = tab === 'tacticals'; fill(act, tab === 'skins' ? skinAct(skin) : weaponAct());
+  if (mt) { $('tagN').textContent = t('tab_mate'); $('tagD').textContent = p.mate.lv ? t('role_' + p.mate.role) : ''; st.className = p.mate.lv ? 'own' : ''; st.replaceChildren(ico(p.mate.lv ? 'check' : 'lock'), t('lv', p.mate.lv || E.MATE.from)); }
+  $('weapons').hidden = mt; fill($('weapons'), ...ALL.map(k => { const b = btn('wp', k, pick(() => { w = k; look = null; }), pic(k, worn(k)), el('span', '', owned(k) ? null : ico('lock'), t(k))); b.ariaPressed = k === w; b.classList.toggle('on', p.eq.weapon === k); return b; }));
+  fill($('gearTabs'), ...TABS.map(k => { const b = btn('', k, pick(() => { tab = k; if (k !== 'skins') look = null; tint = null; $('gearBody').scrollTop = 0; }), t('tab_' + k)); b.role = 'tab'; b.ariaSelected = k === tab; return b; })); $('gearTabs').querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  fill($('gearBody'), ...{ weapon: stats, upgrades, skins, tacticals, mate }[tab]()); $('gearBody').dataset.tab = tab;
+  const act = $('gearAct'); act.hidden = tab === 'tacticals'; fill(act, mt ? mateAct() : tab === 'skins' ? skinAct(skin) : weaponAct());
 }
 const state = text => el('div', 'state', ico('check'), text);
 function weaponAct() {
@@ -56,6 +57,19 @@ function skins() {
 }
 function tacticals() {
   const S = U.S, t = U.t; return [el('p', 'note', t('pick2')), el('div', 'grid', ...Object.keys(GADGETS).map(g => { const i = el('span', 'gi'); i.innerHTML = gadIcon(g); const b = btn('opt', g, () => { sfx.equip(); if (!S.gads.includes(g)) { S.gads = [S.gads[1], g]; U.save(); } armory(); }, i, t(g), el('small', '', t(g + '_d'))); b.ariaPressed = S.gads.includes(g); return b; }))];
+}
+
+/* The companion: what it does, its level, its paint */
+function mate() {
+  const p = U.acct.profile, m = p.mate, t = U.t; if (!m.lv) return [el('p', 'note', t('mate_lock'))]; const o = offer('mate', 'level'), pips = el('span', 'pips', ...Array.from({ length: E.MATE.max }, (_, i) => el('i', i < m.lv ? 'on' : ''))); pips.role = 'img'; pips.ariaLabel = t('lv_of', m.lv, E.MATE.max);
+  const up = o.state === 'max' ? el('span', 'upmax', t('max')) : btn('chip buy' + (o.state === 'buy' ? '' : ' no'), 'mate.level', async () => { await purchase('mate', 'level', { note: t('mate_fx') }); armory(); }, o.state === 'level' ? ico('lock') : null, o.state === 'level' ? t('lv', o.level) : lpTag(o.lp));
+  return [el('div', 'upg', ico('mag'), el('div', '', el('b', '', t('lv', m.lv)), pips, el('small', '', t('mate_fx'))), up), el('div', 'grid three', ...E.MATE.roles.map(r => { const b = btn('opt', 'role.' + r, async () => { if (m.role !== r) await wear('role', r); armory(); }, t('role_' + r), el('small', '', t('role_' + r + '_d'))); b.ariaPressed = m.role === r; return b; })),
+    el('div', 'grid five', ...Object.keys(E.MATE.paint).map(k => { const has = m.paints.includes(k), q = E.MATE.paint[k], s = el('span', 'dab p-' + k), b = btn('skin', 'paint.' + k, pick(() => tint = k === m.paint ? null : k), s, el('b', '', t('pa_' + k)), has ? el('span', 'pr' + (m.paint === k ? ' on' : ''), ico('check')) : E.levelOf(p.xp) < q.level ? el('span', 'pr', t('lv', q.level)) : el('span', 'pr', lpTag(q.lp))); b.ariaPressed = k === (tint || m.paint); return b; }))];
+}
+function mateAct() {
+  const m = U.acct.profile.mate, t = U.t, k = tint || m.paint; if (!m.lv) return el('div', 'state off', ico('lock'), t('need_level', E.MATE.from)); if (k === m.paint) return state(t('equipped_n', t('pa_' + k)));
+  if (m.paints.includes(k)) return btn('btn go', 'equip', async () => { if (await wear('paint', k)) tint = null; armory(); }, t('equip_n', t('pa_' + k)));
+  return offerBtn('paint', k, async () => { if (await purchase('paint', k, { after: () => U.acct.equip('paint', k) })) tint = null; armory(); });
 }
 
 /* Store: a price is only ever the text the store sent */

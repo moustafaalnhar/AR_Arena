@@ -40,6 +40,8 @@ export function pic(weapon, skin, cls = '') { const i = el('img', 'pic ' + cls),
 /* What stands on the turntable. Building a gun is not free, so only when it changes. */
 let onStage = ''; export function stage(weapon, skin) { const k = weapon + '|' + skin; if (k !== onStage) { onStage = k; U.W.display(weapon, skin); } }
 
+export function stageMate(paint, role) { const k = 'mate|' + paint + role; if (k !== onStage) { onStage = k; U.W.displayMate(paint, role); } }
+
 /* One confirm box and one toast for the whole app */
 let close = null;
 export function ask({ title, body = [], yes, no = U.t('cancel') }) {
@@ -55,7 +57,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') close?.(false); });
 export function toast(text, bad) { const b = $('toast'); b.textContent = text; b.classList.toggle('bad', !!bad); b.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => b.classList.remove('on'), 2600); }
 
 /* Buying with LP: always one confirmation that shows the balance afterwards */
-const NAME = { weapon: id => U.t(id), skin: id => U.t('s_' + id), medal: id => U.t('m_' + id), upgrade: id => { const [w, u] = id.split('.'); return `${U.t(w)}: ${U.t('u_' + u)}`; } };
+const NAME = { weapon: id => U.t(id), skin: id => U.t('s_' + id), medal: id => U.t('m_' + id), upgrade: id => { const [w, u] = id.split('.'); return `${U.t(w)}: ${U.t('u_' + u)}`; }, mate: () => `${U.t('tab_mate')} ${U.t('lv', U.acct.profile.mate.lv + 1)}`, paint: id => U.t('pa_' + id) };
 export const nameOf = (kind, id) => NAME[kind](id);
 /** state: owned | max | locked | level | poor | buy */
 export function offer(kind, id) { const p = U.acct.profile, c = E.priceOf(p, kind, id); if (!c.ok) return { state: c.code }; const state = E.levelOf(p.xp) < c.level ? 'level' : p.lp < c.lp ? 'poor' : 'buy'; return { state, lp: c.lp, level: c.level, short: c.lp - p.lp }; }
@@ -65,7 +67,7 @@ export async function purchase(kind, id, { art, note, after } = {}) {
   if (busy) return false; const o = offer(kind, id); if (o.state !== 'buy') { sfx.deny(); toast(refusal(o.state, o), true); return false; }
   const p = U.acct.profile, line = (k, v, c = '') => el('div', 'ln ' + c, el('span', '', U.t(k)), lpTag(v)); sfx.click();
   if (!await ask({ title: U.t('buy_q', nameOf(kind, id)), yes: U.t(after ? 'buy_equip' : 'buy'), body: [art, note && el('p', 'note', note), el('div', 'sum', line('price', o.lp), line('bal_now', p.lp), line('bal_after', p.lp - o.lp, 'end'))] })) return false;
-  busy = true; try { const r = await U.acct.buy(kind, id); if (!r.ok) { sfx.deny(); toast(refusal(r.code, offer(kind, id)), true); return false; } (kind === 'upgrade' ? sfx.upgrade : sfx.buy)(); toast(U.t('bought', nameOf(kind, id))); await after?.(); return true; } catch (e) { console.warn(e); sfx.deny(); toast(refusal('fail'), true); return false; } finally { busy = false; }
+  busy = true; try { const r = await U.acct.buy(kind, id); if (!r.ok) { sfx.deny(); toast(refusal(r.code, offer(kind, id)), true); return false; } (kind === 'upgrade' || kind === 'mate' ? sfx.upgrade : sfx.buy)(); toast(U.t('bought', nameOf(kind, id))); await after?.(); return true; } catch (e) { console.warn(e); sfx.deny(); toast(refusal('fail'), true); return false; } finally { busy = false; }
 }
 export async function wear(slot, id, weapon) { const r = await U.acct.equip(slot, id, weapon).catch(() => ({ ok: false, code: 'fail' })); if (r.ok) sfx.equip(); else { sfx.deny(); toast(refusal(r.code), true); } return r.ok; }
 /** The wide button at the bottom of a screen, for something with a price */

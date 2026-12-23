@@ -78,11 +78,13 @@ export function thumb(id, camo) {                                        // side
 /* Weapon on display in the menu */
 const stand = new T.Group(); stand.visible = false; camera.add(stand); let turn = 0, came = 0;
 export function display(id, camo) { stand.clear(); const g = gun(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); Object.assign(w.userData, { len: z.z, tall: z.y, skin: skinId(camo) }); stand.add(w); came = 0; }
+export function displayMate(paint, role) { stand.clear(); const g = Dr.build('scout', paint, Dr.ROLE[role]), w = new T.Group(); w.add(g); Object.assign(w.userData, { len: 1.05, tall: .62, skin: 'black', drone: g, face: -1.05 }); stand.add(w); came = 0; }
 export const showDisplay = v => { if (v && !stand.visible) came = 0; stand.visible = v; if (!v) flashLight.intensity = 0; scene.environmentIntensity = v ? 1.4 : .75; };
 // A slow show of both sides: it rests in three-quarter view, sweeps past the muzzle, and lingers on the detail. A new weapon swings in.
 function standStep(dt) {
   if (!stand.visible || !stand.children[0]) return; const c = aim().clone().multiplyScalar(1.2).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.6); turn += dt; came = Math.min(1, came + dt * 1.7);
-  const w = stand.children[0], wide = camera.aspect > 1, half = Math.tan(camera.fov * D / 2) * 1.2, hw = half * camera.aspect, q = 1 - (1 - came) ** 3, a = Math.sin(turn * .42), sweep = Math.sign(a) * Math.abs(a) ** .7; w.rotation.set(.05 + Math.sin(turn * .31) * .035, Math.PI / 2 - .12 + sweep * .44 + (1 - q) * 1.1, 0, 'XYZ');
+  const w = stand.children[0], wide = camera.aspect > 1, half = Math.tan(camera.fov * D / 2) * 1.2, hw = half * camera.aspect, q = 1 - (1 - came) ** 3, a = Math.sin(turn * .42), sweep = Math.sign(a) * Math.abs(a) ** .7; w.rotation.set(.05 + Math.sin(turn * .31) * .035, Math.PI / 2 - .12 + (w.userData.face || 0) + sweep * .44 + (1 - q) * 1.1, 0, 'XYZ');
+  w.userData.drone?.userData.rotors.forEach((r, i) => r.rotateY((i % 2 ? 1 : -1) * dt * 40));
   const fit = Math.min(hw * 2 * (wide ? .31 : .84) / w.userData.len, half * 2 * (wide ? .4 : .185) / w.userData.tall); stand.scale.setScalar(fit * (.9 + .1 * q)); stand.position.set(wide ? -hw * .57 : 0, (wide ? .02 : half * .4) + Math.sin(turn * .9) * .004 - (1 - q) * .05, -1.2);
   flashLight.position.set(stand.position.x + .5, stand.position.y + .42, -1.75); flashLight.color.set('#cfe4ff'); flashLight.intensity = 5;                    // cool light from behind draws the outline
 }
@@ -91,17 +93,23 @@ function standStep(dt) {
 export const KINDS = Dr.KINDS;
 export const drones = [], bolts = []; const fx = [];
 const polar = (yaw, pitch, d) => new V(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d);
+/** Set for a run: crit = centre hits, hp = enemy health, bolt = speed of enemy fire */
+export const rules = { crit: 1.5, hp: 1, bolt: 1 };
 /** mk 1..4: how far this one has evolved. power: what a courier carries. */
 export function spawn(kind, wave, yaw, mk = 1, power = null) {
-  const K = KINDS[kind], o = Dr.build(kind, power ? 'aid' : mk), hp = K.hp * (1 + wave * .04) * (1 + (mk - 1) * .45) * (power ? 1 / (1 + wave * .04) : 1), low = kind === 'stomper' || kind === 'boss';
-  const pitch = low ? rand(-.02, .1) : kind === 'guardian' ? rand(0, .16) : rand(.05, .36), d = { kind, mk, power, o, hp, max: hp, yaw, base: yaw, pitch, py: pitch, dist: kind === 'boss' ? 20 : rand(14, 18), near: { boss: 9, stomper: 8, guardian: 6.5, striker: 10, courier: 6 }[kind] || rand(5, 8), t: rand(0, 9), next: rand(1.5, K.fire + 1), wind: 0, stun: 0, flash: 0, orbs: [], wave, vy: 0, vp: 0, vd: 0, gy: yaw, gp: pitch, think: rand(.2, 1), burst: 0, gap: 0, bank: 0, nose: 0, open: 0, seen: 1, smoke: 0, life: 14 };
+  const K = KINDS[kind], o = Dr.build(kind, power ? 'aid' : mk), hp = K.hp * (power ? 1 : rules.hp) * (1 + wave * .04) * (1 + (mk - 1) * .45) * (power ? 1 / (1 + wave * .04) : 1), low = kind === 'stomper' || !!K.boss;
+  const pitch = low ? rand(-.02, .1) : kind === 'guardian' ? rand(0, .16) : rand(.05, .36), d = { kind, mk, power, o, hp, max: hp, yaw, base: yaw, pitch, py: pitch, dist: K.boss ? 20 : rand(14, 18), near: { boss: 9, carrier: 10.5, stomper: 8, guardian: 6.5, striker: 10, courier: 6 }[kind] || rand(5, 8), t: rand(0, 9), next: rand(1.5, K.fire + 1), wind: 0, stun: 0, flash: 0, orbs: [], wave, vy: 0, vp: 0, vd: 0, gy: yaw, gp: pitch, think: rand(.2, 1), burst: 0, gap: 0, bank: 0, nose: 0, open: 0, seen: 1, smoke: 0, life: 14, bay: 5 };
   if (kind === 'boss') for (let i = 0; i < 3; i++) { const e = Dr.emitter(); e.scale.setScalar(1.35); field.add(e); d.orbs.push({ o: e, hp: 14 + wave * 4, a: i * 2.09 }); }
   if (power) { const c = Dr.POWERS[power], q = d.sign = Dr.sign(power); q.position.y = .56; o.add(q); o.userData.own.push(...q.userData.own); o.userData.cell.forEach(m => { m.color.set(c); m.emissive?.set(c); }); }
   o.scale.setScalar(.01); field.add(o); drones.push(d); return d;
 }
 /** Friendly drone at the player's side. Several can fly together. */
 export const allies = [];
-export function addAlly(sec, power = 1) { const o = Dr.build('scout', 'pal'), side = allies.length % 2 ? 1 : -1; o.position.set(side * 3, 2, -4).applyQuaternion(camera.quaternion); field.add(o); allies.push({ o, left: sec, side, power, t: rand(0, 9), next: .8, v: new V(), aim: new V(0, 0, -1), ring: 0 }); }
+/** The player's own companion: { paint, role, lv }, or null to send it home. bond makes it stronger for a run. */
+export function setMate(m) { const i = allies.findIndex(a => a.mate); if (i >= 0) { Dr.dispose(allies[i].o); drop(allies, allies[i]); } if (!m) return; const o = Dr.build('scout', m.paint, Dr.ROLE[m.role]); o.position.set(3, 2, -4).applyQuaternion(camera.quaternion); field.add(o); const at = m.role === 'attack'; allies.push({ o, left: Infinity, side: 1, mate: m, power: (3 + m.lv * 1.5) / 7 * (at ? 1.25 : .7), rest: (at ? .95 : 1.5) - m.lv * .07, bond: 1, t: rand(0, 9), next: 1.5, v: new V(), aim: new V(0, 0, -1), ring: 0 }); }
+/** A pulse from the companion, in its colour, when it heals or shields */
+export function matePulse() { const a = allies.find(x => x.mate); if (a) { puff(a.o.position.clone(), Dr.ROLE[a.mate.role], 1, .5, new V(), true); a.o.userData.halo.scale.setScalar(1.6); } }
+export function addAlly(sec, power = 1) { const o = Dr.build('scout', 'pal'), side = allies.filter(a => !a.mate).length % 2 ? 1 : -1; o.position.set(side * 3, 2, -4).applyQuaternion(camera.quaternion); field.add(o); allies.push({ o, left: sec, side, power, t: rand(0, 9), next: .8, v: new V(), aim: new V(0, 0, -1), ring: 0 }); }
 /** Everything drone-like runs at this pace: 1 = normal, less = slow motion */
 let pace = 1; export const setPace = v => pace = v;
 export function clearField() { pace = 1; drones.forEach(d => { d.orbs.forEach(b => b.o.removeFromParent()); Dr.dispose(d.o); }); for (const a of [drones, bolts, fx, allies]) { a.forEach(d => d.o.removeFromParent()); a.length = 0; } }
@@ -123,18 +131,20 @@ export function shoot(dmg, assist, area = 0) {
     if (h.type === 'bolt') { drop(bolts, h.ref); burst(h.p, '#ffb38a', 6, .5); res.bolts++; }
     else if (h.type === 'orb') { h.ref.s.hp -= dmg; res.hits++; burst(h.p, '#7cc8ff', 5, .6); if (h.ref.s.hp <= 0) { h.ref.s.o.removeFromParent(); h.ref.d.orbs.splice(h.ref.d.orbs.indexOf(h.ref.s), 1); burst(h.p, '#7cc8ff', 18, 1.4); } }
     else if (h.ref.orbs.length) { res.blocked = true; burst(h.p, '#ffffff', 4, .5); }
-    else { const d = h.ref, crit = area ? 1 : off(d.o.position, KINDS[d.kind].r * .28) < 0 ? 1.5 : 1, guarded = d.kind === 'guardian' && d.open < .5 && !area && !d.stun; res.hits++; res.crit = crit > 1 && !guarded; res.guard = guarded; const on = h.p.clone().multiplyScalar(1 - KINDS[d.kind].r * .7 / h.p.length()); spark(on, guarded ? 12 : 7); if (harm(d, dmg * crit * (guarded ? .3 : 1))) res.kills.push(d); }
+    else { const d = h.ref, crit = area ? 1 : off(d.o.position, KINDS[d.kind].r * .28) < 0 ? rules.crit : 1, bay = d.kind === 'carrier', guarded = (d.kind === 'guardian' || bay) && d.open < .5 && !area && !d.stun; res.hits++; res.crit = crit > 1 && !guarded; res.guard = guarded; const on = h.p.clone().multiplyScalar(1 - KINDS[d.kind].r * .7 / h.p.length()); spark(on, guarded ? 12 : 7); if (harm(d, dmg * crit * (guarded ? bay ? .4 : .3 : bay && d.open > .5 ? 1.7 : 1))) res.kills.push(d); }
   }
   return res;
 }
 /** Takes health off a drone. True when that finished it. */
 function harm(d, n) { if (d.dead) return false; d.hp -= n; d.flash = .1; d.think = Math.min(d.think, .05); d.vy += rand(-.25, .25); if (d.hp > 0) return false; d.dead = true; explode(d); return true; }
+/** A round that jumps on from the drone it hit to the nearest other one. Returns the drone it finished, or null */
+export function ricochet(p, dmg) { let b = null, l = 5.5; for (const d of drones) { const x = d.o.position.distanceTo(p); if (!d.dead && !d.power && !d.orbs.length && x > .8 && x < l) { l = x; b = d; } } if (!b) return null; const to = b.o.position.clone(); tracer(p.clone(), to, '#ffe2a0', .007, .09); spark(to, 4); return harm(b, dmg) ? b : null; }
 /** A blast at a point: hurts every drone in reach and returns those it finished */
 export function blast(p, radius, dmg) { fireball(p, radius * .3); burst(p, '#ffb050', 22, 5); return drones.filter(d => !d.dead && !d.orbs.length && d.o.position.distanceTo(p) < radius).filter(d => harm(d, dmg)); }
 const drop = (list, x) => { x.o.removeFromParent(); const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); };
 export const stunAll = s => drones.forEach(d => { d.stun = s; d.wind = 0; });
 function explode(d) {                                                    // a flash and flying parts; what is left of the body falls burning
-  const p = d.o.position.clone(), k = KINDS[d.kind].r, u = d.o.userData, big = d.kind === 'boss' || d.kind === 'stomper'; fireball(p, k); spark(p, 16); burst(p, '#ffb050', 8, 3 * k + 1.5); d.orbs.forEach(b => b.o.removeFromParent()); d.sign?.removeFromParent(); u.halo.visible = false; if (u.cell) u.cell[1].opacity = 0;
+  const p = d.o.position.clone(), k = KINDS[d.kind].r, u = d.o.userData, big = KINDS[d.kind].boss || d.kind === 'stomper'; fireball(p, k); spark(p, 16); burst(p, '#ffb050', 8, 3 * k + 1.5); d.orbs.forEach(b => b.o.removeFromParent()); d.sign?.removeFromParent(); u.halo.visible = false; if (u.cell) u.cell[1].opacity = 0;
   u.rotors.forEach((r, i) => { if (i > 5) return; const w = r.getWorldPosition(new V()), s = r.children[0].scale.x; r.removeFromParent(); r.children[1].visible = false; r.position.copy(w); field.add(r); fx.push({ o: r, v: w.clone().sub(p).multiplyScalar(5).add(new V(rand(-2, 2), rand(1, 4.5), rand(-2, 2))), w: rand(14, 26) * (i % 2 ? 1 : -1), life: 1.5, t: 1.5, g: 8, s: r.scale.clone(), solid: true }); });
   for (let i = 0; i < 5 + k * 5; i++) { const o = Dr.debris(d.power ? 'aid' : d.mk); o.scale.setScalar(rand(.6, 1.1) * (.5 + k)); o.position.copy(p); field.add(o); fx.push({ o, v: new V(rand(-1, 1), rand(-.2, 1), rand(-1, 1)).multiplyScalar(3.4 + k * 2), w: rand(-14, 14), life: 1.4, t: 1.4, g: 9, s: o.scale.clone(), solid: true }); }
   const i = drones.indexOf(d); if (i >= 0) drones.splice(i, 1); Dr.scorch(d.o); fx.push({ o: d.o, wreck: d, v: new V(rand(-.8, .8), rand(0, 1.2), rand(-.6, .6)), spin: new V(rand(-2, 2), rand(-3, 3), rand(-2, 2)).multiplyScalar(big ? .45 : 1), life: big ? 1.9 : 1.3, t: big ? 1.9 : 1.3, g: 7.5, puffAt: 0 });
@@ -183,7 +193,7 @@ export function step(dt, live, onStrike, onAlly) {
     fly(d, K, dt * pace, live, onStrike);
   }
   for (const a of [...allies]) escort(a, dt, live, onAlly);
-  for (const b of [...bolts]) { b.o.position.addScaledVector(b.v, dt * pace); if (b.rocket) { b.v.multiplyScalar(1 + dt * pace * .5); b.o.rotateZ(dt * 6); if ((b.trail -= dt * pace) <= 0) { b.trail = .05; puff(b.o.position.clone(), '#c9c6c0', .3, .7, new V(0, .1, 0)); } } if (b.o.position.length() < .7) { drop(bolts, b); onStrike(b); } }
+  for (const b of [...bolts]) { b.o.position.addScaledVector(b.v, dt * pace * rules.bolt); if (b.rocket) { b.v.multiplyScalar(1 + dt * pace * .5); b.o.rotateZ(dt * 6); if ((b.trail -= dt * pace) <= 0) { b.trail = .05; puff(b.o.position.clone(), '#c9c6c0', .3, .7, new V(0, .1, 0)); } } if (b.o.position.length() < .7) { drop(bolts, b); onStrike(b); } }
   for (const f of [...fx]) {
     f.t -= dt; const k = Math.max(0, f.t / f.life);
     if (f.wreck) { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.spin.x * dt; f.o.rotation.y += f.spin.y * dt; f.o.rotation.z += f.spin.z * dt; if ((f.puffAt -= dt) <= 0) { f.puffAt = .06; const r = KINDS[f.wreck.kind].r; puff(f.o.position.clone(), '#2a2826', r * 1.7, .9, new V(0, .7, 0)); if (Math.random() > .4) puff(f.o.position.clone(), '#ff8a34', r * 1.1, .22, new V(0, .4, 0), true); } if (f.o.position.y < -1.7 && !f.hit) { f.hit = true; f.t = Math.min(f.t, .12); fireball(f.o.position, KINDS[f.wreck.kind].r * .55); spark(f.o.position, 8); } f.o.scale.setScalar(Math.min(1, f.t / .12)); }
@@ -199,7 +209,7 @@ function fly(d, K, q, live, onStrike) {
   if (!d.stun) {
     if (d.dive) { d.dive += q; d.vd = -Math.min(13, 2.5 + d.dive * 9); d.yaw += Math.sin(d.t * 9) * .012 * q; d.pitch += (.02 - d.pitch) * q * .9; }
     else {
-      if ((d.think -= q) <= 0) { d.think = rand(1.1, 3) / hot; const arc = { courier: 1.1, phantom: .75, stomper: .22, boss: .3, guardian: .3 }[d.kind] || .5; d.gy = d.base + rand(-arc, arc); d.gp = Math.max(-.06, d.py + rand(-.09, .11)); }
+      if ((d.think -= q) <= 0) { d.think = rand(1.1, 3) / hot; const arc = { courier: 1.1, phantom: .75, stomper: .22, boss: .3, carrier: .2, guardian: .3 }[d.kind] || .5; d.gy = d.base + rand(-arc, arc); d.gp = Math.max(-.06, d.py + rand(-.09, .11)); }
       const k = K.agile * hot, c = 1.7 * Math.sqrt(k); d.vy += ((d.gy - d.yaw) * k - d.vy * c) * q; d.vp += ((d.gp - d.pitch) * k - d.vp * c) * q; const m = K.spd * .42; d.vy = Math.max(-m, Math.min(m, d.vy)); d.vp = Math.max(-m * .5, Math.min(m * .5, d.vp)); d.vd += (((d.leave ? 30 : d.near) - d.dist) * .55 - d.vd) * Math.min(1, q * 1.6); d.vd = Math.max(-3.4 * hot, Math.min(4, d.vd));
       if (d.power && (d.life -= q) <= 0) { d.leave = true; d.gp = .7; if (d.dist > 22) { gone(d); return; } }
     }
@@ -207,7 +217,7 @@ function fly(d, K, q, live, onStrike) {
   } else { d.pitch -= q * .012; d.vy *= .96; }
   const gust = d.stun ? .5 : 1, p = polar(d.yaw + Math.sin(d.t * 1.9) * .006 * gust, d.pitch + (Math.sin(d.t * 1.3) * .009 + Math.sin(d.t * 3.7) * .003) * gust, d.dist); d.o.position.copy(p);
   if (d.dive && d.dist < 1.1) { fireball(p, .5); spark(p, 12); onStrike({ dmg: K.dmg, from: d, o: d.o, crash: true }); gone(d); return; }
-  const side = d.dive ? 0 : d.vy * d.dist, tilt = (x, y, k) => x + (y - x) * Math.min(1, q * k); d.bank = tilt(d.bank, Math.max(-.5, Math.min(.5, side * (d.kind === 'boss' ? .05 : .13))), 6); d.nose = tilt(d.nose, d.dive ? 0 : Math.max(-.3, Math.min(.34, -d.vd * .1)), 5); d.o.lookAt(d.kind === 'striker' && !d.dive && d.wind <= 0 ? tmp.set(-p.x * .2 + side * 5 * Math.cos(d.yaw), p.y * .7, -p.z * .2 + side * 5 * Math.sin(d.yaw)) : Z);
+  const side = d.dive ? 0 : d.vy * d.dist, tilt = (x, y, k) => x + (y - x) * Math.min(1, q * k); d.bank = tilt(d.bank, Math.max(-.5, Math.min(.5, side * (K.boss ? .04 : .13))), 6); d.nose = tilt(d.nose, d.dive ? 0 : Math.max(-.3, Math.min(.34, -d.vd * .1)), 5); d.o.lookAt(d.kind === 'striker' && !d.dive && d.wind <= 0 ? tmp.set(-p.x * .2 + side * 5 * Math.cos(d.yaw), p.y * .7, -p.z * .2 + side * 5 * Math.sin(d.yaw)) : Z);
   u.body.rotation.set(d.nose + (d.stun ? Math.sin(d.t * 21) * .12 : 0), 0, d.bank + (d.dive ? d.dive * 9 : 0) + (d.stun ? Math.sin(d.t * 27) * .14 : 0) + (hurt > .6 ? Math.sin(d.t * 7) * .06 : 0));
   u.rotors.forEach((r, i) => { r.rotateY((i % 2 ? 1 : -1) * q * (d.stun ? 9 : 47)); }); if (u.gun) u.gun.rotation.z += q * (d.burst || d.wind > 0 ? 30 : 3);
   d.orbs.forEach(b => { b.a += q * 1.3; tmp.set(Math.cos(b.a) * 2.9, Math.sin(b.a) * 1.55 + .1, 1.1).applyQuaternion(d.o.quaternion).add(p); b.o.position.copy(tmp); b.o.lookAt(Z); });
@@ -217,14 +227,15 @@ function fly(d, K, q, live, onStrike) {
     else if (d.wind > 0) { if ((d.wind -= q) <= 0) { if (d.kind === 'striker') d.dive = .01; else d.burst = K.burst + (d.mk > 2 && K.burst > 1 ? 1 : 0) + (d.kind === 'boss' && !d.orbs.length ? 2 : 0); d.next = K.fire * rand(.8, 1.3) / hot; } }
     else if ((d.next -= q) <= 0) d.wind = d.kind === 'striker' ? .9 : d.kind === 'guardian' ? .95 : .65;
   }
-  const act = d.wind > 0 || d.burst > 0; if (u.shield) { d.open += ((act || d.stun ? 1 : 0) - d.open) * Math.min(1, q * (act ? 7 : 3)); u.shield.rotation.x = -d.open * 1.45; }
+  if (d.kind === 'carrier' && live && !d.stun && d.dist < 13.5) { d.bay -= q; if (d.bay < 0 && !d.out) { d.out = 2 + (d.mk > 2 ? 1 : 0); d.lift = .9; } if (d.out && (d.lift -= q) <= 0) { d.lift = .8; d.out--; if (drones.length < 8) { const m = spawn(d.mk > 1 && Math.random() > .5 ? 'striker' : 'scout', d.wave, d.yaw + rand(-.02, .02), Math.max(1, d.mk - 1)); m.dist = d.dist - 1; m.pitch = d.pitch; m.vd = -2.5; m.base = d.yaw + rand(-.7, .7); m.think = .1; } if (!d.out) d.bay = 6.5; } }
+  const act = d.kind === 'carrier' ? d.bay < 0 || (d.bay > 4.4 && d.bay < 6.5) : d.wind > 0 || d.burst > 0; if (u.shield) { d.open += ((act || d.stun ? 1 : 0) - d.open) * Math.min(1, q * (act ? 7 : 3)); u.shield.rotation.x = -d.open * 1.45; }
   if (d.kind === 'phantom') { d.seen += ((act || d.flash || d.stun || d.dist > 13.5 ? 1 : .07) - d.seen) * Math.min(1, q * (act || d.flash ? 9 : 1.6)); u.own.forEach(m => { if (m.transparent && !m.isSpriteMaterial) m.opacity = d.seen; }); }
   const blink = act ? .55 + .45 * Math.sin(d.t * 38) : 1; u.eye.color.set(d.flash ? '#ffffff' : d.stun ? '#3c4248' : act ? '#fff0a0' : u.colour); u.halo.material.opacity = d.stun ? 0 : (act ? 1 : .5) * blink * Math.min(1, d.seen * 1.2); u.halo.scale.setScalar((act ? 1.9 : 1) * K.r * .55);
   if (u.cell) u.cell[1].opacity = .4 + .2 * Math.sin(d.t * 5);
 }
 const boltM = { core: glow('#fff6d8'), trail: new T.MeshBasicMaterial({ color: '#ff6a2a', transparent: true, opacity: .8, blending: T.AdditiveBlending, depthWrite: false }), halo: null }, tail = (() => { const g = new T.ConeGeometry(1, 1, 10, 1, true); g.rotateX(-Math.PI / 2); return g; })();
 function fire(d, i) {
-  const z = d.o.userData.muzzles, m = z[i % z.length].clone(), rkt = d.kind === 'stomper' || (d.kind === 'boss' && i % 3 === 2), o = rkt ? Dr.rocket() : new T.Group(); d.o.userData.body.updateWorldMatrix(true, false); m.applyMatrix4(d.o.userData.body.matrixWorld); boltM.halo ||= new T.SpriteMaterial({ map: Dr.haloTex(), color: '#ff7a30', blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .7 });
+  const z = d.o.userData.muzzles, m = z[i % z.length].clone(), rkt = d.kind === 'stomper' || (d.kind === 'boss' && i % 3 === 2) || (d.kind === 'carrier' && d.mk > 1), o = rkt ? Dr.rocket() : new T.Group(); d.o.userData.body.updateWorldMatrix(true, false); m.applyMatrix4(d.o.userData.body.matrixWorld); boltM.halo ||= new T.SpriteMaterial({ map: Dr.haloTex(), color: '#ff7a30', blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .7 });
   if (!rkt) { add(o, G.ball, boltM.core, [.028, .028, .12]); add(o, tail, boltM.trail, [.034, .034, 1], [0, 0, -.5], [0, Math.PI, 0]); } const h = new T.Sprite(boltM.halo); h.scale.setScalar(rkt ? .5 : .3); if (rkt) h.position.z = -.22; o.add(h);
   puff(m, '#ffb45a', rkt ? .7 : .34, .09, new V(), true); if (rkt) puff(m, '#b9b5ae', .6, .6, new V(0, .2, 0));
   o.position.copy(m); field.add(o); const at = new V(rand(-.18, .18), rand(-.14, .14), 0).applyQuaternion(q2.copy(camera.quaternion)); o.lookAt(at); bolts.push({ o, v: at.sub(m).normalize().multiplyScalar((rkt ? 3.6 : 6.4) + d.wave * .1), dmg: KINDS[d.kind].dmg * (rkt && d.kind === 'boss' ? 2 : 1), from: d, rocket: rkt, trail: 0 });
@@ -232,11 +243,11 @@ function fire(d, i) {
 }
 /* A friendly drone keeps its place beside the player's view and shoots at whatever is nearest */
 function escort(a, dt, live, onAlly) {
-  a.t += dt; a.left -= dt; a.next -= dt; const u = a.o.userData, leave = a.left < 0, t = tmp.set(a.side * (camera.aspect > 1 ? 1.15 : .62), .52 + Math.sin(a.t * 1.7) * .05, -2.6).applyQuaternion(camera.quaternion).clone(); if (leave) t.set(a.side * 6, 7, -9);
-  a.v.addScaledVector(t.sub(a.o.position), dt * (leave ? 2 : 16)).multiplyScalar(Math.exp(-dt * 5)); a.o.position.addScaledVector(a.v, dt); if (a.left < -2.5) { drop(allies, a); Dr.dispose(a.o); return; }
+  a.t += dt; a.left -= dt; a.next -= dt; const u = a.o.userData, leave = a.left < 0, t = tmp.set(a.side * (camera.aspect > 1 ? 1.15 : .62), (a.mate ? .66 : .52) + Math.sin(a.t * 1.7) * .05, -2.6).applyQuaternion(camera.quaternion).clone(); if (leave) t.set(a.side * 6, 7, -9);
+  a.v.addScaledVector(t.sub(a.o.position), dt * (leave ? 2 : 16)).multiplyScalar(Math.exp(-dt * 5)); a.o.position.addScaledVector(a.v, dt); if (a.left < -2.5) { drop(allies, a); Dr.dispose(a.o); return; } if (a.mate) a.o.userData.halo.scale.lerp(tmp.set(.4, .4, 1), Math.min(1, dt * 4));
   let foe = null; if (!leave) for (const d of drones) if (!d.dead && !d.power && !d.orbs.length && d.dist < 15 && (!foe || d.dist < foe.dist)) foe = d; const look = foe ? foe.o.position : tmp.set(0, 0, -20).applyQuaternion(camera.quaternion); a.aim.lerp(look, Math.min(1, dt * 6)); a.o.lookAt(a.aim);
   u.body.rotation.set(.08 + (leave ? -.3 : 0), 0, Math.max(-.4, Math.min(.4, -a.v.dot(tmp.set(1, 0, 0).applyQuaternion(camera.quaternion)) * .25))); u.rotors.forEach((r, i) => r.rotateY((i % 2 ? 1 : -1) * dt * 47)); a.o.scale.setScalar(.62);
-  if (live && foe && a.next <= 0) { a.next = .2 + (++a.ring % 4 ? 0 : .55); const m = u.muzzles[0].clone(); u.body.updateWorldMatrix(true, false); m.applyMatrix4(u.body.matrixWorld); const hit = foe.o.position.clone().add(new V(rand(-.2, .2), rand(-.15, .15), 0)); tracer(m, hit, '#8fd0ff', .008, .06); puff(m, '#bfe2ff', .2, .06, new V(), true); spark(hit, 3); const open = foe.kind !== 'guardian' || foe.open > .5; onAlly?.({ x: pan(m), kill: harm(foe, 7 * a.power * (open ? 1 : .4)) ? foe : null }); }
+  if (live && foe && a.next <= 0) { a.next = a.mate ? a.rest : .2 + (++a.ring % 4 ? 0 : .55); const m = u.muzzles[0].clone(); u.body.updateWorldMatrix(true, false); m.applyMatrix4(u.body.matrixWorld); const hit = foe.o.position.clone().add(new V(rand(-.2, .2), rand(-.15, .15), 0)); tracer(m, hit, '#8fd0ff', .008, .06); puff(m, '#bfe2ff', .2, .06, new V(), true); spark(hit, 3); const open = (foe.kind !== 'guardian' && foe.kind !== 'carrier') || foe.open > .5; onAlly?.({ x: pan(m), kill: harm(foe, 7 * a.power * (a.bond || 1) * (open ? 1 : .4)) ? foe : null }); }
 }
 function tracer(a, b, col, w, life) { const l = a.distanceTo(b), o = new T.Group(); add(o, G.cyl, new T.MeshBasicMaterial({ color: col, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [w, l, w]); o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new V(0, 1, 0), b.clone().sub(a).normalize()); field.add(o); fx.push({ o, life, t: life, beam: true }); }
 /* What the sound needs: shots fired since the last look, and the nearest rotors. pan: -1 left .. 1 right of the player's view */
@@ -259,7 +270,7 @@ export function orient(alpha, beta, gamma, screen) {
 export function drag(dx, dy) { if (look.sensor) return; const k = .0042 / zoom; look.yaw += dx * k; look.pitch = Math.max(-1.1, Math.min(1.2, look.pitch + dy * k)); applyDrag(); }
 export function applyDrag() { if (!look.sensor) { e.set(look.pitch, look.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(e); } }
 // Bearing and distance of every drone, for the radar.
-export const blips = () => { const f = aim(), y = Math.atan2(f.x, -f.z); return drones.map(d => ({ a: d.yaw - y, d: d.dist, big: d.kind === 'boss' || d.kind === 'stomper', power: d.power && Dr.POWERS[d.power], ghost: d.kind === 'phantom' && d.seen < .4 })); };
+export const blips = () => { const f = aim(), y = Math.atan2(f.x, -f.z); return drones.map(d => ({ a: d.yaw - y, d: d.dist, big: !!KINDS[d.kind].boss || d.kind === 'stomper', power: d.power && Dr.POWERS[d.power], ghost: d.kind === 'phantom' && d.seen < .4 })); };
 /** Where the player looks, as a compass angle in the drones' space */
 export const heading = () => { const f = aim(); return Math.atan2(f.x, -f.z); };
 export const onTarget = s => { aim(); return drones.some(d => off(d.o.position, KINDS[d.kind].r) < s * .3 * D); };
