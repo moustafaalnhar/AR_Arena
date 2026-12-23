@@ -58,4 +58,5 @@ export default {
   // Companion, boosts, training and settings
   tab_mate: '伙伴', mate_new: '永远属于你的无人机', mate_lock: '达到2级，这架无人机就永远属于你。它会在单人模式中陪你飞行。', mate_fx: '更强，间隔更短', role_attack: '攻击', role_attack_d: '射击无人机', role_heal: '治疗', role_heal_d: '恢复生命', role_shield: '护盾', role_shield_d: '抵挡一次攻击', pa_snow: '雪白', pa_sand: '沙色', pa_night: '夜色', pa_coral: '珊瑚', pa_royal: '皇家', pick: '选择一项强化', pk_dmg: '子弹更强', pk_rate: '射速更快', pk_mag: '弹匣更大', pk_quick: '换弹更快', pk_crit: '命中中心', pk_leech: '击落回血', pk_plate: '受伤减少', pk_luck: '额外能力无人机', pk_ricochet: '弹射', pk_boom: '无人机爆炸', pk_calm: '敌方子弹变慢', pk_cool: '战术装备更快就绪', pk_bond: '伙伴更强', train: '训练', skip: '跳过', tr_look: '转身。箭头指向无人机的位置。', tr_shoot: '把准星对准它，按下开火。', tr_aim: '按住另一侧的瞄准键，然后射击。', tr_reload: '子弹不多了。按换弹键。', tr_dodge: '它会还击。向旁边走一步，或击落子弹。', tr_power: '这架无人机带着能力。击落它。', tr_done: '准备好了', diff: '难度', easy: '简单', normal: '普通', hard: '困难', help: '辅助瞄准', strong: '强', vib: '震动', lefty: '左手模式', carrier: '母舰来袭。机库打开时射击',
   vol: '音量', gfx: '画质', smooth: '流畅', high: '最佳',
+  hints: '提示',
 };

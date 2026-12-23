@@ -13,6 +13,7 @@ function next() {
 /** ev: 'strike' or 'dodge' when a round arrived, 'bolt' when the player shot one down */
 export function step(dt, ev) {
   const o = on; if (!o) return; o.at += dt; const k = STEPS[o.i], X = o.X, gone = o.d && !W.drones.includes(o.d);
+  if (o.at > 14 && k !== 'dodge') { W.drones.slice().forEach(d => W.blast(d.o.position.clone(), .5, 1e4)); return next(); }             // never stuck on one step
   if (k === 'look' && o.at > .6 && (W.onTarget(3) || gone)) return next(); if (k === 'shoot' && gone) return next(); if (k === 'aim') { if (X.zoomed()) o.mark = 1; if (gone && (o.mark || o.at > 1)) { if (o.mark) return next(); o.d = target(.3, .16, 10); } }
   if (k === 'reload') { if (X.G.reloadEnd) o.mark = 1; else if (o.mark) return next(); }
   if (k === 'dodge') { if (ev === 'dodge' || ev === 'bolt' || (ev === 'strike' && ++o.mark > 2) || o.at > 20) { W.drones.slice().forEach(d => d.hp = 1); return next(); } if (gone) { o.d = target(0, .1, 7); o.d.next = 1.5; } else if (o.d.next > 3) o.d.next = 1.6; }

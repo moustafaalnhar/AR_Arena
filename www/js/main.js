@@ -9,7 +9,7 @@ const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentC
 const holiday = E.holidayOn(E.dayOf(Date.now() + 108e5));               // hats, snow and carols, 15 December to 7 January; Baghdad time
 
 /* Saved on the phone */
-const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'last', battle: 'tdm', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', vib: true, lefty: false, vol: '60%', gfx: 'auto', q: 0 };
+const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'last', battle: 'tdm', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', vib: true, lefty: false, hints: true, vol: '60%', gfx: 'auto', q: 0 };
 try { const o = JSON.parse(localStorage.shuaa || '{}'); for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch { }
 S.gads = S.gads.filter(g => GADGETS[g]).slice(0, 2); if (S.gads.length < 2) S.gads = ['shield', 'rocket']; S.tips = S.tips.filter(x => typeof x === 'string');
 const FFA = ['last', 'dm', 'infect'], TEAMS = ['tdm', 'siege']; if (!FFA.includes(S.mode)) S.mode = 'last'; if (!TEAMS.includes(S.battle)) S.battle = 'tdm'; if (!LANGS.some(l => l.id === S.lang)) S.lang = detect();
@@ -364,7 +364,7 @@ let lightAt = 0, hitStop = 0;
 function frame(ts) {
   const raw = (ts - last) / 1000, dt = Math.min(.05, raw); last = ts; W.pose(); if (screen === 'hud' && !G?.paused) { W.adapt(raw); if (S.gfx === 'auto' && S.q !== W.quality()) { S.q = W.quality(); save(); } } if (!G?.paused) now += dt * 1000; if (cam.on && ts - lightAt > 2000) { lightAt = ts; W.matchLight($('cam')); }
   if (hitStop > 0) { hitStop -= dt; tickFrame(dt * .06); } else tickFrame(dt);                 // a few hundredths of a second of near-freeze sells the kill
-  W.shakeStep(dt, [$('cam'), $('gl')]); W.render(); requestAnimationFrame(frame);
+  Tips.tick(); W.shakeStep(dt, [$('cam'), $('gl')]); W.render(); requestAnimationFrame(frame);
 }
 function tickFrame(dt) {
   if (!G) { if (screen !== 'hud') W.step(dt, false, () => { }); return; }
@@ -374,7 +374,7 @@ function tickFrame(dt) {
   if (screen === 'hud') hud(dt);
 }
 /* Settings with a list of answers: [text key, answers, read, write] */
-const yes = v => v ? 'on' : 'off', MORE = [['vol', ['30%', '60%', '100%'], () => S.vol, v => { S.vol = v; save(); setVolume(parseInt(v) / 100); }], ['gfx', ['auto', 'smooth', 'high'], () => S.gfx, v => { S.gfx = v; if (v === 'auto') S.q = 0; save(); W.setGfx(v, S.q); }], ['diff', Object.keys(LEVELS), () => S.diff, v => { S.diff = v; save(); }], ['help', Object.keys(HELP), () => S.help, v => { S.help = v; save(); }], ['vib', ['on', 'off'], () => yes(S.vib), v => { S.vib = haptics.on = v === 'on'; save(); buzz(40); }], ['lefty', ['off', 'on'], () => yes(S.lefty), v => { S.lefty = v === 'on'; save(); document.body.classList.toggle('lefty', S.lefty); }]];
+const yes = v => v ? 'on' : 'off', MORE = [['vol', ['30%', '60%', '100%'], () => S.vol, v => { S.vol = v; save(); setVolume(parseInt(v) / 100); }], ['gfx', ['auto', 'smooth', 'high'], () => S.gfx, v => { S.gfx = v; if (v === 'auto') S.q = 0; save(); W.setGfx(v, S.q); }], ['diff', Object.keys(LEVELS), () => S.diff, v => { S.diff = v; save(); }], ['help', Object.keys(HELP), () => S.help, v => { S.help = v; save(); }], ['vib', ['on', 'off'], () => yes(S.vib), v => { S.vib = haptics.on = v === 'on'; save(); buzz(40); }], ['hints', ['on', 'off'], () => yes(S.hints), v => { S.hints = v === 'on'; if (!S.hints) Tips.clear(); save(); }], ['lefty', ['off', 'on'], () => yes(S.lefty), v => { S.lefty = v === 'on'; save(); document.body.classList.toggle('lefty', S.lefty); }]];
 if (!/^\d+%$/.test(S.vol)) S.vol = '60%'; if (!['auto', 'smooth', 'high'].includes(S.gfx)) S.gfx = 'auto'; S.q = Math.max(0, Math.min(3, S.q | 0)); setVolume(parseInt(S.vol) / 100);
 haptics.on = S.vib; document.body.classList.toggle('lefty', S.lefty);
 /* Controls */
