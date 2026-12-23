@@ -148,8 +148,10 @@ const chips = new Map(); function drawPowers() {
   const lo = HEAT[G.threat - 1], hi = HEAT[G.threat]; txt('thT', t('threat', G.threat)); $('thB').style.transform = `scaleX(${hi ? (G.heat - lo) / (hi - lo) : 1})`; $('threat').dataset.hot = G.threat > 6 ? 2 : G.threat > 3 ? 1 : 0;
 }
 function target() {                                                   // who is under the crosshair right now
-  const b = Vis.vision.last; if (!b || !b.zone || performance.now() - b.t > Math.min(1000, Math.max(400, Vis.vision.ms * 2.5))) return null;
-  const v = $('cam'), size = b.len * b.side / Math.min(v.videoWidth, v.videoHeight); return { b, far: size < .16 };
+  const b = Vis.vision.last; if (!b || performance.now() - b.t > Math.min(1000, Math.max(400, Vis.vision.ms * 2.5))) return null;
+  const v = $('cam'), size = b.len * b.side / Math.min(v.videoWidth, v.videoHeight); let zone = b.zone;
+  if (b.q) { const z = Battle.toScreen(0, 0).s, S = b.side * z, cx = innerWidth / 2, cy = innerHeight / 2; zone = Vis.classify(b.k.map(p => { const [x, y] = W.carry(cx + (p.x - .5) * S, cy + (p.y - .5) * S, b.q); return { x: (x - cx) / S + .5, y: (y - cy) / S + .5, s: p.s }; }))?.zone || null; }     // the answer is about an older picture: move that body to where it is on the screen now
+  return zone ? { b: zone === b.zone ? b : { ...b, zone }, far: size < .16 } : null;
 }
 function tag(kind, quiet) {                                            // quiet: no complaint about an unknown shirt when the shot can hit the tower instead
   const h = target(); if (!h) return null;
@@ -185,7 +187,7 @@ async function train() {
   Train.start({ G: g, zoomed: () => zoomed, end: skipped => { S.trained = true; save(); if (G !== g) return; if (skipped) return solo(); msg(t('tr_done'), '', 2600); sfx.level(); setTimeout(() => { if (G === g) solo(); }, 2600); } });
 }
 // Best graphics only, because the detector and the game share one graphics chip: drones pass behind real people once it has loaded. It loads quietly: the run does not wait for it, and a phone that cannot run it plays as before.
-async function hideBehind(g) { if (S.gfx !== 'high') return; try { await Vis.loadCrowd(); } catch (e) { console.warn(e); return; } if (G === g && !g.done) Battle.lookout(true); }
+async function hideBehind(g) { if (S.gfx !== 'high') return; try { await Vis.loadCrowd($('cam')); } catch (e) { console.warn(e); return; } if (G === g && !g.done) Battle.lookout(true); }
 // A wave is bought from a budget: which drones it can afford depends on the wave, and which exist depends on the threat the player has earned.
 const mkOf = k => Math.max(1, Math.min(4, 1 + Math.floor((G.threat - W.KINDS[k].from) / 2)));
 const wardMs = () => (26 - 2.6 * acct.profile.mate.lv) * 1000;
@@ -260,8 +262,9 @@ function results(title, sub, cells, label, fn, rows = [], pay = null) {
 function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); sharp(false); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
 
 /* Range and matches share the player detector */
-async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd().catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
-async function aiLoop() { while (aiOn) { if (!cam.on || document.hidden || G?.paused) { await new Promise(r => setTimeout(r, 200)); continue; } try { await Vis.look($('cam'), zoomOf()); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); } if (scan) scanStep(); await new Promise(r => setTimeout(r, Math.max(25, Math.min(180, Vis.vision.ms * (W.quality() ? 1.2 : .6))))); } }           // the game gets the graphics chip back between two looks
+Vis.setStamp(W.facing);
+async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd($('cam')).catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
+async function aiLoop() { while (aiOn) { if (!cam.on || document.hidden || G?.paused) { await new Promise(r => setTimeout(r, 200)); continue; } try { await Vis.look($('cam'), zoomOf()); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); } if (scan) scanStep(); await new Promise(r => setTimeout(r, Vis.vision.last ? Math.max(16, Math.min(60, Vis.vision.ms * .5)) : 70)); } }           // the game gets the graphics chip back between two looks
 async function range() {
   await sensors(); await ready; if (!cam.on) return needCam(range); W.clearField(); G = reset('range'); G.live = true; show('hud'); stayAwake(true);
   if (await startAI()) msg(t('rangeTip'), '', 2600);
@@ -326,7 +329,7 @@ function lobby() {
   $('lobNote').textContent = note; $('bStart').hidden = !room.isHost; $('bStart').disabled = !st.canStart || (must && st.players.some(p => !p.sig));
 }
 function scanStep() {                                                 // average five good looks at the shirt
-  const b = Vis.vision.last; if (!b || b.zone !== 'torso' || !b.sig || b === scan.seen) return; scan.seen = b; (scan.all ||= []).push(b.sig); scan.n++; mark(); sfx.tick();
+  const b = Vis.vision.last; if (!b || b.zone !== 'torso' || !b.sig || b.again || b === scan.seen) return; scan.seen = b; (scan.all ||= []).push(b.sig); scan.n++; mark(); sfx.tick();
   if (scan.n >= 5) { room?.send({ t: 'sig', of: scan.id, sig: Vis.average(scan.all) }); scan = null; G = null; sfx.kill(); msg('', '', 0); show('lobby'); }
 }
 function matchOver() {

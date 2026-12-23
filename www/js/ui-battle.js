@@ -30,7 +30,7 @@ let pipKey = ''; function pips(G) {                                    // one sm
 /* People. Everyone in the picture who can be named is marked, wherever they stand: a second detector finds up to six people, who.js says who
    they are by clothes, armband and where they were a moment ago. Someone it is not sure about gets nothing. Until that detector runs, and on
    phones too weak for it, the person at the crosshair is still marked. A border means playing, a filled body means out, the colour is the team. */
-let seen = [], names = new Map(), camps = new Map(), seenAt = -1e9, watching = null, drawnAt = 0, drawn = null, marked = false, shown = []; const clear = () => { if (marked) { marked = false; shown = []; W.showBodies([]); } };
+let seen = [], names = new Map(), camps = new Map(), seenAt = -1e9, watching = null, drawnAt = 0, drawn = null, drawnB = null, marked = false, shown = []; const clear = () => { if (marked) { marked = false; shown = []; W.showBodies([]); } };
 const others = () => X.st.players.filter(p => p.id !== X.st.me && !p.waiting); let HOLD = 1500;       // the detector itself forgets people after 1.5 s
 async function watch() {                                                // solo: only to hide drones behind people. In a match: who is who
   const run = watching = {}; while (watching === run) {
@@ -47,19 +47,26 @@ const points = b => { const v = $('cam'); return b.k.map(k => { const q = toScre
 // How far away: someone of 1.7 m is about 1.5 m from nose to ankle, or half a metre from shoulder to hip when the feet are out of the picture.
 function shape(b) {
   const p = points(b), mid = (a, c) => p[a].s > .3 && p[c].s > .3 ? { x: (p[a].x + p[c].x) / 2, y: (p[a].y + p[c].y) / 2 } : null, d = (a, c) => a && c ? Math.hypot(a.x - c.x, a.y - c.y) : 0, foot = mid(15, 16), size = Math.max(p[0].s > .3 && foot ? d(p[0], foot) / 1.5 : 0, d(mid(5, 6), mid(11, 12)) / .5);
-  return { points: p, distance: size > 1 ? (innerHeight + 28) / 2 / Math.tan(W.camera.fov * Math.PI / 360) / size : 3 };
+  return { points: p, q: b.q, t: b.t, distance: size > 1 ? (innerHeight + 28) / 2 / Math.tan(W.camera.fov * Math.PI / 360) / size : 3 };
 }
 function look(p, me) { const T = isTeams(X.st.mode), mate = T && p.team === me.team, left = leftOf(p); return { team: T ? p.team : null, out: !p.alive, mate, label: !p.alive ? left ? `${p.name}  ${t('down_s', Math.ceil(left / 1000))}` : p.name : mate ? p.name : '', progress: p.alive ? 1 : left / (MODES[X.st.mode].respawn || 1) }; }
+const whole = b => b.k.map(k => ({ x: b.box.x + k.x * b.box.w, y: b.box.y + k.y * b.box.h, s: k.s }));
+/** Which of the people in the list is the one the crosshair's detector sees? Compared where they are on the screen now, as the two looks are not from the same moment. */
+function same(b, list) {
+  const at = o => { const p = points(o), c = i => W.carry(p[i].x, p[i].y, o.q), m = [5, 6, 11, 12].map(c), a = i => m.reduce((s, q) => s + q[i], 0) / 4; return [a(0), a(1), Math.hypot((m[0][0] + m[1][0] - m[2][0] - m[3][0]) / 2, (m[0][1] + m[1][1] - m[2][1] - m[3][1]) / 2)]; }, A = at(b); let best = null, d = .45;
+  for (const s of list) { const B = at(s), L = Math.max(A[2], B[2], 1), v = Math.hypot(A[0] - B[0], A[1] - B[1]) / L; if (v < d && Math.min(A[2], B[2]) / L > .55) { d = v; best = s; } } return best;
+}
 function people(me) {
-  const wall = performance.now(), b = Vis.vision.last, many = seen.length > 0 && wall - seenAt < HOLD, now = many ? seen : b; if (now === drawn && wall - drawnAt < 250) return; drawn = now; drawnAt = wall; let list = [];
-  if (many) list = seen.flatMap(s => { const p = X.st.players.find(p => p.id === names.get(s.id)); const c = !p && camps.get(s.id); return p ? [{ id: s.id, points: points(s), ...look(p, me) }] : c && c.out !== null ? [{ id: s.id, points: points(s), team: c.team, out: c.out, mate: c.team === me.team, label: '', progress: 1 }] : []; });   // no sure name, but surely that team
-  else if (b?.k && b.box && b.sig && wall - b.t < Math.min(HOLD, Math.max(700, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others()); if (p) list = [{ id: 0, points: points({ k: b.k.map(k => ({ x: b.box.x + k.x * b.box.w, y: b.box.y + k.y * b.box.h, s: k.s })) }), ...look(p, me) }]; }
+  const wall = performance.now(), b = Vis.vision.last, many = seen.length > 0 && wall - seenAt < HOLD, now = many ? seen : b; if (now === drawn && b === drawnB && wall - drawnAt < 250) return; drawn = now; drawnB = b; drawnAt = wall; let list = [];
+  const quick = b?.k && b.box && wall - b.t < 450 ? { k: whole(b), q: b.q, at: b.at } : null, aimedAt = many && quick && same(quick, seen);      // the crosshair's own detector is faster and finer, so that person follows it
+  if (many) list = seen.flatMap(s => { const p = X.st.players.find(p => p.id === names.get(s.id)); const c = !p && camps.get(s.id); const f = s === aimedAt ? quick : s, g = { id: s.id, points: points(f), q: f.q, t: f.at || f.t }; return p ? [{ ...g, ...look(p, me) }] : c && c.out !== null ? [{ ...g, team: c.team, out: c.out, mate: c.team === me.team, label: '', progress: 1 }] : []; });   // no sure name, but surely that team
+  else if (b?.k && b.box && b.sig && wall - b.t < Math.min(HOLD, Math.max(700, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others()); if (p) list = [{ id: 0, points: points({ k: whole(b) }), q: b.q, t: b.at, ...look(p, me) }]; }
   if (!list.length) return clear(); marked = true; shown = list; W.showBodies(list); tip(isTeams(X.st.mode) ? 'colors' : 'colors_ffa');
 }
 /** Second opinion for a shot when the clothes alone do not say who was hit: the named person around the crosshair */
 export function atCrosshair() {
   if (performance.now() - seenAt > 500) return null; const cx = innerWidth / 2, cy = innerHeight / 2;
-  for (const s of seen) { const id = names.get(s.id), q = points(s).filter(p => p.s > .3); if (id === undefined || q.length < 4) continue; const x = q.map(p => p.x), y = q.map(p => p.y); if (cx > Math.min(...x) && cx < Math.max(...x) && cy > Math.min(...y) && cy < Math.max(...y)) return X.st.players.find(p => p.id === id) || null; } return null;
+  for (const s of seen) { const id = names.get(s.id), q = points(s).filter(p => p.s > .3).map(p => { const [x, y] = W.carry(p.x, p.y, s.q); return { x, y }; }); if (id === undefined || q.length < 4) continue; const x = q.map(p => p.x), y = q.map(p => p.y); if (cx > Math.min(...x) && cx < Math.max(...x) && cy > Math.min(...y) && cy < Math.max(...y)) return X.st.players.find(p => p.id === id) || null; } return null;
 }
 const leftOf = p => Math.max(0, p.downIn - (performance.now() - X.stAt));
 

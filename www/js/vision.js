@@ -4,7 +4,10 @@ export { similarity, average, identify };
 const SIZE = 192, SCALES = [1, 0.5, 0.25];
 let model = null, ready = null;
 const cv = document.createElement('canvas'); cv.width = cv.height = SIZE;
-const cx = cv.getContext('2d', { willReadFrequently: true });
+// Pictures stay on the graphics chip: copying them back makes the whole phone wait. Only when clothes have to be read is one copied, into its own canvas.
+const cx = cv.getContext('2d', { willReadFrequently: false }), onChip = { willReadFrequently: false }, copyOf = (from, to, x) => { if (to.width !== from.width || to.height !== from.height) { to.width = from.width; to.height = from.height; } x.drawImage(from, 0, 0); return x; };
+const rc = document.createElement('canvas'), rx = rc.getContext('2d', { willReadFrequently: true });
+let stamp = () => null; /** f: gives the direction the phone looks in, for the picture shown right now. It is kept with every look, because the answer comes later. */ export const setStamp = f => { stamp = f; };
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error('load ' + src)); document.head.append(s); });
 
 export function load() {
@@ -50,7 +53,7 @@ export function classify(k) {
 }
 // Colour of the clothes, shirt then trousers: 12 hue bins plus 4 grey-level bins each. This is how the game tells players apart.
 // k: keypoints in 0..1 of the canvas c, which is W x H pixels.
-export function signature(k, c = cx, W = SIZE, H = SIZE) {
+export function signature(k, c = rx, W = SIZE, H = SIZE) {
   const top = patch(k[5], k[6], k[11], k[12], c, W, H); if (!top) return null;
   const legs = [13, 14].every(i => k[i].s > .3) ? patch(k[11], k[12], k[13], k[14], c, W, H) : null;
   return [...top, ...(legs || Array(16).fill(0))];
@@ -88,7 +91,7 @@ function armband(k, c, W, H) {
   } return seen.length === 1 || seen[0] === seen[1] ? seen[0] ?? null : null;
 }
 
-let si = 0, busy = false;
+let si = 0, busy = false, readAt = 0;
 export const vision = { last: null, at: 0, ms: 0, crowd: 'off', people: [] };       // crowd: how well everyone() keeps up on this phone: 'on' | 'slow' | 'off'
 export async function look(src, zoom = 1) {
   if (!model || busy) return vision.last;                             // one look at a time; everyone() may still be finishing, then this waits its turn
@@ -97,11 +100,12 @@ export async function look(src, zoom = 1) {
   busy = true;
   try { return await alone(async () => {
     const t0 = performance.now(), scale = SCALES[si], side = Math.min(W, H) * scale / zoom;
-    const x = (W - side) / 2, y = (H - side) / 2; cx.drawImage(src, x, y, side, side, 0, 0, SIZE, SIZE);
+    const x = (W - side) / 2, y = (H - side) / 2; cx.drawImage(src, x, y, side, side, 0, 0, SIZE, SIZE); const q = stamp();
     const body = classify(await infer()), t = performance.now();
     vision.ms = t - t0;
     if (body) {
-      body.sig = signature(body.k); body.band = armband(body.k, cx, SIZE, SIZE); body.side = side; body.t = t;
+      body.side = side; body.t = t; body.at = t0; body.q = q; const old = vision.last, m = b => { const a = b.k[5], c = b.k[12]; return [(a.x + c.x) / 2 * b.side, (a.y + c.y) / 2 * b.side]; }, near = () => { const [ax, ay] = m(old), [bx, by] = m(body), L = body.len * side; return old.side === side && Math.hypot(ax - bx, ay - by) < L * .3 && Math.abs(old.len * old.side - L) < L * .25; };
+      if (old?.sig && t - readAt < 320 && near()) { body.sig = old.sig; body.band = old.band; body.again = true; } else { copyOf(cv, rc, rx); body.sig = signature(body.k); body.band = armband(body.k, rx, SIZE, SIZE); readAt = t; }          // clothes do not change between two looks at the same person
       // Where the crop was, in 0..1 of the video: keypoint k is at box.x + k.x * box.w, box.y + k.y * box.h. side is box.w; box.h differs because videos are not square.
       body.box = { x: x / W, y: y / H, side: side / W, w: side / W, h: side / H };
       vision.last = body; vision.at = t;
@@ -118,9 +122,12 @@ export async function look(src, zoom = 1) {
 /* ---- everyone in view ---- */
 // A second detector that finds up to six people at once. It is coarser than the one at the crosshair, and only used to show who is who.
 const LONGS = [256, 320, 384], SHEET = 720; let multi = null, multiReady = null, level = 1, due = 0, given = false, costs = [], running = false;
-const sheet = document.createElement('canvas'), sx = sheet.getContext('2d', { willReadFrequently: true }), small = document.createElement('canvas'), mx = small.getContext('2d', { willReadFrequently: true }), tracker = createTracker();
+const sheet = document.createElement('canvas'), gx = sheet.getContext('2d', onChip), read = document.createElement('canvas'), sx = read.getContext('2d', { willReadFrequently: true }), small = document.createElement('canvas'), mx = small.getContext('2d', onChip), tracker = createTracker(); let looks = 0, warm = new Set();
+const fit = (vw, vh, l) => { const g = LONGS[l] / Math.max(vw, vh); return [Math.max(64, Math.round(vw * g / 32) * 32), Math.max(64, Math.round(vh * g / 32) * 32)]; };
 /** 9 MB of weights. Call it in the lobby, so the short stall while they are unpacked does not fall into the match. everyone() does it otherwise. */
-export function loadCrowd() { return multiReady ||= (async () => { await load(); await script('lib/multipose.js'); multi = await alone(() => unpack(window.MULTIPOSE)); window.MULTIPOSE = null; small.width = 320; small.height = 192; await alone(find); await alone(find); vision.crowd = 'on'; given = false; costs = []; })().catch(e => { multiReady = null; vision.crowd = 'off'; throw e; }); }
+export function loadCrowd(src) { return multiReady ||= (async () => { await load(); await script('lib/multipose.js'); multi = await alone(() => unpack(window.MULTIPOSE)); window.MULTIPOSE = null; const W = src?.videoWidth || 1280, H = src?.videoHeight || 720, prep = async l => { [small.width, small.height] = fit(W, H, l); await alone(find); const t = performance.now(); await alone(find); warm.add(l); return performance.now() - t; };
+  warm.clear(); level = 1; const c = await prep(1); if (c < 22) { await prep(2); level = 2; } else if (c > 45) { await prep(0); if (c > 60) level = 0; }       // every size is prepared here, in its real shape: the first use of a new one stops the picture for a moment
+  vision.crowd = 'on'; given = false; costs = []; })().catch(e => { multiReady = null; vision.crowd = 'off'; throw e; }); }
 /** Gives the memory back, for example when leaving a room. */
 export function unloadCrowd() { const m = multi; multi = multiReady = null; vision.people = []; vision.crowd = 'off'; tracker.reset(); if (m) return alone(() => m.dispose()); }
 async function find() { const out = tf.tidy(() => multi.execute(tf.browser.fromPixels(small).expandDims(0).toInt())); try { return await out.data(); } finally { out.dispose(); } }
@@ -136,15 +143,16 @@ export function everyone(src, zoom = 1) {
   const now = performance.now(), W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height; if (vision.people.length && now - vision.people[0].t > 1500) vision.people = [];
   if (given || !W) return Promise.resolve([]); if (!multi) { loadCrowd().catch(() => { given = true; }); return Promise.resolve([]); } if (running || now < due) return Promise.resolve(vision.people); running = true;
   return alone(async () => {
-    const t0 = performance.now(); if (!multi) return []; const vw = W / zoom, vh = H / zoom, ox = (W - vw) / 2, oy = (H - vh) / 2, f = Math.min(1, SHEET / Math.max(vw, vh)), sw = Math.round(vw * f), sh = Math.round(vh * f), g = LONGS[level] / Math.max(vw, vh), iw = Math.max(64, Math.round(vw * g / 32) * 32), ih = Math.max(64, Math.round(vh * g / 32) * 32);
-    if (sheet.width !== sw || sheet.height !== sh) { sheet.width = sw; sheet.height = sh; } if (small.width !== iw || small.height !== ih) { small.width = iw; small.height = ih; } sx.drawImage(src, ox, oy, vw, vh, 0, 0, sw, sh); mx.drawImage(sheet, 0, 0, iw, ih);       // the video is read once, everything else comes from that copy
-    const found = decode(await find()).map(({ k, b }) => ({ sig: signature(k, sx, sw, sh), band: armband(k, sx, sw, sh), k: k.map(p => ({ x: (ox + p.x * vw) / W, y: (oy + p.y * vh) / H, s: p.s })), box: { x: (ox + b.x * vw) / W, y: (oy + b.y * vh) / H, w: b.w * vw / W, h: b.h * vh / H } }));
-    if (!multi) return []; vision.people = tracker.step(found, t0, W / H); pace(performance.now() - t0); return vision.people;
+    const t0 = performance.now(); if (!multi) return []; const vw = W / zoom, vh = H / zoom, ox = (W - vw) / 2, oy = (H - vh) / 2, f = Math.min(1, SHEET / Math.max(vw, vh)), sw = Math.round(vw * f), sh = Math.round(vh * f), [iw, ih] = fit(vw, vh, level);
+    if (sheet.width !== sw || sheet.height !== sh) { sheet.width = sw; sheet.height = sh; } if (small.width !== iw || small.height !== ih) { small.width = iw; small.height = ih; } gx.drawImage(src, ox, oy, vw, vh, 0, 0, sw, sh); mx.drawImage(sheet, 0, 0, iw, ih); const q = stamp();       // the video is read once, everything else comes from that copy
+    const raw = decode(await find()), close = raw.some((a, i) => raw.some((b, j) => j > i && Math.abs(a.b.x + a.b.w / 2 - b.b.x - b.b.w / 2) * sw < Math.max(a.b.h, b.b.h) * sh * .6)), eyes = raw.length && (looks++ % 3 === 0 || close || raw.length !== vision.people.length || vision.people.some(p => p.young || !p.sig)); if (eyes) copyOf(sheet, read, sx);       // clothes: every look at someone new or when people could be mixed up, otherwise every third
+    const found = raw.map(({ k, b }) => ({ sig: eyes ? signature(k, sx, sw, sh) : null, band: eyes ? armband(k, sx, sw, sh) : undefined, k: k.map(p => ({ x: (ox + p.x * vw) / W, y: (oy + p.y * vh) / H, s: p.s })), box: { x: (ox + b.x * vw) / W, y: (oy + b.y * vh) / H, w: b.w * vw / W, h: b.h * vh / H } }));
+    if (!multi) return []; vision.people = tracker.step(found, t0, W / H).map(p => ({ ...p, q })); pace(performance.now() - t0); return vision.people;
   }).catch(e => { console.warn('everyone', e); due = performance.now() + 3000; return []; }).finally(() => { running = false; });
 }
-// At most a fifth of the time goes here, so the crosshair keeps at least four fifths of its speed. Too slow: a smaller picture first, then fewer looks, then none.
+// About a quarter of the time goes here, the rest is for the crosshair and the game. Too slow: a smaller picture first, then fewer looks, then none.
 function pace(ms) {
-  vision.crowdMs = ms; due = performance.now() + Math.max(260 - ms, ms * 5); costs.push(ms); if (costs.length < 6) return; const c = costs.sort((a, b) => a - b)[3]; costs = [];
-  if (c > 60 && level > 0) level--; else if (c < 22 && level < LONGS.length - 1) level++; const gap = Math.max(200, c * 5); vision.crowd = gap <= 450 ? 'on' : gap <= 2500 ? 'slow' : 'off'; if (vision.crowd === 'off') { given = true; vision.people = []; const m = multi; multi = null; alone(() => m?.dispose()); }
+  vision.crowdMs = ms; due = performance.now() + Math.max(180 - ms, ms * 3.5); costs.push(ms); if (costs.length < 6) return; const c = costs.sort((a, b) => a - b)[3]; costs = [];
+  if (c > 60 && level > 0) level--; else if (c < 22 && warm.has(level + 1)) level++; const gap = Math.max(200, c * 5); vision.crowd = gap <= 450 ? 'on' : gap <= 2500 ? 'slow' : 'off'; if (vision.crowd === 'off') { given = true; vision.people = []; const m = multi; multi = null; alone(() => m?.dispose()); }
 }
 export const _test = { reset() { si = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };

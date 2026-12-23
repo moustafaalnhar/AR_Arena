@@ -69,7 +69,7 @@ async def run(p,mode,o,lang):
   await ev("()=>__shuaa.S.tips=__shuaa.S.tips.filter(x=>x!='down')")
   for _ in range(9):
     if await ev("()=>!me().alive"): break
-    await ev("()=>bots.find(b=>b.team()!=me().team).r.send({t:'hit',to:'host',zone:'torso'})"); await g.wait_for_timeout(900)
+    await ev("()=>{for(const b of bots)if(b.team()!=me().team)b.r.send({t:'hit',to:'host',zone:'torso'})}"); await g.wait_for_timeout(900)
   await g.wait_for_selector('#down:not([hidden])'); await shot('down',900); check(await ev("()=>getComputedStyle(document.getElementById('cam')).filter.includes('grayscale')&&!document.getElementById('cam').hidden"),'the camera stays on, in grey'); n=int(''.join(ch for ch in await g.inner_text('#downN') if ch.isdigit())); check(20<=n<=30,f'down with {n} s left')
   await g.wait_for_timeout(700); await ev("()=>{for(const b of bots)b.r.send({t:'loot',of:'host',aim:true})}"); await shot('looted',500); check(bool(await g.inner_text('#downL')),'told who took the ammo')
   await g.wait_for_selector('#down',state='hidden',timeout=45000); check(await ev("()=>me().alive") and (await res())[:2]==[30,60],'back after 30 s with new ammo'); await shot('back',300); check(not errs,f'no page errors {errs}'); await b.close()

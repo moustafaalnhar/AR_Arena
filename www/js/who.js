@@ -35,9 +35,9 @@ export function createTracker({ keep = 2500 } = {}) {
       pairs.sort((a, b) => a.v - b.v); const gone = new Set(), got = new Map(); for (const { i, p } of pairs) if (!got.has(i) && !gone.has(p)) { got.set(i, p); gone.add(p); }
       return found.map((f, i) => {
         let p = got.get(i); if (!p) known.push(p = { id: next++, sig: null, reads: [], vx: 0, vy: 0 }); else { const dt = Math.max(.05, (t - p.t) / 1000), a = at(p.box), b = at(f.box); p.vx = p.vx * .6 + (b.x - a.x - sx) / dt * .4; p.vy = p.vy * .6 + (b.y - a.y - sy) / dt * .4; }
-        p.box = f.box; p.t = t; p.sig = blend(p.sig, f.sig, .25); p.reads.push(f.band ?? null); if (p.reads.length > 6) p.reads.shift();
+        p.box = f.box; p.t = t; p.sig = blend(p.sig, f.sig, .25); if (f.band !== undefined) p.reads.push(f.band); if (p.reads.length > 6) p.reads.shift();        // undefined: not looked at this time
         // A colour counts once it was read twice and clearly more often than any other.
-        const n = {}; for (const b of p.reads) if (b) n[b] = (n[b] || 0) + 1; const top = Object.entries(n).sort((a, b) => b[1] - a[1]); return { ...f, id: p.id, sig: p.sig, band: top[0]?.[1] >= 2 && top[0][1] > 2 * (top[1]?.[1] || 0) ? top[0][0] : null, t };
+        const n = {}; for (const b of p.reads) if (b) n[b] = (n[b] || 0) + 1; const top = Object.entries(n).sort((a, b) => b[1] - a[1]); return { ...f, id: p.id, sig: p.sig, band: top[0]?.[1] >= 2 && top[0][1] > 2 * (top[1]?.[1] || 0) ? top[0][0] : null, young: p.reads.length < 4, t };
       });
     },
     reset() { known = []; },
