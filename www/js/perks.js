@@ -1,4 +1,4 @@
-// Boosts the player picks after each wave of a Solo run. They stack, and end with the run.
+// Boosts the player picks after every third wave of a Solo run. They stack, and end with the run.
 // show: what the card promises, in numbers that need no translation.
 export const PERKS = {
   dmg:      { max: 4, show: '+20%', icon: 'M4 16h14l6-5v10l-6-5M24 16h5M9 12v8M13 12v8' }, rate: { max: 3, show: '+12%', icon: 'M5 9h9M5 16h13M5 23h9M20 7l8 9-8 9' }, mag: { max: 3, show: '+35%', icon: 'M9 4h9l3 24H10zM11 10h7M11.500 15h7.500M12 20h7.500' },

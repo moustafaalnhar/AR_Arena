@@ -97,7 +97,7 @@ function trigger() {
   if (G.mag[G.cur] <= 0) { sfx.empty(); reload(); return; }
   G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1 }[G.cur]); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
   const heavy = G.cur === 'shotgun' || G.cur === 'sniper';
-  if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), (zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4)) * HELP[S.help], G.cur === 'shotgun' ? 1.2 : 0); W.shot(r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
+  if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), (zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4)) * HELP[S.help], G.cur === 'shotgun' ? 1.2 : 0); W.shot(r?.on || r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
   else { const tw = Battle.towerAim(), attack = tw && mine().team === st.siege?.attackers; W.shot(tw ? W.towerPoint?.() : null, heavy, false, G.mag[G.cur] <= 0); if (tag('hit', attack) === null && attack) room.send({ t: 'towerhit', side: G.cur === SIDEARM }); }
   if (G.mag[G.cur] <= 0) setTimeout(() => G && G.mag[G.cur] <= 0 && reload(), 260);
 }
@@ -108,7 +108,7 @@ function struck(r) {
   if (r.bolts && Train.running()) Train.step(0, 'bolt'); if (r.guard) sfx.clang(); if (G.perk.ricochet && r.hits && r.point && Math.random() < .5 + G.perk.ricochet * .25) { const x = W.ricochet(r.point, spec(G.cur).dmg * .45 * G.perk.ricochet); if (x) downed(x, false, false); } for (const d of r.kills) downed(d, r.crit);
 }
 /** A drone is finished, by the player or by a friendly one. Every kill raises the heat, and heat raises the threat. */
-const HEAT = [0, 5, 13, 24, 38, 56, 78, 104, 136, 175];
+const HEAT = [0, 18, 40, 68, 102, 144, 194, 252, 318, 392];
 function downed(d, crit, mine = true) {
   G.combo = now < G.comboEnd ? Math.min(5, G.combo + 1) : 1; G.comboEnd = now + 3500; G.kills++; if (crit) G.heads++; if (W.KINDS[d.kind].boss) { G.bosses++; G.hero = now + 420; W.setPace(.22); } const pts = Math.round(G.lv.score * W.KINDS[d.kind].pts * (1 + (d.mk - 1) * .25) * (1 + (G.combo - 1) * .25)); G.score += pts; if (mine) points(pts);
   sfx.blast(W.KINDS[d.kind].r); buzz(25); if (mine) { mark('#ff3b28'); hitStop = W.KINDS[d.kind].boss ? .16 : .05; } W.shake(W.KINDS[d.kind].boss ? 1 : d.kind === 'stomper' ? .6 : .28); if (G.combo > 1 && !d.power) msg(t('multi', G.combo), '', 900); if (d.power) { power(d.power, d.o.position.clone()); return; }
@@ -180,7 +180,8 @@ async function hideBehind(g) { try { await Vis.loadCrowd(); } catch (e) { consol
 // A wave is bought from a budget: which drones it can afford depends on the wave, and which exist depends on the threat the player has earned.
 const mkOf = k => Math.max(1, Math.min(4, 1 + Math.floor((G.threat - W.KINDS[k].from) / 2)));
 const wardMs = () => (26 - 2.6 * acct.profile.mate.lv) * 1000;
-/* Cards: one boost after each wave. The game waits a few seconds, then deals the first one, so nobody is stuck. */
+const CARDS = 3;
+/* Cards: one boost after every third wave. The game waits a few seconds, then deals the first one, so nobody is stuck. */
 function offerCards() {
   const l = deal(G.perk, acct.profile.mate.lv > 0); if (!l.length) return nextWave(); held = false; setZoom(false); G.pick = { list: l, end: now + 11000 }; $('cardsT').textContent = t('pick'); sfx.open();
   $('cardsL').replaceChildren(...l.map(k => { const b = el('button'), n = G.perk[k] || 0; b.dataset.k = k; b.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round"><path d="${PERKS[k].icon}"/></svg><span></span><i></i>`; b.children[1].textContent = t('pk_' + k); b.children[2].textContent = PERKS[k].show + (n ? '  ' + '•'.repeat(n + 1) : ''); b.onclick = () => take(k); return b; })); $('cards').hidden = false;
@@ -194,16 +195,18 @@ function tendMate() {
   if (m.role === 'heal' && now > G.tend) { G.tend = now + 5000; if (G.hp < HP) { G.hp = Math.min(HP, G.hp + Math.round((1.5 + m.lv) * k)); W.matePulse(); } } if (m.role === 'shield' && !G.ward && now > G.wardAt) { G.ward = 1; W.matePulse(); }
 }
 function nextWave() {
-  const n = ++G.wave, K = W.KINDS, open = ['scout', 'striker', 'gunner', 'guardian', 'phantom', 'stomper'].filter(k => K[k].from <= G.threat), cap = { guardian: 1 + n / 7, stomper: 1 + n / 8, phantom: 1 + n / 7, striker: 2 + n / 4 }, had = {}; G.queue = []; let left = Math.min(17, 2.2 + n * 1.25);
-  if (n % 5 === 0) { const ship = n % 10 ? 'boss' : 'carrier'; G.queue.push({ k: ship, mk: Math.min(4, Math.max(1, Math.floor(n / 5) - 1 + Math.floor(G.threat / 4))) }); left *= .4; sfx.boss(); msg(t('wave', n), t(ship), 2600); } else { sfx.wave(); msg(t('wave', n), n > 1 ? t('cleared') : '', 1800); }
+  const n = ++G.wave, K = W.KINDS, open = ['scout', 'striker', 'gunner', 'guardian', 'phantom', 'stomper'].filter(k => K[k].from <= G.threat), cap = { guardian: 1 + n / 7, stomper: 1 + n / 8, phantom: 1 + n / 7, striker: 2 + n / 4 }, had = {}; G.queue = []; let left = Math.min(34, 13 + n * 2);                  // wave 1: 15 scouts
+  if (n % 5 === 0) { const ship = n % 10 ? 'boss' : 'carrier'; G.queue.push({ k: ship, mk: Math.min(4, Math.max(1, Math.floor(n / 5) - 1 + Math.floor(G.threat / 4))) }); left *= .45; sfx.boss(); msg(t('wave', n), t(ship), 2600); } else { sfx.wave(); msg(t('wave', n), n > 1 ? t('cleared') : '', 1800); }
   while (left >= 1) { const can = open.filter(k => K[k].cost <= left && (had[k] || 0) < (cap[k] || 99)), w = can.map(k => .55 + K[k].from * .3); let r = Math.random() * w.reduce((a, b) => a + b, 0), k = can.find((_, i) => (r -= w[i]) <= 0) || 'scout'; had[k] = (had[k] || 0) + 1; left -= K[k].cost; G.queue.push({ k }); }
-  for (let i = 0, c = n < 2 ? 0 : (n % 5 === 0 || (n > 5 && Math.random() > .45) ? 2 : 1) + (G.perk.luck || 0); i < c; i++) G.queue.splice(1 + Math.floor(Math.random() * G.queue.length), 0, { k: 'courier' });
-  G.next = now + 1200;
+  for (let i = 0, c = n % 2 ? 0 : 1 + (G.perk.luck || 0); i < c; i++) G.queue.splice(1 + Math.floor(Math.random() * G.queue.length), 0, { k: 'courier' });
+  G.size = G.queue.filter(q => q.k !== 'courier').length; G.next = now + 1200;
 }
+/* Drones of this wave still to beat; what a mothership launches is extra and does not count */
+const soloLeft = () => Math.min(G.size, G.queue.filter(q => q.k !== 'courier').length + W.drones.reduce((n, d) => n + !d.power, 0));
 function soloStep(dt) {
   const foes = W.drones.reduce((n, d) => n + !d.power, 0);
-  if (G.queue.length && now > G.next && foes < Math.min(7, 4 + G.wave * .4)) {
-    const q = G.queue.shift(), k = q.k, arc = Math.min(Math.PI, .6 + G.wave * .2), side = Math.random() * 2 - 1; G.next = now + (k === 'courier' ? 300 : 750);
+  if (G.queue.length && now > G.next && foes < Math.min(8, 3.5 + G.wave * .5)) {
+    const q = G.queue.shift(), k = q.k, arc = Math.min(Math.PI, .6 + G.wave * .2), side = Math.random() * 2 - 1; G.next = now + (k === 'courier' ? 300 : 550);
     if (k === 'courier') { W.spawn(k, G.wave, W.heading() + side * .55, 1, pickPower()); Tips.tip('courier'); }
     else { const big = W.KINDS[k].boss; W.spawn(k, G.wave, big ? 0 : side * arc, q.mk || mkOf(k)); if (!G.met[k] && !big) { G.met[k] = 1; msg('', t('new_d', t('d_' + k)), 2200); if (k === 'striker' || k === 'guardian') Tips.tip(k); } }
   }
@@ -213,11 +216,11 @@ function soloStep(dt) {
     if (now < G.shield) { sfx.dodge(); return; } if (G.ward) { G.ward = 0; G.wardAt = now + wardMs(); W.matePulse(); sfx.clang(); return; }
     if (performance.now() - dodgeAt < 450 && now - dodgeUsed > 1400) { dodgeUsed = now; G.score += 50; sfx.dodge(); msg(t('dodged'), '+50', 700); if (G.train) Train.step(0, 'dodge'); return; }
     if (G.train) { G.hurt = .5; sfx.hurt(); Train.step(0, 'strike'); return; }
-    const dmg = b.dmg * G.lv.dmg * .86 ** (G.perk.plate || 0); G.hp = Math.max(0, G.hp - dmg); G.hurt = Math.min(1, .45 + b.dmg / 30); G.combo = 0; sfx.hurt(); buzz(90); W.shake(Math.min(.8, .2 + b.dmg / 30)); if (!G.hp) soloEnd();
+    const dmg = b.dmg * G.lv.dmg * Math.min(1, .36 + G.wave * .06) * .86 ** (G.perk.plate || 0); G.hp = Math.max(0, G.hp - dmg); G.hurt = Math.min(1, .45 + b.dmg / 30); G.combo = 0; sfx.hurt(); buzz(90); W.shake(Math.min(.8, .2 + b.dmg / 30)); if (!G.hp) soloEnd();
   }, a => { sfx.allyShot(a.x); if (a.kill && !G.done) downed(a.kill, false, false); });
   sfx.air(W.sounds()); if (G.train) { Train.step(dt); drawPowers(); arrows(); return; }
   if (G.pick) { $('cardsB').style.transform = `scaleX(${Math.max(0, (G.pick.end - now) / 11000)})`; if (now > G.pick.end) take(G.pick.list[0]); drawPowers(); return; }
-  if (!G.queue.length && !foes && !G.done) { if (!G.rest) G.rest = now + 1500; else if (now > G.rest) { G.rest = 0; G.hp = Math.min(HP, G.hp + 25); offerCards(); } } else G.rest = 0;
+  if (!G.queue.length && !foes && !G.done) { if (!G.rest) G.rest = now + 1500; else if (now > G.rest) { G.rest = 0; G.hp = Math.min(HP, G.hp + 40); G.wave % CARDS ? nextWave() : offerCards(); } } else G.rest = 0;
   arrows(); drawPowers();
 }
 function arrows() {
@@ -335,7 +338,7 @@ function hud(dt) {
   const Tm = G.kind === 'tag' && MODES[st.mode].teams, sg = G.kind === 'tag' && st.siege, pt = sg ? sg.score : st?.teamScore; $('score').dir = 'ltr';
   cell('scA', Tm ? pt[0] : null, t('red')); cell('scB', Tm ? pt[1] : null, t('teal'));
   G.shown = Math.abs(G.score - (G.shown || 0)) < 3 ? G.score : Math.round((G.shown || 0) + (G.score - (G.shown || 0)) * Math.min(1, dt * 11));
-  if (G.kind === 'solo') cell('scM', G.shown, t('wave', Math.max(1, G.wave))); else if (G.kind === 'range') cell('scM', tg ? t(tg.b.zone) : '–', tg ? String(G.score) : t('rangeNo')); else if (G.kind === 'scan') cell('scM', `${scan?.n || 0}/5`, scan?.name || ''); else cell('scM', G.clock || '', sg ? t('round', sg.round) : Tm ? `/ ${num(st.goal)}` : `${t('tags')} ${mine()?.score ?? 0}`);
+  if (G.kind === 'solo') cell('scM', G.shown, t('wave', Math.max(1, G.wave)) + (G.size && !G.train ? ` · ${G.size - soloLeft()}/${G.size}` : '')); else if (G.kind === 'range') cell('scM', tg ? t(tg.b.zone) : '–', tg ? String(G.score) : t('rangeNo')); else if (G.kind === 'scan') cell('scM', `${scan?.n || 0}/5`, scan?.name || ''); else cell('scM', G.clock || '', sg ? t('round', sg.round) : Tm ? `/ ${num(st.goal)}` : `${t('tags')} ${mine()?.score ?? 0}`);
   $('mic').hidden = G.kind !== 'tag' || !!sgHide(); radar(); S.gads.forEach(g => { const b = gadBtns[g]; if (b) b.lastChild.style.transform = `scaleY(${Math.max(0, ((G.cd[g] || 0) - now) / GADGETS[g].cd)})`; });
   if (G.kind !== 'tag') $('chan').hidden = true; $('says').hidden = G.kind !== 'tag'; $('gbar').hidden = $('fire').hidden = $('aimB').hidden = $('rel').hidden = $('card').hidden = G.kind === 'scan'; if (now > msgEnd && $('msg').textContent) $('msg').textContent = '';
 }
