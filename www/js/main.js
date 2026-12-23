@@ -316,8 +316,9 @@ function lobby() {
   $('bigCode').textContent = st.code; $('lobMode').textContent = R.teams ? t(st.mode) : `${t('count', st.players.length)} · ${t(st.mode)} · ${t(st.mode + '_d')}`; $('lobMark').hidden = st.mode !== 'siege'; fill($('lobOpts'), Room.options(X)); $('plist').classList.toggle('teams', !!R.teams);
   fill($('plist'), ...(R.teams ? Room.sides(X) : st.players.map(p => {
     const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, Room.bandDot(Room.bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }
+    if (many && p.id !== st.me) r.append(btn('chip', 's' + p.id, () => { sfx.click(); startScan(p); }, t(p.sig ? 'rescan' : 'scan')));
     if (room?.isHost && p.id !== 'host') { const k = btn('chip sq', 'x' + p.id, async () => { sfx.click(); if (await ask({ title: p.name, yes: t('kick'), no: t('cancel') })) room?.kick(p.id); }, ico('close')); k.ariaLabel = t('kick'); r.append(k); }
-    if (many && p.id !== st.me) r.append(btn('chip', 's' + p.id, () => { sfx.click(); startScan(p); }, t(p.sig ? 'rescan' : 'scan'))); return r;
+    return r;
   })));
   let note = R.teams ? Room.roomNote(X) : st.players.length < R.min ? t('need', R.min) : ''; const full = st.canStart; if (full && must && st.players.some(p => !p.sig)) { note = t('scanWhy'); }
   else if (full) { let two = ''; outer: for (const a of st.players) for (const b of st.players) if (many && a.id < b.id && (!R.teams || a.team !== b.team) && Vis.similarity(a.sig, b.sig) > .72) { two = t('alike', a.name, b.name); break outer; } note = two || note || (room.isHost ? '' : t('waitHost')); }

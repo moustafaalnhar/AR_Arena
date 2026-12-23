@@ -29,7 +29,7 @@ export function sides(X) {
 /** What can be done with one player */
 function card(X, id) {
   const { st, room } = X, p = st.players.find(x => x.id === id); if (!p) return; const me = id === st.me, act = (k, label, f, cls = 'btn') => btn(cls, k, () => { sfx.click(); dismiss(); f(); }, label), other = p.waiting ? null : 1 - p.team, move = n => act('move' + n, t('move_to', side(n)), () => { if (!room.moveTeam(id, n)) toast(t('team_full'), true); });
-  const b = [!me && act('scan', t(p.sig ? 'rescan' : 'scan'), () => X.scan(p)), room.isHost && (other === null ? [move(0), move(1)] : [move(other)]), !me && p.voice && act('mute', t(Voice.state(id).muted ? 'unmute' : 'mute'), () => Voice.mute(id))].flat().filter(Boolean); if (b.length) ask({ title: p.name, body: b, no: t('close') });
+  const b = [!me && act('scan', t(p.sig ? 'rescan' : 'scan'), () => X.scan(p)), room.isHost && (other === null ? [move(0), move(1)] : [move(other)]), !me && p.voice && act('mute', t(Voice.state(id).muted ? 'unmute' : 'mute'), () => Voice.mute(id)), room.isHost && !me && act('kick', t('kick'), () => room.kick(id))].flat().filter(Boolean); if (b.length) ask({ title: p.name, body: b, no: t('close') });
 }
 export const roomNote = X => { const { st } = X, me = st.players.find(p => p.id === st.me), n = [0, 1].map(i => st.players.filter(p => !p.waiting && p.team === i).length); if (me?.waiting) return t('both_full'); if (n[0] + n[1] < MODES[st.mode].min) return t('need', MODES[st.mode].min); if (!n[0] || !n[1]) return t('needTeams'); return st.uneven ? t('uneven', Math.max(...n), Math.min(...n)) : ''; };
 

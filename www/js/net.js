@@ -123,7 +123,7 @@ export async function join({ code, name, weapon, medal, onState, onEvent, onErro
   const lost = why => { if (!left) { left = true; clearInterval(w); h.stop(); peer.destroy(); onError(Error(why)); } };
   const w = setInterval(() => performance.now() - seen > 8000 && lost('lost'), 1000);
   const room = common(peer, code.toUpperCase().trim()), h = holder(d => c.open && c.send(d));
-  c.on('data', d => { seen = performance.now(); if (d?.t === 'state') { const s = merge(d.s); room.seen(s); onState(s); } else if (d && !['in', 'wait', 'no'].includes(d.t)) onEvent(d); });
+  c.on('data', d => { seen = performance.now(); if (d?.t === 'no') return lost('refused'); if (d?.t === 'state') { const s = merge(d.s); room.seen(s); onState(s); } else if (d && !['in', 'wait', 'no'].includes(d.t)) onEvent(d); });
   c.on('close', () => lost('lost'));
   peer.on('disconnected', () => { if (!left && !peer.destroyed) peer.reconnect(); });
   return Object.assign(room.o, { code, isHost: false, send: h.send, leave() { left = true; clearInterval(w); h.stop(); c.close(); peer.destroy(); } });

@@ -1,9 +1,10 @@
 # Real two- and three-phone matches: separate browsers, each with its own fake camera, talking over WebRTC.
+import atexit
 import asyncio,subprocess
 from playwright.async_api import async_playwright
 F=lambda f:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',f'--use-file-for-fake-video-capture={f}','--disable-features=WebRtcHideLocalIpsWithMdns']
 async def main():
-  s1=subprocess.Popen(['python3','-m','http.server','8125','-d','www'],stdout=-3,stderr=-3); s2=subprocess.Popen(['node','test/peer-server.js'],stdout=-3,stderr=-3); await asyncio.sleep(3)
+  s1=subprocess.Popen(['python3','-m','http.server','8125','-d','www'],stdout=-3,stderr=-3); s2=subprocess.Popen(['node','test/peer-server.js'],stdout=-3,stderr=-3); atexit.register(s1.kill); atexit.register(s2.kill); await asyncio.sleep(3)
   async with async_playwright() as p:
     bs=[];ps=[]
     async def phone(cam,weapon):
