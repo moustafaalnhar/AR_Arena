@@ -1,6 +1,6 @@
 // 3D layer drawn over the live camera: drones, shots, effects and the weapon in your hands. The real world is always the scene.
 import * as T from '../lib/three.module.min.js';
-import { gun, tickSkins } from './guns.js'; import { ViewModel } from './viewmodel.js'; import { ATLAS } from './hands.js'; import { SIZE, release, skinId } from '../lib/skins.js'; import { BodyHighlights, Occluders } from '../lib/body.js'; import { Tower, solvePose, MARKER } from './tower.js';
+import { gun, tickSkins } from './guns.js'; import { ViewModel } from './viewmodel.js'; import { ATLAS } from './hands.js'; import { SIZE, release, skinId } from '../lib/skins.js'; import { BodyHighlights, Occluders } from '../lib/body.js'; import { Tower, solvePose, MARKER } from './tower.js'; import * as Dr from './drones.js';
 const V = T.Vector3, rand = (a, b) => a + Math.random() * (b - a), D = Math.PI / 180;
 export const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .03, 200);
 export let renderer;
@@ -9,13 +9,19 @@ const hemi = new T.HemisphereLight('#dfe9f5', '#8d7a66', 1.6), sun = new T.Direc
 const flashLight = new T.PointLight('#ffb45a', 0, 4); camera.add(flashLight);        // always in the scene, so no shader is rebuilt when it fires; in the menu it is the rim light
 const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .5, metalness: .55, ...o });
 const glow = c => new T.MeshBasicMaterial({ color: c });
-const M = { hull: mat('#565b52'), dark: mat('#23272a'), steel: mat('#70767a', { roughness: .32, metalness: .9 }), hole: mat('#070808', { roughness: 1, metalness: 0 }), blade: new T.MeshStandardMaterial({ color: '#0c0d0e', transparent: true, opacity: .42, side: T.DoubleSide, roughness: .6 }), lens: mat('#1a2c3a', { roughness: .08, metalness: 1 }), stripe: mat('#c9502a', { metalness: .1 }) };
+const M = { dark: mat('#23272a') };
 const G = { ball: new T.SphereGeometry(1, 28, 18), box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(1, 1, 1, 28), ring: new T.TorusGeometry(1, .09, 10, 40), cone: new T.ConeGeometry(1, 1, 20), disc: new T.CircleGeometry(1, 28) };
 const add = (p, g, m, s, at = [0, 0, 0], r) => { const o = new T.Mesh(g, m); o.scale.set(...(Array.isArray(s) ? s : [s, s, s])); o.position.set(...at); if (r) o.rotation.set(...r); p.add(o); return o; };
-const hull = (p, pts, w, m, at = [0, 0, 0], bevel = .03) => { const s = new T.Shape(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); const e = new T.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 }); e.translate(0, 0, -w / 2); e.rotateY(-Math.PI / 2); return add(p, e, m, 1, at); };
+
+/* Holidays: call before initRenderer. Snow drifts through the real place around the player; hats and lights go on the drones. */
+let snow = null; export function festive() {
+  Dr.FEST.on = ATLAS.festive = true; const n = 420, p = new Float32Array(n * 3), v = new Float32Array(n * 2); for (let i = 0; i < n; i++) { p[i * 3] = rand(-7, 7); p[i * 3 + 1] = rand(-3, 6); p[i * 3 + 2] = rand(-7, 7); v[i * 2] = rand(.35, .85); v[i * 2 + 1] = rand(0, 6.28); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); snow = new T.Points(g, new T.PointsMaterial({ map: Dr.haloTex(), color: '#ffffff', size: .12, transparent: true, opacity: .95, depthWrite: false, sizeAttenuation: true })); snow.frustumCulled = false; snow.userData.v = v; scene.add(snow);
+}
+function snowStep(dt) { if (!snow) return; const a = snow.geometry.attributes.position, p = a.array, v = snow.userData.v, t = performance.now() / 1000; for (let i = 0; i < v.length / 2; i++) { const s = v[i * 2]; p[i * 3 + 1] -= s * dt * pace; p[i * 3] += Math.sin(t * .8 + v[i * 2 + 1]) * dt * .22; p[i * 3 + 2] += Math.cos(t * .6 + v[i * 2 + 1] * 2) * dt * .16; if (p[i * 3 + 1] < -3) { p[i * 3 + 1] = 6; p[i * 3] = rand(-7, 7); p[i * 3 + 2] = rand(-7, 7); } if (Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) < .7) p[i * 3 + 1] = -3; } a.needsUpdate = true; }
 
 export function initRenderer(canvas) {
-  if (navigator.deviceMemory <= 3) { ATLAS.size = 512; SIZE.n = 256; sun.shadow.mapSize.set(512, 512); }             // small phones get smaller textures
+  if (navigator.deviceMemory <= 3) { ATLAS.size = 512; SIZE.n = 256; Dr.small(); sun.shadow.mapSize.set(512, 512); }             // small phones get smaller textures
   renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   {                                                                  // soft studio reflections, so metal looks like metal
@@ -45,15 +51,19 @@ export const showBlaster = v => rig.visible = v;
 const muzzlePos = () => vm.u.muzzle.getWorldPosition(new V());
 let hideG = false; export const hideGun = v => hideG = v;
 const Z4 = [0, 0, 0, 0], HIP = { rifle: [.098, -.15, -.33], smg: [.095, -.146, -.35], shotgun: [.1, -.15, -.33], sniper: [.1, -.165, -.33], lmg: [.106, -.162, -.34], pistol: [.055, -.14, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, pistol: -.42 };
-const WIDE = { rifle: [.054, .036, -.17, .12, .18, -.025], smg: [.054, .036, -.17, .12, .18, -.025], shotgun: [.054, .038, -.17, .14, .18, -.02], sniper: [.044, .038, -.16, .12, .16, -.035], lmg: [.044, .036, -.16, .12, .16, -.03], pistol: [.01, .03, -.1, .02, .08, 0] };       // landscape [x, y, z, roll, yaw, pitch] on top of HIP: turned so the stock leaves on the right and the trigger hand and its forearm are in view
+// Landscape [x, y, z, roll, yaw, pitch] on top of HIP while the weapon rests: turned a little, so the trigger hand is in view
+const WIDE = { rifle: [.05, .03, -.15, .09, .085, -.012], smg: [.05, .03, -.15, .09, .085, -.012], shotgun: [.05, .032, -.15, .1, .085, -.01], sniper: [.042, .034, -.14, .09, .08, -.02], lmg: [.042, .032, -.14, .09, .08, -.016], pistol: [.012, .026, -.08, .03, .045, 0] };
+// Firing without aiming: the weapon comes up into the shoulder and the barrel points at the crosshair, where the bullets really go. [x, below the sight line, z, roll]
+const READY = { rifle: [.052, .034, -.31, .05], smg: [.05, .034, -.32, .05], shotgun: [.052, .036, -.31, .06], sniper: [.05, .04, -.31, .04], lmg: [.056, .042, -.32, .05], pistol: [.016, .03, -.4, .02] }, FAR = 9; let up = 0, upHold = 0;
 let downOn = false, low = 0; /** The player is out: weapon lowered, hands relaxed, no aiming; false raises it again */
 export function setDown(v) { v = !!v; if (v === downOn) return; downOn = v; if (v && vm?.rel) { vm.rel = null; vm.rest(); } }
 function handStep(dt) {
   if (!vm) return; const u = vm.u, k = vm.step(dt); low += ((downOn ? 1 : 0) - low) * (1 - Math.exp(-dt * (downOn ? 5 : 7))); vm.slack = low; ads += ((adsOn && !vm.rel && !downOn ? 1 : 0) - ads) * Math.min(1, dt * 13); swapT = Math.max(0, swapT - dt * 2.6); sway += dt;
   const dq = prev.clone().invert().multiply(camera.quaternion); prev.copy(camera.quaternion); lag.x += (Math.max(-.06, Math.min(.06, dq.y * 1.3)) - lag.x) * Math.min(1, dt * 8); lag.y += (Math.max(-.06, Math.min(.06, dq.x * 1.3)) - lag.y) * Math.min(1, dt * 8);
-  const wide = camera.aspect > 1, h = HIP[cfg.id], m = (a, b) => a + (b - a) * ads, calm = 1 - ads * .9, rc = 1 - ads * .7, wd = wide ? WIDE[cfg.id] : Z4, narrow = Math.min(1, camera.aspect * .5 + .6), br = Math.sin(sway * 1.5), e = swapT * swapT * (3 - 2 * swapT), dn = low * low * (3 - 2 * low), bh = Math.sin(sway * .9) * dn, two = cfg.id === 'pistol' ? .6 : 1;
-  hand.position.set(m(h[0] * narrow + wd[0], 0) + lag.x * calm + k.x * calm + Math.cos(sway * .75) * .0012 * calm, m(h[1] + wd[1], -u.sight) + br * .0019 * calm - lag.y * calm + k.y * rc - e * .24 - dn * (wide ? .075 : .05) * two + bh * .004, m(h[2] + wd[2], ADSZ[cfg.id]) + k.z * (1 - ads * .35) + e * .05);
-  hand.rotation.set(m(wd[5] || 0, 0) + k.rx * rc + br * .003 * calm - lag.y * .5 * calm - e * .75 - dn * .5 * two + bh * .012, m(.055 + (wd[4] || 0), 0) + k.ry + lag.x * .8 * calm + e * .35 + dn * .3, m(-wd[3], 0) + k.rz * rc + lag.x * 1.4 * calm - e * .25 - dn * .16);
+  upHold -= dt; const want = upHold > 0 && !vm.rel && !downOn ? 1 : 0; up += (want - up) * (1 - Math.exp(-dt * (want ? 24 : 3.2))); const wide = camera.aspect > 1, rd = READY[cfg.id], h = HIP[cfg.id], m = (a, b) => a + (b - a) * ads, calm = 1 - ads * .9, rc = 1 - ads * .7, wd = wide ? WIDE[cfg.id] : Z4, narrow = Math.min(1, camera.aspect * .5 + .6), br = Math.sin(sway * 1.5), e = swapT * swapT * (3 - 2 * swapT), dn = low * low * (3 - 2 * low), bh = Math.sin(sway * .9) * dn, two = cfg.id === 'pistol' ? .6 : 1;
+  const H = (a, b) => a + (b - a) * up, tall = wide ? 1 : 1.25, hx = H(h[0] * narrow + wd[0], rd[0] * (wide ? 1.15 : .72)), hy = H(h[1] + wd[1], -u.sight - rd[1] * tall), hz = H(h[2] + wd[2], rd[2] - (wide ? .06 : 0));
+  hand.position.set(m(hx, 0) + lag.x * calm + k.x * calm + Math.cos(sway * .75) * .0012 * calm, m(hy, -u.sight) + br * .0019 * calm - lag.y * calm + k.y * rc - e * .24 - dn * (wide ? .075 : .05) * two + bh * .004, m(hz, ADSZ[cfg.id]) + k.z * (1 - ads * .35) + e * .05);
+  hand.rotation.set(m(H(wd[5] || 0, Math.atan((-hy - u.muzzle.position.y) / FAR)), 0) + k.rx * rc + br * .003 * calm - lag.y * .5 * calm - e * .75 - dn * .5 * two + bh * .012, m(H(.04 + (wd[4] || 0), Math.atan(hx / FAR)), 0) + k.ry * rc + lag.x * .8 * calm + e * .35 + dn * .3, m(H(-wd[3], -rd[3]), 0) + k.rz * rc + lag.x * 1.4 * calm - e * .25 - dn * .16);
   hand.updateMatrix(); vm.arms(hand.matrix); hand.visible = !hideG; flashT -= dt; flash.visible = flashT > 0 && !hideG; if (flashT > 0) flashLight.color.set('#ffb45a'); flashLight.intensity = flashT > 0 ? 3 : 0;
   const c = aim().clone().multiplyScalar(.36).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.4);
 }
@@ -73,39 +83,28 @@ export const showDisplay = v => { if (v && !stand.visible) came = 0; stand.visib
 function standStep(dt) {
   if (!stand.visible || !stand.children[0]) return; const c = aim().clone().multiplyScalar(1.2).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.6); turn += dt; came = Math.min(1, came + dt * 1.7);
   const w = stand.children[0], wide = camera.aspect > 1, half = Math.tan(camera.fov * D / 2) * 1.2, hw = half * camera.aspect, q = 1 - (1 - came) ** 3, a = Math.sin(turn * .42), sweep = Math.sign(a) * Math.abs(a) ** .7; w.rotation.set(.05 + Math.sin(turn * .31) * .035, Math.PI / 2 - .12 + sweep * .44 + (1 - q) * 1.1, 0, 'XYZ');
-  const fit = Math.min(hw * 2 * (wide ? .31 : .84) / w.userData.len, half * 2 * (wide ? .4 : .24) / w.userData.tall); stand.scale.setScalar(fit * (.9 + .1 * q)); stand.position.set(wide ? -hw * .57 : 0, (wide ? .02 : half * .4) + Math.sin(turn * .9) * .004 - (1 - q) * .05, -1.2);
+  const fit = Math.min(hw * 2 * (wide ? .31 : .84) / w.userData.len, half * 2 * (wide ? .4 : .185) / w.userData.tall); stand.scale.setScalar(fit * (.9 + .1 * q)); stand.position.set(wide ? -hw * .57 : 0, (wide ? .02 : half * .4) + Math.sin(turn * .9) * .004 - (1 - q) * .05, -1.2);
   flashLight.position.set(stand.position.x + .5, stand.position.y + .42, -1.75); flashLight.color.set('#cfe4ff'); flashLight.intensity = 5;                    // cool light from behind draws the outline
 }
 
-/* Drones */
-export const KINDS = {
-  scout:   { hp: 24,  r: .42, spd: 1.25, fire: 3.4, dmg: 8,  pts: 100 },
-  gunner:  { hp: 60,  r: .6,  spd: .75,  fire: 2.5, dmg: 12, pts: 200 },
-  stomper: { hp: 150, r: .95, spd: .4,   fire: 3.6, dmg: 24, pts: 400 },
-  boss:    { hp: 620, r: 1.7, spd: .3,   fire: 1.9, dmg: 9, pts: 2000 },
-};
-function rotor(g, x, y, z, r, tilt = 0) { const o = new T.Group(); o.position.set(x, y, z); o.rotation.z = tilt; add(o, G.ring, M.dark, [r, r, r * 1.2], [0, 0, 0], [Math.PI / 2, 0, 0]); add(o, G.cyl, M.steel, [r * .16, r * .34, r * .16]); add(o, G.box, M.dark, [r * 1.9, r * .05, r * .06], [0, -r * .06, 0]); const b = new T.Group(); b.position.y = r * .1; for (let i = 0; i < 3; i++) { const q = new T.Group(); q.rotation.y = i * 2.094; add(q, G.box, M.dark, [r * .86, r * .02, r * .13], [r * .46, 0, 0], [.25, 0, 0]); b.add(q); } add(b, G.disc, M.blade, r * .93, [0, 0, 0], [-Math.PI / 2, 0, 0]); o.add(b); g.add(o); (g.userData.rotors ||= []).push(b); }
-const arm = (g, x, z, t) => { const l = Math.hypot(x, z); add(g, G.box, M.dark, [t, t * .7, l], [x / 2, 0, z / 2], [0, Math.atan2(x, z), 0]); };
-const halo = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#ffffff'); q.addColorStop(.25, '#ffffff70'); q.addColorStop(1, '#ffffff00'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
-function sensor(g, eye, r, y, z) { const h = new T.Sprite(new T.SpriteMaterial({ map: halo, color: '#ff3a22', blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .75 })); h.scale.setScalar(r * 5); h.position.set(0, y, z + r * 1.7); g.add(h); add(g, G.cyl, M.dark, [r * 1.5, r * .5, r * 1.5], [0, y + r * 1.25, z]); add(g, G.ball, M.steel, r * 1.25, [0, y, z]); add(g, G.cyl, M.hole, [r * .8, r * .6, r * .8], [0, y, z + r * .98], [Math.PI / 2, 0, 0]); add(g, G.ball, eye, r * .58, [0, y, z + r * 1.05]); }
-function barrel(g, x, y, z, r, l) { add(g, G.cyl, M.steel, [r, l, r], [x, y, z + l / 2], [Math.PI / 2, 0, 0]); add(g, G.cyl, M.dark, [r * 1.5, l * .22, r * 1.5], [x, y, z + l * .95], [Math.PI / 2, 0, 0]); add(g, G.cyl, M.hole, [r * .8, .01, r * .8], [x, y, z + l * 1.064], [Math.PI / 2, 0, 0]); }
-function model(kind) {                                                // nose points at +z, toward the player
-  const g = new T.Group(), eye = glow('#ff2a1a'), k = KINDS[kind].r; g.userData.eye = eye;
-  if (kind === 'scout') { hull(g, [[-.24, -.03], [-.12, -.07], [.16, -.06], [.26, 0], [.14, .07], [-.18, .08]], .13, M.hull); add(g, G.box, M.dark, [.1, .03, .2], [0, .11, -.02]); add(g, G.box, M.stripe, [.172, .02, .05], [0, .03, -.12]); for (const x of [-1, 1]) for (const z of [-1, 1]) { arm(g, x * .33, z * .27, .045); rotor(g, x * .33, .05, z * .27, .19); add(g, G.cyl, M.dark, [.008, .16, .008], [x * .12, -.13, z * .1], [0, 0, x * .3]); } sensor(g, eye, .055, -.1, .16); add(g, G.cyl, M.dark, [.004, .2, .004], [.05, .2, -.15]); }
-  if (kind === 'gunner') { hull(g, [[-.44, .02], [-.3, -.13], [.24, -.13], [.46, -.02], [.3, .12], [-.1, .19], [-.4, .13]], .24, M.hull, [0, 0, 0], .04); add(g, G.box, M.dark, [.2, .06, .3], [0, .2, -.08]); for (const x of [-1, 1]) { add(g, G.box, M.stripe, [.01, .05, .12], [x * .165, .02, -.18]); for (const z of [-1, 1]) { arm(g, x * .56, z * .4, .07); rotor(g, x * .56, .07, z * .4, .29); } barrel(g, x * .21, -.13, .12, .028, .5); add(g, G.box, M.dark, [.1, .11, .3], [x * .21, -.13, .05]); } sensor(g, eye, .075, -.2, .3); }
-  if (kind === 'stomper') { hull(g, [[-.75, -.05], [-.6, -.27], [.5, -.27], [.8, -.08], [.72, .1], [.3, .3], [-.5, .34], [-.72, .2]], .62, M.hull, [0, 0, 0], .06); for (const x of [-1, 1]) { hull(g, [[-.42, -.18], [.44, -.18], [.58, 0], [.4, .2], [-.4, .2]], .07, M.dark, [x * .42, 0, .02]); add(g, G.box, M.stripe, [.02, .07, .22], [x * .49, .06, -.2]); for (const z of [-.6, .0, .6]) { arm(g, x * .84, z, .1); rotor(g, x * .84, .1, z, .29); } } add(g, G.cyl, M.dark, [.27, .16, .27], [0, .42, 0]); add(g, G.box, M.hull, [.34, .17, .4], [0, .53, .02]); barrel(g, 0, .53, .2, .062, .78); sensor(g, eye, .1, -.36, .5); for (let i = 0; i < 4; i++) add(g, G.box, M.hole, [.36, .02, .04], [0, .405, -.32 - i * .07]); }
-  if (kind === 'boss') { hull(g, [[-1.9, .24], [-1.75, -.02], [-.9, -.42], [.7, -.48], [1.5, -.22], [1.7, 0], [1.3, .26], [.6, .52], [-.6, .56], [-1.2, .34]], .74, M.hull, [0, 0, 0], .1); hull(g, [[.5, .3], [1.32, .22], [1.1, .4], [.62, .56]], .6, M.lens, [0, .03, 0], .05); for (const x of [-1, 1]) { hull(g, [[-.5, -.05], [.4, -.05], [.3, .08], [-.4, .08]], 1.0, M.dark, [x * .9, .1, -.1]); rotor(g, x * 1.55, .2, -.05, .74, -x * .16); add(g, G.cyl, M.hull, [.25, .56, .25], [x * .74, -.34, .3], [Math.PI / 2, 0, 0]); for (let i = 0; i < 6; i++) add(g, G.cyl, M.hole, [.055, .02, .055], [x * .74 + Math.cos(i * 1.047) * .14, -.34 + Math.sin(i * 1.047) * .14, .585], [Math.PI / 2, 0, 0]); add(g, G.box, M.stripe, [.02, .12, .5], [x * .48, .1, -.75]); hull(g, [[-1.95, .2], [-1.55, .2], [-1.7, .8], [-1.95, .84]], .04, M.dark, [x * .34, 0, 0]); } barrel(g, -.1, -.62, .7, .05, .9); barrel(g, .1, -.62, .7, .05, .9); add(g, G.ball, M.dark, [.24, .2, .3], [0, -.58, .7]); sensor(g, eye, .15, -.32, 1.36); }
-  return g;
-}
+/* Drones: drones.js draws them, this flies them */
+export const KINDS = Dr.KINDS;
 export const drones = [], bolts = []; const fx = [];
 const polar = (yaw, pitch, d) => new V(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d);
-export function spawn(kind, wave, yaw) {
-  const K = KINDS[kind], o = model(kind), hp = K.hp * (1 + wave * .05);
-  const d = { kind, o, hp, max: hp, yaw, base: yaw, pitch: kind === 'stomper' ? -.06 : rand(.02, .34), dist: kind === 'boss' ? 16 : rand(12, 16), near: kind === 'boss' ? 9 : rand(5, 8), t: rand(0, 9), next: rand(1.5, K.fire + 1), wind: 0, stun: 0, flash: 0, orbs: [], wave };
-  if (kind === 'boss') for (let i = 0; i < 3; i++) { const s = add(o, G.ball, new T.MeshStandardMaterial({ color: '#0d2233', emissive: '#1277d8', emissiveIntensity: .9, metalness: .6, roughness: .3 }), .22); add(s, G.ring, M.steel, 1.35); add(s, G.box, M.dark, [.5, 3.1, .5]); d.orbs.push({ o: s, hp: 60, a: i * 2.09 }); }
+/** mk 1..4: how far this one has evolved. power: what a courier carries. */
+export function spawn(kind, wave, yaw, mk = 1, power = null) {
+  const K = KINDS[kind], o = Dr.build(kind, power ? 'aid' : mk), hp = K.hp * (1 + wave * .04) * (1 + (mk - 1) * .45) * (power ? 1 / (1 + wave * .04) : 1), low = kind === 'stomper' || kind === 'boss';
+  const pitch = low ? rand(-.02, .1) : kind === 'guardian' ? rand(0, .16) : rand(.05, .36), d = { kind, mk, power, o, hp, max: hp, yaw, base: yaw, pitch, py: pitch, dist: kind === 'boss' ? 20 : rand(14, 18), near: { boss: 9, stomper: 8, guardian: 6.5, striker: 10, courier: 6 }[kind] || rand(5, 8), t: rand(0, 9), next: rand(1.5, K.fire + 1), wind: 0, stun: 0, flash: 0, orbs: [], wave, vy: 0, vp: 0, vd: 0, gy: yaw, gp: pitch, think: rand(.2, 1), burst: 0, gap: 0, bank: 0, nose: 0, open: 0, seen: 1, smoke: 0, life: 14 };
+  if (kind === 'boss') for (let i = 0; i < 3; i++) { const e = Dr.emitter(); e.scale.setScalar(1.35); field.add(e); d.orbs.push({ o: e, hp: 14 + wave * 4, a: i * 2.09 }); }
+  if (power) { const c = Dr.POWERS[power], q = d.sign = Dr.sign(power); q.position.y = .56; o.add(q); o.userData.own.push(...q.userData.own); o.userData.cell.forEach(m => { m.color.set(c); m.emissive?.set(c); }); }
   o.scale.setScalar(.01); field.add(o); drones.push(d); return d;
 }
-export function clearField() { for (const a of [drones, bolts, fx]) { a.forEach(d => d.o.removeFromParent()); a.length = 0; } }
+/** Friendly drone at the player's side. Several can fly together. */
+export const allies = [];
+export function addAlly(sec, power = 1) { const o = Dr.build('scout', 'pal'), side = allies.length % 2 ? 1 : -1; o.position.set(side * 3, 2, -4).applyQuaternion(camera.quaternion); field.add(o); allies.push({ o, left: sec, side, power, t: rand(0, 9), next: .8, v: new V(), aim: new V(0, 0, -1), ring: 0 }); }
+/** Everything drone-like runs at this pace: 1 = normal, less = slow motion */
+let pace = 1; export const setPace = v => pace = v;
+export function clearField() { pace = 1; drones.forEach(d => { d.orbs.forEach(b => b.o.removeFromParent()); Dr.dispose(d.o); }); for (const a of [drones, bolts, fx, allies]) { a.forEach(d => d.o.removeFromParent()); a.length = 0; } }
 
 const fwd = new V(), tmp = new V();
 export const aim = () => camera.getWorldDirection(fwd);
@@ -115,7 +114,7 @@ export function shoot(dmg, assist, area = 0) {
   aim(); let best = null, out = [];
   const seen = (ref, type, p, r) => { const o = off(p, r); if (o < assist * D) { const c = { ref, type, o, d: p.length(), p: p.clone() }; out.push(c); if (!best || c.d < best.d) best = c; } };
   bolts.forEach(b => seen(b, 'bolt', b.o.position, .32));
-  drones.forEach(d => { if (d.dead) return; d.orbs.forEach(s => seen({ d, s }, 'orb', s.o.getWorldPosition(tmp), .36)); seen(d, 'drone', d.o.position, KINDS[d.kind].r); });
+  drones.forEach(d => { if (d.dead) return; d.orbs.forEach(s => seen({ d, s }, 'orb', s.o.position, .34)); seen(d, 'drone', d.o.position, KINDS[d.kind].r); });
   if (!best) return null;
   const take = area ? [...new Set([best, ...out, ...drones.filter(d => !d.dead && d.o.position.distanceTo(best.p) < area).map(d => ({ ref: d, type: 'drone', p: d.o.position.clone() }))])] : [best];
   const done = new Set(), res = { point: best.p, kills: [], hits: 0, bolts: 0, blocked: false };
@@ -124,28 +123,36 @@ export function shoot(dmg, assist, area = 0) {
     if (h.type === 'bolt') { drop(bolts, h.ref); burst(h.p, '#ffb38a', 6, .5); res.bolts++; }
     else if (h.type === 'orb') { h.ref.s.hp -= dmg; res.hits++; burst(h.p, '#7cc8ff', 5, .6); if (h.ref.s.hp <= 0) { h.ref.s.o.removeFromParent(); h.ref.d.orbs.splice(h.ref.d.orbs.indexOf(h.ref.s), 1); burst(h.p, '#7cc8ff', 18, 1.4); } }
     else if (h.ref.orbs.length) { res.blocked = true; burst(h.p, '#ffffff', 4, .5); }
-    else { const crit = area ? 1 : off(h.ref.o.position, KINDS[h.ref.kind].r * .28) < 0 ? 1.5 : 1; h.ref.hp -= dmg * crit; h.ref.flash = .1; res.hits++; res.crit = crit > 1; burst(h.p, '#fff1d6', 4, .5); if (h.ref.hp <= 0) { h.ref.dead = true; res.kills.push(h.ref); explode(h.ref); } }
+    else { const d = h.ref, crit = area ? 1 : off(d.o.position, KINDS[d.kind].r * .28) < 0 ? 1.5 : 1, guarded = d.kind === 'guardian' && d.open < .5 && !area && !d.stun; res.hits++; res.crit = crit > 1 && !guarded; res.guard = guarded; const on = h.p.clone().multiplyScalar(1 - KINDS[d.kind].r * .7 / h.p.length()); spark(on, guarded ? 12 : 7); if (harm(d, dmg * crit * (guarded ? .3 : 1))) res.kills.push(d); }
   }
   return res;
 }
+/** Takes health off a drone. True when that finished it. */
+function harm(d, n) { if (d.dead) return false; d.hp -= n; d.flash = .1; d.think = Math.min(d.think, .05); d.vy += rand(-.25, .25); if (d.hp > 0) return false; d.dead = true; explode(d); return true; }
+/** A blast at a point: hurts every drone in reach and returns those it finished */
+export function blast(p, radius, dmg) { fireball(p, radius * .3); burst(p, '#ffb050', 22, 5); return drones.filter(d => !d.dead && !d.orbs.length && d.o.position.distanceTo(p) < radius).filter(d => harm(d, dmg)); }
 const drop = (list, x) => { x.o.removeFromParent(); const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); };
 export const stunAll = s => drones.forEach(d => { d.stun = s; d.wind = 0; });
-function explode(d) {
-  const p = d.o.position.clone(), k = KINDS[d.kind].r;
-  fireball(p, k); burst(p, '#ffb050', 18, 3 * k + 1.5); burst(p, '#33302c', 12, 2 * k + 1);
-  [...d.o.children].forEach(c => { if (c.isSprite) { c.removeFromParent(); return; } const w = c.getWorldPosition(new V()); c.removeFromParent(); c.position.copy(w); field.add(c); fx.push({ o: c, v: w.clone().sub(p).multiplyScalar(4).add(new V(rand(-1.5, 1.5), rand(1, 4), rand(-1.5, 1.5))), w: rand(-6, 6), life: 1.1, t: 1.1, g: 7, s: c.scale.clone() }); });
-  drop(drones, d);
+function explode(d) {                                                    // a flash and flying parts; what is left of the body falls burning
+  const p = d.o.position.clone(), k = KINDS[d.kind].r, u = d.o.userData, big = d.kind === 'boss' || d.kind === 'stomper'; fireball(p, k); spark(p, 16); burst(p, '#ffb050', 8, 3 * k + 1.5); d.orbs.forEach(b => b.o.removeFromParent()); d.sign?.removeFromParent(); u.halo.visible = false; if (u.cell) u.cell[1].opacity = 0;
+  u.rotors.forEach((r, i) => { if (i > 5) return; const w = r.getWorldPosition(new V()), s = r.children[0].scale.x; r.removeFromParent(); r.children[1].visible = false; r.position.copy(w); field.add(r); fx.push({ o: r, v: w.clone().sub(p).multiplyScalar(5).add(new V(rand(-2, 2), rand(1, 4.5), rand(-2, 2))), w: rand(14, 26) * (i % 2 ? 1 : -1), life: 1.5, t: 1.5, g: 8, s: r.scale.clone(), solid: true }); });
+  for (let i = 0; i < 5 + k * 5; i++) { const o = Dr.debris(d.power ? 'aid' : d.mk); o.scale.setScalar(rand(.6, 1.1) * (.5 + k)); o.position.copy(p); field.add(o); fx.push({ o, v: new V(rand(-1, 1), rand(-.2, 1), rand(-1, 1)).multiplyScalar(3.4 + k * 2), w: rand(-14, 14), life: 1.4, t: 1.4, g: 9, s: o.scale.clone(), solid: true }); }
+  const i = drones.indexOf(d); if (i >= 0) drones.splice(i, 1); Dr.scorch(d.o); fx.push({ o: d.o, wreck: d, v: new V(rand(-.8, .8), rand(0, 1.2), rand(-.6, .6)), spin: new V(rand(-2, 2), rand(-3, 3), rand(-2, 2)).multiplyScalar(big ? .45 : 1), life: big ? 1.9 : 1.3, t: big ? 1.9 : 1.3, g: 7.5, puffAt: 0 });
 }
-const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 30, R = 14 + r() * 18, px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, '#ffffff38'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } return new T.CanvasTexture(c); })();
+const sparkM = new T.MeshBasicMaterial({ color: '#ffd9a0', blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+/** Thin hot streaks, as metal makes when it is hit */
+function spark(p, n) { for (let i = 0; i < n; i++) { const v = new V(rand(-1, 1), rand(-.6, 1.2), rand(-.4, 1)).normalize().multiplyScalar(rand(2, 7)), o = new T.Mesh(G.box, sparkM); o.scale.set(.007, .007, rand(.06, .2)); o.position.copy(p); o.lookAt(p.clone().add(v)); field.add(o); const t = rand(.12, .32); fx.push({ o, v, w: 0, life: t, t, g: 9, s: o.scale.clone() }); } }
+const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = r() * 30, R = 14 + r() * 18, px = 64 + Math.cos(a) * d, py = 64 + Math.sin(a) * d, g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, '#ffffff38'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } x.globalCompositeOperation = 'destination-in'; const e = x.createRadialGradient(64, 64, 26, 64, 64, 63); e.addColorStop(0, '#000'); e.addColorStop(1, '#0000'); x.fillStyle = e; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c); })();
 function puff(p, col, size, life, v, add) { const o = new T.Sprite(new T.SpriteMaterial({ map: puffTex, color: col, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, rotation: Math.random() * 6 })); o.position.copy(p); field.add(o); fx.push({ o, v, life, t: life, puff: size }); }
 function fireball(p, k) { const j = s => new V(rand(-s, s), rand(-s, s), rand(-s, s)); for (let i = 0; i < 5; i++) puff(p.clone().add(j(k * .4)), '#ff9a3a', k * 3.2, .38, j(k), true); puff(p, '#fff1c8', k * 4, .2, new V(), true); for (let i = 0; i < 6; i++) puff(p.clone().add(j(k * .6)), i % 2 ? '#2f2d2b' : '#57534e', k * 3.4, rand(.9, 1.5), j(k * .7).add(new V(0, .8, 0))); }
-export function burst(p, col, n, v) { const m = glow(col); for (let i = 0; i < n; i++) { const o = new T.Mesh(G.box, m), s = rand(.03, .09); o.scale.setScalar(s); o.position.copy(p); field.add(o); fx.push({ o, v: new V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(v * 2.2), w: 4, life: .5, t: .5, g: 2, s: o.scale.clone() }); } }
+const emberM = {}; export function burst(p, col, n, v) {                       // glowing embers
+  const m = emberM[col] ||= new T.SpriteMaterial({ map: Dr.haloTex(), color: col, blending: T.AdditiveBlending, depthWrite: false, transparent: true }); for (let i = 0; i < n; i++) { const o = new T.Sprite(m), s = rand(.05, .15), l = rand(.3, .7); o.scale.setScalar(s); o.position.copy(p); field.add(o); fx.push({ o, v: new V(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(v * 2.2), w: 0, life: l, t: l, g: 3, s: o.scale.clone() }); } }
 const caseM = { brass: new T.MeshStandardMaterial({ color: '#c08f3e', roughness: .35, metalness: 1 }), shell: new T.MeshStandardMaterial({ color: '#8f1d16', roughness: .6 }) };
 export function shot(to, heavy, rocket, last) {                                // tracer, muzzle flash, smoke and an ejected case
   const a = ads > .85 ? new V(0, -.05, -.5).applyQuaternion(camera.quaternion) : muzzlePos(), b = to || aim().clone().multiplyScalar(40), l = a.distanceTo(b);
   const cut = hide && hide.near < l - .5 ? hide.near : 0, dir = b.clone().sub(a).normalize(), life = rocket ? .3 : .07;                    // cut where a person stands, so only the far part goes behind them
   for (const [p, q] of cut ? [[0, cut], [cut, l]] : [[0, l]]) { const o = new T.Group(); add(o, G.cyl, new T.MeshBasicMaterial({ color: rocket ? '#ff9a4a' : '#ffd79a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [rocket ? .05 : .006, q - p, rocket ? .05 : .006]); o.position.copy(a).addScaledVector(dir, (p + q) / 2); o.quaternion.setFromUnitVectors(new V(0, 1, 0), dir); field.add(o); fx.push({ o, life, t: life, beam: true }); }
-  vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.scale.setScalar(heavy ? .34 : .2); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .045; puff(muzzlePos(), '#b9b4ab', .16, .35, aim().clone().multiplyScalar(.6));
+  upHold = .8; vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.scale.setScalar(heavy ? .34 : .2); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .045; puff(muzzlePos(), '#b9b4ab', .16, .35, aim().clone().multiplyScalar(.6));
   if (!rocket && cfg.id !== 'sniper') { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
 }
 /* Team battles: highlight on a person, and the siege tower on its marker. Screen pixels in, everything else is worked out here. */
@@ -170,37 +177,74 @@ export function showTower(d) {
 export const towerAim = () => !!tower?.aimed, towerPoint = () => tower?.aimed ? tower.toWorld(tower.touch) : null;
 const I4 = new T.Matrix4(); function teamStep(dt) { if (hide) hide.step(dt, view); if (bodyFx) bodyFx.step(dt, view); if (tower) { camera.updateMatrixWorld(); tower.step(dt, look.sensor ? I4 : camera.matrixWorld, { o: Z, d: look.sensor ? aim().clone() : new V(0, 0, -1) }); } }
 const Z = new V();
-export function step(dt, live, onStrike) {
-  for (const d of drones) {
-    const K = KINDS[d.kind]; d.t += dt; d.stun = Math.max(0, d.stun - dt); d.flash = Math.max(0, d.flash - dt);
-    const s = Math.min(1, d.o.scale.x + dt * 3);
-    if (!d.stun) { const w = K.spd * (1 + d.wave * .03); d.yaw = d.base + Math.sin(d.t * w * .8) * .34 + Math.sin(d.t * w * 1.7) * .08; if (d.dist > d.near) d.dist -= dt * (.6 + w); }
-    const p = polar(d.yaw, d.pitch + Math.sin(d.t * 1.6) * .035, d.dist); d.o.position.copy(p); d.o.lookAt(Z); if (d.stun) d.o.rotation.z += Math.sin(d.t * 30) * .12;
-    (d.o.userData.rotors || []).forEach((r, i) => r.rotation.y += dt * (i % 2 ? 38 : -38));
-    d.orbs.forEach(b => { b.a += dt * 1.5; b.o.position.set(Math.cos(b.a) * 2.7, Math.sin(b.a) * 1.6, .8); });
-    if (live && !d.stun) {
-      if (d.wind > 0) { d.wind -= dt; if (d.wind <= 0) { const n = d.kind === 'boss' && !d.orbs.length ? 3 : 1; for (let i = 0; i < n; i++) fire(d, (i - (n - 1) / 2) * .9); d.next = K.fire * rand(.8, 1.3) / (1 + d.wave * .025); } }
-      else if ((d.next -= dt) <= 0) d.wind = .65;
-    }
-    d.o.userData.eye.color.set(d.flash ? '#ffffff' : d.wind > 0 ? '#fff0a0' : d.stun ? '#4a4a4a' : '#ff2a1a');
-    d.o.scale.setScalar(s * (d.flash ? 1.07 : 1) * (d.wind > 0 ? 1 + .06 * Math.sin(d.t * 40) : 1)); if (d.flash === 0 && s >= 1 && d.wind <= 0) d.o.scale.setScalar(1);
+export function step(dt, live, onStrike, onAlly) {
+  for (const d of [...drones]) {
+    const K = KINDS[d.kind]; d.t += dt * pace; d.stun = Math.max(0, d.stun - dt); d.flash = Math.max(0, d.flash - dt);
+    fly(d, K, dt * pace, live, onStrike);
   }
-  for (const b of [...bolts]) { b.o.position.addScaledVector(b.v, dt); if (b.o.position.length() < .7) { drop(bolts, b); onStrike(b); } }
+  for (const a of [...allies]) escort(a, dt, live, onAlly);
+  for (const b of [...bolts]) { b.o.position.addScaledVector(b.v, dt * pace); if (b.rocket) { b.v.multiplyScalar(1 + dt * pace * .5); b.o.rotateZ(dt * 6); if ((b.trail -= dt * pace) <= 0) { b.trail = .05; puff(b.o.position.clone(), '#c9c6c0', .3, .7, new V(0, .1, 0)); } } if (b.o.position.length() < .7) { drop(bolts, b); onStrike(b); } }
   for (const f of [...fx]) {
     f.t -= dt; const k = Math.max(0, f.t / f.life);
-    if (f.beam) f.o.children.forEach(c => c.material.opacity = k); else if (f.puff) { f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(f.puff * (.35 + .65 * Math.sqrt(1 - k))); f.o.material.opacity = Math.min(1, k * 1.3); } else { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w * dt; f.o.rotation.y += f.w * dt; f.o.scale.copy(f.s).multiplyScalar(f.solid ? 1 : Math.max(.01, k)); }
-    if (f.t <= 0) { if (f.beam) f.o.children.forEach(c => c.material.dispose()); if (f.puff) f.o.material.dispose(); drop(fx, f); }
+    if (f.wreck) { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.spin.x * dt; f.o.rotation.y += f.spin.y * dt; f.o.rotation.z += f.spin.z * dt; if ((f.puffAt -= dt) <= 0) { f.puffAt = .06; const r = KINDS[f.wreck.kind].r; puff(f.o.position.clone(), '#2a2826', r * 1.7, .9, new V(0, .7, 0)); if (Math.random() > .4) puff(f.o.position.clone(), '#ff8a34', r * 1.1, .22, new V(0, .4, 0), true); } if (f.o.position.y < -1.7 && !f.hit) { f.hit = true; f.t = Math.min(f.t, .12); fireball(f.o.position, KINDS[f.wreck.kind].r * .55); spark(f.o.position, 8); } f.o.scale.setScalar(Math.min(1, f.t / .12)); }
+    else if (f.beam) f.o.children.forEach(c => c.material.opacity = k); else if (f.puff) { f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(f.puff * (.35 + .65 * Math.sqrt(1 - k))); f.o.material.opacity = Math.min(1, k * 1.3); } else { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w * dt; f.o.rotation.y += f.w * dt; f.o.scale.copy(f.s).multiplyScalar(f.solid ? 1 : Math.max(.01, k)); }
+    if (f.t <= 0) { if (f.beam) f.o.children.forEach(c => c.material.dispose()); if (f.puff) f.o.material.dispose(); if (f.wreck) Dr.dispose(f.o); drop(fx, f); }
   }
-  tickSkins(dt); if (rig.visible) handStep(dt); standStep(dt); teamStep(dt);
+  snowStep(dt); tickSkins(dt); if (rig.visible) handStep(dt); standStep(dt); teamStep(dt);
 }
-function fire(d, side) {
-  const o = new T.Group(), big = d.kind === 'stomper' ? 1.7 : 1; add(o, G.ball, glow('#fff3d0'), .055 * big); add(o, G.cyl, new T.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false }), [.075 * big, .7 * big, .075 * big], [0, 0, -.25], [Math.PI / 2, 0, 0]); add(o, G.ball, new T.MeshBasicMaterial({ color: '#ff6a2a', transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false }), .2 * big);
-  o.position.copy(d.o.position); o.position.x += side * Math.cos(d.yaw); o.position.z += side * Math.sin(d.yaw); field.add(o); o.lookAt(Z);
-  bolts.push({ o, v: o.position.clone().negate().normalize().multiplyScalar(4.6 + d.wave * .12), dmg: KINDS[d.kind].dmg, from: d });
+/* How one drone flies: it picks a place to be, leans into the turn, holds against the wind, and attacks from there */
+const gone = d => { d.orbs.forEach(b => b.o.removeFromParent()); drop(drones, d); Dr.dispose(d.o); }, q2 = new T.Quaternion();
+function fly(d, K, q, live, onStrike) {
+  const u = d.o.userData, hurt = 1 - Math.max(0, d.hp) / d.max, hot = 1 + (d.mk - 1) * .16 + d.wave * .012; d.o.scale.setScalar(Math.min(1, d.o.scale.x + q * 2.2));
+  if (!d.stun) {
+    if (d.dive) { d.dive += q; d.vd = -Math.min(13, 2.5 + d.dive * 9); d.yaw += Math.sin(d.t * 9) * .012 * q; d.pitch += (.02 - d.pitch) * q * .9; }
+    else {
+      if ((d.think -= q) <= 0) { d.think = rand(1.1, 3) / hot; const arc = { courier: 1.1, phantom: .75, stomper: .22, boss: .3, guardian: .3 }[d.kind] || .5; d.gy = d.base + rand(-arc, arc); d.gp = Math.max(-.06, d.py + rand(-.09, .11)); }
+      const k = K.agile * hot, c = 1.7 * Math.sqrt(k); d.vy += ((d.gy - d.yaw) * k - d.vy * c) * q; d.vp += ((d.gp - d.pitch) * k - d.vp * c) * q; const m = K.spd * .42; d.vy = Math.max(-m, Math.min(m, d.vy)); d.vp = Math.max(-m * .5, Math.min(m * .5, d.vp)); d.vd += (((d.leave ? 30 : d.near) - d.dist) * .55 - d.vd) * Math.min(1, q * 1.6); d.vd = Math.max(-3.4 * hot, Math.min(4, d.vd));
+      if (d.power && (d.life -= q) <= 0) { d.leave = true; d.gp = .7; if (d.dist > 22) { gone(d); return; } }
+    }
+    d.yaw += d.vy * q; d.pitch += d.vp * q; d.dist += d.vd * q;
+  } else { d.pitch -= q * .012; d.vy *= .96; }
+  const gust = d.stun ? .5 : 1, p = polar(d.yaw + Math.sin(d.t * 1.9) * .006 * gust, d.pitch + (Math.sin(d.t * 1.3) * .009 + Math.sin(d.t * 3.7) * .003) * gust, d.dist); d.o.position.copy(p);
+  if (d.dive && d.dist < 1.1) { fireball(p, .5); spark(p, 12); onStrike({ dmg: K.dmg, from: d, o: d.o, crash: true }); gone(d); return; }
+  const side = d.dive ? 0 : d.vy * d.dist, tilt = (x, y, k) => x + (y - x) * Math.min(1, q * k); d.bank = tilt(d.bank, Math.max(-.5, Math.min(.5, side * (d.kind === 'boss' ? .05 : .13))), 6); d.nose = tilt(d.nose, d.dive ? 0 : Math.max(-.3, Math.min(.34, -d.vd * .1)), 5); d.o.lookAt(d.kind === 'striker' && !d.dive && d.wind <= 0 ? tmp.set(-p.x * .2 + side * 5 * Math.cos(d.yaw), p.y * .7, -p.z * .2 + side * 5 * Math.sin(d.yaw)) : Z);
+  u.body.rotation.set(d.nose + (d.stun ? Math.sin(d.t * 21) * .12 : 0), 0, d.bank + (d.dive ? d.dive * 9 : 0) + (d.stun ? Math.sin(d.t * 27) * .14 : 0) + (hurt > .6 ? Math.sin(d.t * 7) * .06 : 0));
+  u.rotors.forEach((r, i) => { r.rotateY((i % 2 ? 1 : -1) * q * (d.stun ? 9 : 47)); }); if (u.gun) u.gun.rotation.z += q * (d.burst || d.wind > 0 ? 30 : 3);
+  d.orbs.forEach(b => { b.a += q * 1.3; tmp.set(Math.cos(b.a) * 2.9, Math.sin(b.a) * 1.55 + .1, 1.1).applyQuaternion(d.o.quaternion).add(p); b.o.position.copy(tmp); b.o.lookAt(Z); });
+  if (hurt > .45 && (d.smoke -= q) <= 0) { d.smoke = hurt > .75 ? .07 : .15; puff(p.clone().add(tmp.set(rand(-.1, .1), .1, -.1)), hurt > .75 ? '#26241f' : '#77736c', K.r * 1.3, 1, new V(-d.vy * .3, .9, 0)); if (hurt > .75 && Math.random() > .5) spark(p, 1); }
+  if (live && !d.stun && !d.power && !d.dive && d.dist < 13.5) {
+    if (d.burst > 0) { if ((d.gap -= q) <= 0) { d.gap = d.kind === 'stomper' ? .34 : .11; d.burst--; fire(d, d.burst); } }
+    else if (d.wind > 0) { if ((d.wind -= q) <= 0) { if (d.kind === 'striker') d.dive = .01; else d.burst = K.burst + (d.mk > 2 && K.burst > 1 ? 1 : 0) + (d.kind === 'boss' && !d.orbs.length ? 2 : 0); d.next = K.fire * rand(.8, 1.3) / hot; } }
+    else if ((d.next -= q) <= 0) d.wind = d.kind === 'striker' ? .9 : d.kind === 'guardian' ? .95 : .65;
+  }
+  const act = d.wind > 0 || d.burst > 0; if (u.shield) { d.open += ((act || d.stun ? 1 : 0) - d.open) * Math.min(1, q * (act ? 7 : 3)); u.shield.rotation.x = -d.open * 1.45; }
+  if (d.kind === 'phantom') { d.seen += ((act || d.flash || d.stun || d.dist > 13.5 ? 1 : .07) - d.seen) * Math.min(1, q * (act || d.flash ? 9 : 1.6)); u.own.forEach(m => { if (m.transparent && !m.isSpriteMaterial) m.opacity = d.seen; }); }
+  const blink = act ? .55 + .45 * Math.sin(d.t * 38) : 1; u.eye.color.set(d.flash ? '#ffffff' : d.stun ? '#3c4248' : act ? '#fff0a0' : u.colour); u.halo.material.opacity = d.stun ? 0 : (act ? 1 : .5) * blink * Math.min(1, d.seen * 1.2); u.halo.scale.setScalar((act ? 1.9 : 1) * K.r * .55);
+  if (u.cell) u.cell[1].opacity = .4 + .2 * Math.sin(d.t * 5);
 }
+const boltM = { core: glow('#fff6d8'), trail: new T.MeshBasicMaterial({ color: '#ff6a2a', transparent: true, opacity: .8, blending: T.AdditiveBlending, depthWrite: false }), halo: null }, tail = (() => { const g = new T.ConeGeometry(1, 1, 10, 1, true); g.rotateX(-Math.PI / 2); return g; })();
+function fire(d, i) {
+  const z = d.o.userData.muzzles, m = z[i % z.length].clone(), rkt = d.kind === 'stomper' || (d.kind === 'boss' && i % 3 === 2), o = rkt ? Dr.rocket() : new T.Group(); d.o.userData.body.updateWorldMatrix(true, false); m.applyMatrix4(d.o.userData.body.matrixWorld); boltM.halo ||= new T.SpriteMaterial({ map: Dr.haloTex(), color: '#ff7a30', blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .7 });
+  if (!rkt) { add(o, G.ball, boltM.core, [.028, .028, .12]); add(o, tail, boltM.trail, [.034, .034, 1], [0, 0, -.5], [0, Math.PI, 0]); } const h = new T.Sprite(boltM.halo); h.scale.setScalar(rkt ? .5 : .3); if (rkt) h.position.z = -.22; o.add(h);
+  puff(m, '#ffb45a', rkt ? .7 : .34, .09, new V(), true); if (rkt) puff(m, '#b9b5ae', .6, .6, new V(0, .2, 0));
+  o.position.copy(m); field.add(o); const at = new V(rand(-.18, .18), rand(-.14, .14), 0).applyQuaternion(q2.copy(camera.quaternion)); o.lookAt(at); bolts.push({ o, v: at.sub(m).normalize().multiplyScalar((rkt ? 3.6 : 6.4) + d.wave * .1), dmg: KINDS[d.kind].dmg * (rkt && d.kind === 'boss' ? 2 : 1), from: d, rocket: rkt, trail: 0 });
+  shots.push({ rkt, x: pan(m) });
+}
+/* A friendly drone keeps its place beside the player's view and shoots at whatever is nearest */
+function escort(a, dt, live, onAlly) {
+  a.t += dt; a.left -= dt; a.next -= dt; const u = a.o.userData, leave = a.left < 0, t = tmp.set(a.side * (camera.aspect > 1 ? 1.15 : .62), .52 + Math.sin(a.t * 1.7) * .05, -2.6).applyQuaternion(camera.quaternion).clone(); if (leave) t.set(a.side * 6, 7, -9);
+  a.v.addScaledVector(t.sub(a.o.position), dt * (leave ? 2 : 16)).multiplyScalar(Math.exp(-dt * 5)); a.o.position.addScaledVector(a.v, dt); if (a.left < -2.5) { drop(allies, a); Dr.dispose(a.o); return; }
+  let foe = null; if (!leave) for (const d of drones) if (!d.dead && !d.power && !d.orbs.length && d.dist < 15 && (!foe || d.dist < foe.dist)) foe = d; const look = foe ? foe.o.position : tmp.set(0, 0, -20).applyQuaternion(camera.quaternion); a.aim.lerp(look, Math.min(1, dt * 6)); a.o.lookAt(a.aim);
+  u.body.rotation.set(.08 + (leave ? -.3 : 0), 0, Math.max(-.4, Math.min(.4, -a.v.dot(tmp.set(1, 0, 0).applyQuaternion(camera.quaternion)) * .25))); u.rotors.forEach((r, i) => r.rotateY((i % 2 ? 1 : -1) * dt * 47)); a.o.scale.setScalar(.62);
+  if (live && foe && a.next <= 0) { a.next = .2 + (++a.ring % 4 ? 0 : .55); const m = u.muzzles[0].clone(); u.body.updateWorldMatrix(true, false); m.applyMatrix4(u.body.matrixWorld); const hit = foe.o.position.clone().add(new V(rand(-.2, .2), rand(-.15, .15), 0)); tracer(m, hit, '#8fd0ff', .008, .06); puff(m, '#bfe2ff', .2, .06, new V(), true); spark(hit, 3); const open = foe.kind !== 'guardian' || foe.open > .5; onAlly?.({ x: pan(m), kill: harm(foe, 7 * a.power * (open ? 1 : .4)) ? foe : null }); }
+}
+function tracer(a, b, col, w, life) { const l = a.distanceTo(b), o = new T.Group(); add(o, G.cyl, new T.MeshBasicMaterial({ color: col, transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [w, l, w]); o.position.copy(a).add(b).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new V(0, 1, 0), b.clone().sub(a).normalize()); field.add(o); fx.push({ o, life, t: life, beam: true }); }
+/* What the sound needs: shots fired since the last look, and the nearest rotors. pan: -1 left .. 1 right of the player's view */
+const shots = [], right = new V(), pan = p => Math.max(-1, Math.min(1, right.set(1, 0, 0).applyQuaternion(camera.quaternion).dot(p) / Math.max(.5, p.length())));
+export function sounds() { const s = shots.splice(0), hum = [...drones.map(d => ({ id: d, x: pan(d.o.position), d: d.dist, k: d.kind, dive: !!d.dive, v: d.vd, off: d.stun > 0 })), ...allies.map(a => ({ id: a, x: pan(a.o.position), d: 5, k: 'scout', v: 0 }))].sort((a, b) => a.d - b.d); return { shots: s, hum: hum.slice(0, 4) }; }
 // Where threats are when they are off screen: angle for the edge arrows (0 = up, clockwise).
 export function threats() {
-  return drones.map(d => { tmp.copy(d.o.position).applyMatrix4(camera.matrixWorldInverse); const p = tmp.clone(); const n = p.clone().applyMatrix4(camera.projectionMatrix); const vis = p.z < 0 && Math.abs(n.x) < .92 && Math.abs(n.y) < .92; return vis || d.dead ? null : { a: Math.atan2(p.x, p.y), hot: d.wind > 0 }; }).filter(Boolean);
+  return drones.map(d => { tmp.copy(d.o.position).applyMatrix4(camera.matrixWorldInverse); const p = tmp.clone(); const n = p.clone().applyMatrix4(camera.projectionMatrix); const vis = p.z < 0 && Math.abs(n.x) < .92 && Math.abs(n.y) < .92; return vis || d.dead ? null : { a: Math.atan2(p.x, p.y), hot: d.wind > 0 || !!d.dive, power: d.power && Dr.POWERS[d.power] }; }).filter(Boolean);
 }
 export const render = () => renderer.render(scene, camera);
 
@@ -215,7 +259,9 @@ export function orient(alpha, beta, gamma, screen) {
 export function drag(dx, dy) { if (look.sensor) return; const k = .0042 / zoom; look.yaw += dx * k; look.pitch = Math.max(-1.1, Math.min(1.2, look.pitch + dy * k)); applyDrag(); }
 export function applyDrag() { if (!look.sensor) { e.set(look.pitch, look.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(e); } }
 // Bearing and distance of every drone, for the radar.
-export const blips = () => { const f = aim(), y = Math.atan2(f.x, -f.z); return drones.map(d => ({ a: d.yaw - y, d: d.dist, big: d.kind === 'boss' || d.kind === 'stomper' })); };
+export const blips = () => { const f = aim(), y = Math.atan2(f.x, -f.z); return drones.map(d => ({ a: d.yaw - y, d: d.dist, big: d.kind === 'boss' || d.kind === 'stomper', power: d.power && Dr.POWERS[d.power], ghost: d.kind === 'phantom' && d.seen < .4 })); };
+/** Where the player looks, as a compass angle in the drones' space */
+export const heading = () => { const f = aim(); return Math.atan2(f.x, -f.z); };
 export const onTarget = s => { aim(); return drones.some(d => off(d.o.position, KINDS[d.kind].r) < s * .3 * D); };
 export const vmRef = () => vm;
 // Impact shake moves the camera picture and the 3D layer together, so virtual objects stay locked to the real scene.

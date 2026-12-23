@@ -1,10 +1,12 @@
 import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js';
-import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, GADGETS, MODES, HP, SHIELD_MS } from './rules.js';
+import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS } from './rules.js'; import { POWERS, ICONS } from './drones.js';
 import { U, el, btn, grip, ico, fill, medal, stage, toast, dismiss } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
 import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, music, unlock, snd, buzz } from './audio.js';
 const $ = id => document.getElementById(id), hooks = window.claude, preview = !!hooks || (window.top !== window && !window.Capacitor);
 const ICON = { shield: 'M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z', ammo: 'M6 12c0-4 1-6 3-8 2 2 3 4 3 8v12H6zM13 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM20 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM5 27h22', flash: 'M18 2L7 18h8l-2 12 12-17h-8z', medkit: 'M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z', rocket: 'M16 2c6 5 7 12 5 19H11C9 14 10 7 16 2zM11 17l-5 7 6-1M21 17l5 7-6-1M14 25l2 5 2-5' };
 const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${ICON[g]}"/></svg>`;
+
+const holiday = E.holidayOn(E.dayOf(Date.now() + 108e5));               // hats, snow and carols, 15 December to 7 January; Baghdad time
 
 /* Saved on the phone */
 const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'last', battle: 'tdm', tips: [], clips: false };
@@ -29,7 +31,7 @@ function show(s) {
   W.showBlaster(s === 'hud'); W.showDisplay(['home', 'gear', 'friends'].includes(s) || (s === 'over' && earned)); if (s !== 'hud') { $('scope').hidden = true; } draw();
 }
 function draw() {                                                     // fill the open screen from the profile
-  playerBar(); if (screen === 'home' || screen === 'friends') { stage(primary(), skinOf(primary())); $('gunTag').replaceChildren(el('b', '', t(primary())), el('span', '', t(primary() + '_d'))); }
+  playerBar(); if (holiday && screen === 'home' && !acct.profile.skins.includes('noel') && !draw.told) { draw.told = 1; setTimeout(() => screen === 'home' && toast(t('xmas') + ' ' + t('gift_earn')), 1400); } if (screen === 'home' || screen === 'friends') { stage(primary(), skinOf(primary())); $('gunTag').replaceChildren(el('b', '', t(primary())), el('span', '', t(primary() + '_d'))); }
   if (screen === 'gear') { $('barT').textContent = t('armory'); armory(); } if (screen === 'store') { $('barT').textContent = t('store'); store(); } if (screen === 'career') { $('barT').textContent = t('career'); career(); } if (screen === 'marker') { $('barT').textContent = t('marker'); Room.marker($('markIn')); } if (screen === 'account') { $('barT').textContent = t('account'); Account.draw(); } if (screen === 'social') { $('barT').textContent = t('social'); Social.draw(); } $('barLp').hidden = ['marker', 'account', 'social'].includes(screen); $('bSocial').hidden = !acct.social?.available;
 }
 function texts() {
@@ -72,7 +74,7 @@ let G = null, now = 0, held = false, zoomed = false, last = performance.now(), m
 // The local player's weapon numbers, upgrades included. Kept for the length of a match.
 const spec = k => G ? G.spec[k] ||= E.tuned(acct.profile, k) : E.tuned(acct.profile, k);
 const arm = (k, quick) => { W.equip(k, skinOf(k), quick); W.setRecoil(spec(k).recoil); };
-const reset = kind => { const main = primary(), g = { kind, hp: HP, res: null, cur: main, main, spec: {}, mag: { [main]: E.tuned(acct.profile, main).mag, [SIDEARM]: E.tuned(acct.profile, SIDEARM).mag }, heads: 0, bosses: 0, used: 0, t0: now, sent: false, reloadEnd: 0, readyAt: 0, bloom: 0, shotAt: -9e9, cd: {}, shield: 0, free: 0, hurt: 0, score: 0, shots: 0, hits: 0, kills: 0, wave: 0, combo: 0, comboEnd: 0, rest: 0, queue: [], live: false, paused: false, done: false }; drawGads(); setZoom(false); G = null; arm(main); $('card').hidden = false; $('cardG').src = thumb(main); $('white').style.opacity = 0; $('feed').replaceChildren(); $('arrows').replaceChildren(); held = false; return g; };
+const reset = kind => { const main = primary(), g = { kind, hp: HP, res: null, cur: main, main, spec: {}, mag: { [main]: E.tuned(acct.profile, main).mag, [SIDEARM]: E.tuned(acct.profile, SIDEARM).mag }, heads: 0, bosses: 0, used: 0, t0: now, sent: false, reloadEnd: 0, readyAt: 0, bloom: 0, shotAt: -9e9, cd: {}, shield: 0, free: 0, hurt: 0, score: 0, shots: 0, hits: 0, kills: 0, wave: 0, combo: 0, comboEnd: 0, rest: 0, queue: [], tier: 1, heat: 0, threat: 1, met: { scout: 1 }, loan: null, slow: 0, allyMax: 1, live: false, paused: false, done: false }; drawGads(); setZoom(false); G = null; arm(main); $('card').hidden = false; $('cardG').src = thumb(main); $('white').style.opacity = 0; $('feed').replaceChildren(); $('arrows').replaceChildren(); held = false; return g; };
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 function msg(big, small = '', ms = 1500) { const m = $('msg'); m.textContent = big; if (small) { const s = document.createElement('small'); s.textContent = small; m.append(s); } msgEnd = now + ms; m.dir = document.documentElement.dir; if (ms > 400 && !still.matches) m.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.2,1.5,.4,1)' }); }
 const mark = (c = '#fff') => { $('hm').style.stroke = c; $('hm').classList.add('show'); setTimeout(() => $('hm').classList.remove('show'), 110); };
@@ -80,17 +82,21 @@ const zoomOf = () => zoomed ? spec(G?.cur || primary()).zoom : 1;
 function setZoom(z) { zoomed = z; const k = zoomOf(); W.setZoom(k); W.setAds(z); $('cam').style.setProperty('--z', k); $('aimB').classList.toggle('down', z); }
 let gadBtns = {}; function drawGads() { gadBtns = {}; $('gbar').replaceChildren(...S.gads.map(g => { const b = document.createElement('button'); b.className = 'gb'; b.id = 'g_' + g; gadBtns[g] = b; b.ariaLabel = t(g); b.innerHTML = icon(g) + '<u></u>'; b.onpointerdown = e => { e.preventDefault(); useGadget(g); }; return b; })); }
 
-function reload() { if (!G || G.reloadEnd || G.mag[G.cur] >= spec(G.cur).mag || !Battle.canReload(G)) return; const ms = spec(G.cur).reload; G.reloadEnd = now + ms; W.startReload(ms, spec(G.cur).mag - G.mag[G.cur]); sfx.reload(ms); }
-function swap() { if (!G || G.done || G.paused || scan) return; G.cur = G.cur === SIDEARM ? G.main : SIDEARM; G.reloadEnd = 0; G.readyAt = now + 380; setZoom(false); arm(G.cur); $('cardG').src = thumb(G.cur); sfx.swap(); }
+function reload() { if (G?.loan && G.cur === G.loan.id && !G.reloadEnd) { if (G.loan.mags < 1) { if (G.mag[G.cur] <= 0) endLoan(); return; } if (G.mag[G.cur] < spec(G.cur).mag) G.loan.mags--; }
+  if (!G || G.reloadEnd || G.mag[G.cur] >= spec(G.cur).mag || !Battle.canReload(G)) return; const ms = spec(G.cur).reload; G.reloadEnd = now + ms; W.startReload(ms, spec(G.cur).mag - G.mag[G.cur]); sfx.reload(ms); }
+// What the player can hold right now: a weapon on loan, their own, and the pistol
+const rack = () => [...new Set([G.loan?.id, G.main, SIDEARM].filter(Boolean))];
+function hold(k) { G.cur = k; G.reloadEnd = 0; G.readyAt = now + 380; setZoom(false); arm(k); $('cardG').src = thumb(k); sfx.swap(); }
+function swap() { if (!G || G.done || G.paused || scan) return; const l = rack(); if (l.length < 2) { sfx.empty(); Tips.tip('onegun'); return; } hold(l[(l.indexOf(G.cur) + 1) % l.length]); }
 const points = n => { const p = $('pts'); p.textContent = '+' + n; p.classList.add('show'); clearTimeout(points.t); points.t = setTimeout(() => p.classList.remove('show'), 500); };
 function trigger() {
   if (!G || G.paused || G.done || !G.live || scan || G.reloadEnd || now < G.readyAt) return; const w = spec(G.cur);
-  if (now - G.shotAt < w.cd) return;
+  const tier = G.kind === 'solo' ? G.tier - 1 : 0; if (now - G.shotAt < w.cd / (1 + tier * .13)) return;
   if (G.kind === 'tag' && !mine()?.alive) return;
   if (G.mag[G.cur] <= 0) { sfx.empty(); reload(); return; }
   G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1 }[G.cur]); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
   const heavy = G.cur === 'shotgun' || G.cur === 'sniper';
-  if (G.kind === 'solo') { const r = W.shoot(w.dmg, zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4), G.cur === 'shotgun' ? 1.2 : 0); W.shot(r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
+  if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4), G.cur === 'shotgun' ? 1.2 : 0); W.shot(r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
   else { const tw = Battle.towerAim(), attack = tw && mine().team === st.siege?.attackers; W.shot(tw ? W.towerPoint?.() : null, heavy, false, G.mag[G.cur] <= 0); if (tag('hit', attack) === null && attack) room.send({ t: 'towerhit', side: G.cur === SIDEARM }); }
   if (G.mag[G.cur] <= 0) setTimeout(() => G && G.mag[G.cur] <= 0 && reload(), 260);
 }
@@ -98,7 +104,37 @@ function struck(r) {
   if (!r) { G.combo = 0; return; }
   if (r.blocked) { msg('', t('boss'), 900); return; }
   G.hits++; mark(r.crit ? '#ffd23f' : undefined); sfx.hit(); G.score += r.bolts * 25;
-  for (const d of r.kills) { G.combo = now < G.comboEnd ? Math.min(5, G.combo + 1) : 1; G.comboEnd = now + 3500; G.kills++; if (r.crit) G.heads++; if (d.kind === 'boss') G.bosses++; G.score += Math.round(W.KINDS[d.kind].pts * (1 + (G.combo - 1) * .25)); points(Math.round(W.KINDS[d.kind].pts * (1 + (G.combo - 1) * .25))); sfx.boom(); buzz(25); mark('#ff3b28'); hitStop = d.kind === 'boss' ? .16 : .06; W.shake(d.kind === 'scout' ? .25 : d.kind === 'boss' ? 1 : .45); if (G.combo > 1) msg(t('multi', G.combo), '', 900); }
+  if (r.guard) sfx.clang(); for (const d of r.kills) downed(d, r.crit);
+}
+/** A drone is finished, by the player or by a friendly one. Every kill raises the heat, and heat raises the threat. */
+const HEAT = [0, 5, 13, 24, 38, 56, 78, 104, 136, 175];
+function downed(d, crit, mine = true) {
+  G.combo = now < G.comboEnd ? Math.min(5, G.combo + 1) : 1; G.comboEnd = now + 3500; G.kills++; if (crit) G.heads++; if (d.kind === 'boss') G.bosses++; const pts = Math.round(W.KINDS[d.kind].pts * (1 + (d.mk - 1) * .25) * (1 + (G.combo - 1) * .25)); G.score += pts; if (mine) points(pts);
+  sfx.blast(W.KINDS[d.kind].r); buzz(25); if (mine) { mark('#ff3b28'); hitStop = d.kind === 'boss' ? .16 : .05; } W.shake(d.kind === 'boss' ? 1 : d.kind === 'stomper' ? .6 : .28); if (G.combo > 1 && !d.power) msg(t('multi', G.combo), '', 900); if (d.power) { power(d.power, d.o.position.clone()); return; }
+  G.heat += { stomper: 3, phantom: 2, guardian: 2, boss: 7 }[d.kind] || 1; const lv = HEAT.filter(x => G.heat >= x).length; if (lv > G.threat) { G.threat = lv; msg(t('threat', lv), t('threat_up'), 2000); sfx.alarm(); }
+}
+/* Powers: dropped by courier drones */
+function power(k, at) {
+  G.used++; sfx.power(k === 'emp' ? 'emp' : 'power'); buzz(45); white(.28); let text = t('pw_' + k, 1), small = '';
+  if (k === 'heal') G.hp = HP;
+  if (k === 'upgrade') { if (G.tier < 5) { G.tier++; text = t('pw_upgrade', G.tier); } else { G.free = now + 10000; text = t('pw_free'); } G.mag[G.cur] = spec(G.cur).mag; G.reloadEnd = 0; arm(G.cur, true); }
+  if (k === 'ally') { G.allyMax = 26; W.addAlly(26, 1 + G.threat * .12); }
+  if (k === 'loan') { const l = PRIMARY.filter(x => x !== G.main && x !== G.loan?.id), fresh = l.filter(x => !acct.profile.weapons.includes(x)), pool = fresh.length ? fresh : l, id = pool[Math.floor(Math.random() * pool.length)]; G.loan = { id, mags: 2 }; G.mag[id] = spec(id).mag; hold(id); text = t('pw_loan', t(id)); small = t(id + '_d'); }
+  if (k === 'emp') W.stunAll(5.5);
+  if (k === 'bomb') { W.shake(.9); setTimeout(() => { if (G?.kind === 'solo' && !G.done) for (const d of W.blast(at, 8, 150)) downed(d, false, false); }, 90); }
+  if (holiday) sfx.jingle(); if (k === 'shield') G.shield = now + 9000;
+  if (k === 'slow') { G.slow = now + 8000; W.setPace(.34); }
+  msg(text, small, 1900);
+}
+function endLoan() { G.loan = null; hold(G.main); msg('', t('loan_end', t(G.main)), 1500); }
+/** What is worth most to the player right now comes more often */
+function pickPower() { const w = { heal: Math.max(0, (92 - G.hp) / 11), upgrade: G.tier < 5 ? 3 : 1.2, ally: W.allies.length > 1 ? 0 : 2.6, loan: G.loan ? 0 : 2, emp: 1.4, bomb: 1.6, shield: 1.2, slow: 1.3 }; if (G.last) w[G.last] *= .15; let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((r -= w[k]) <= 0) return G.last = k; return G.last = 'upgrade'; }
+/* The row of active powers under the radar */
+const chips = new Map(); function drawPowers() {
+  const a = W.allies.reduce((m, x) => Math.max(m, x.left), 0), L = [G.tier > 1 && ['upgrade', 1, G.tier], G.free > now && ['upgrade2', (G.free - now) / 10000, '∞'], a > 0 && ['ally', a / G.allyMax, W.allies.length > 1 ? W.allies.length : ''], G.loan && ['loan', 1, G.loan.mags], G.shield > now && ['shield', Math.min(1, (G.shield - now) / 9000), ''], G.slow > now && ['slow', (G.slow - now) / 8000, '']].filter(Boolean), seen = new Set();
+  for (const [k, f, n] of L) { seen.add(k); let c = chips.get(k); const id = k.replace('2', ''); if (!c) { c = el('span', 'pw'); c.innerHTML = `<svg viewBox="0 0 32 32" fill="currentColor"><path d="${ICONS[id]}"/></svg><b></b><u></u>`; c.style.color = POWERS[id]; chips.set(k, c); $('pows').append(c); } if (c.n !== n) { c.n = n; c.children[1].textContent = n; } c.lastChild.style.transform = `scaleX(${f.toFixed(3)})`; }
+  for (const [k, c] of chips) if (!seen.has(k)) { c.remove(); chips.delete(k); }
+  const lo = HEAT[G.threat - 1], hi = HEAT[G.threat]; txt('thT', t('threat', G.threat)); $('thB').style.transform = `scaleX(${hi ? (G.heat - lo) / (hi - lo) : 1})`; $('threat').dataset.hot = G.threat > 6 ? 2 : G.threat > 3 ? 1 : 0;
 }
 function target() {                                                   // who is under the crosshair right now
   const b = Vis.vision.last; if (!b || !b.zone || performance.now() - b.t > Math.min(1000, Math.max(400, Vis.vision.ms * 2.5))) return null;
@@ -134,33 +170,42 @@ async function solo() {
 }
 // Drones pass behind real people once the detector has loaded. It loads quietly: the run does not wait for it, and a phone that cannot run it plays as before.
 async function hideBehind(g) { try { await Vis.loadCrowd(); } catch (e) { console.warn(e); return; } if (G === g && !g.done) Battle.lookout(true); }
+// A wave is bought from a budget: which drones it can afford depends on the wave, and which exist depends on the threat the player has earned.
+const mkOf = k => Math.max(1, Math.min(4, 1 + Math.floor((G.threat - W.KINDS[k].from) / 2)));
 function nextWave() {
-  const n = ++G.wave; G.queue = []; const q = (k, c) => { for (let i = 0; i < c; i++) G.queue.push(k); };
-  if (n % 5 === 0) { q('boss', 1); q('scout', Math.floor(n / 2.5)); sfx.boss(); msg(t('wave', n), t('boss'), 2600); }
-  else { q('scout', Math.min(8, 2 + n)); q('gunner', Math.min(5, Math.floor(n / 2))); q('stomper', Math.min(3, Math.floor(n / 4))); if (n > 5) G.queue.sort(() => Math.random() - .5); sfx.wave(); msg(t('wave', n), n > 1 ? t('cleared') : '', 1800); }
+  const n = ++G.wave, K = W.KINDS, open = ['scout', 'striker', 'gunner', 'guardian', 'phantom', 'stomper'].filter(k => K[k].from <= G.threat), cap = { guardian: 1 + n / 7, stomper: 1 + n / 8, phantom: 1 + n / 7, striker: 2 + n / 4 }, had = {}; G.queue = []; let left = Math.min(17, 2.2 + n * 1.25);
+  if (n % 5 === 0) { G.queue.push({ k: 'boss', mk: Math.min(4, Math.max(1, Math.floor(n / 5) - 1 + Math.floor(G.threat / 4))) }); left *= .4; sfx.boss(); msg(t('wave', n), t('boss'), 2600); } else { sfx.wave(); msg(t('wave', n), n > 1 ? t('cleared') : '', 1800); }
+  while (left >= 1) { const can = open.filter(k => K[k].cost <= left && (had[k] || 0) < (cap[k] || 99)), w = can.map(k => .55 + K[k].from * .3); let r = Math.random() * w.reduce((a, b) => a + b, 0), k = can.find((_, i) => (r -= w[i]) <= 0) || 'scout'; had[k] = (had[k] || 0) + 1; left -= K[k].cost; G.queue.push({ k }); }
+  for (let i = 0, c = n < 2 ? 0 : n % 5 === 0 || (n > 5 && Math.random() > .45) ? 2 : 1; i < c; i++) G.queue.splice(1 + Math.floor(Math.random() * G.queue.length), 0, { k: 'courier' });
   G.next = now + 1200;
 }
 function soloStep(dt) {
-  if (G.queue.length && now > G.next && W.drones.length < 7) {
-    const arc = Math.min(Math.PI, .6 + G.wave * .22), k = G.queue.shift(); W.spawn(k, G.wave, (k === 'boss' ? 0 : (Math.random() * 2 - 1) * arc)); G.next = now + 700;
+  const foes = W.drones.reduce((n, d) => n + !d.power, 0);
+  if (G.queue.length && now > G.next && foes < Math.min(7, 4 + G.wave * .4)) {
+    const q = G.queue.shift(), k = q.k, arc = Math.min(Math.PI, .6 + G.wave * .2), side = Math.random() * 2 - 1; G.next = now + (k === 'courier' ? 300 : 750);
+    if (k === 'courier') { W.spawn(k, G.wave, W.heading() + side * .55, 1, pickPower()); Tips.tip('courier'); }
+    else { W.spawn(k, G.wave, k === 'boss' ? 0 : side * arc, q.mk || mkOf(k)); if (!G.met[k] && k !== 'boss') { G.met[k] = 1; msg('', t('new_d', t('d_' + k)), 2200); if (k === 'striker' || k === 'guardian') Tips.tip(k); } }
   }
+  if (G.slow && now > G.slow) { G.slow = 0; W.setPace(1); }
   W.step(dt, true, b => {
-    if (G.done) return;
+    if (b.crash) { sfx.blast(.5); W.shake(.5); } if (G.done) return;
     if (now < G.shield) { sfx.dodge(); return; }
     if (performance.now() - dodgeAt < 450 && now - dodgeUsed > 1400) { dodgeUsed = now; G.score += 50; sfx.dodge(); msg(t('dodged'), '+50', 700); return; }
-    G.hp = Math.max(0, G.hp - b.dmg); G.hurt = 1; G.combo = 0; sfx.hurt(); buzz(90); W.shake(.55); if (!G.hp) soloEnd();
-  });
-  if (!G.queue.length && !W.drones.length && !G.done) { if (!G.rest) G.rest = now + 1300; else if (now > G.rest) { G.rest = 0; G.hp = Math.min(HP, G.hp + 30); nextWave(); } }
+    G.hp = Math.max(0, G.hp - b.dmg); G.hurt = Math.min(1, .45 + b.dmg / 30); G.combo = 0; sfx.hurt(); buzz(90); W.shake(Math.min(.8, .2 + b.dmg / 30)); if (!G.hp) soloEnd();
+  }, a => { sfx.allyShot(a.x); if (a.kill && !G.done) downed(a.kill, false, false); });
+  sfx.air(W.sounds());
+  if (!G.queue.length && !foes && !G.done) { if (!G.rest) G.rest = now + 1500; else if (now > G.rest) { G.rest = 0; G.hp = Math.min(HP, G.hp + 25); nextWave(); } } else G.rest = 0;
   const th = W.threats(), box = $('arrows'); while (box.children.length < th.length) box.append(document.createElement('i')); while (box.children.length > th.length) box.lastChild.remove();
-  th.forEach((a, i) => { box.children[i].style.transform = `rotate(${a.a}rad)`; box.children[i].className = a.hot ? 'hot' : ''; });
+  th.forEach((a, i) => { const c = box.children[i]; c.style.transform = `rotate(${a.a}rad)`; c.className = a.hot ? 'hot' : ''; c.style.setProperty('--c', a.power || ''); }); drawPowers();
 }
 const acc = () => Math.min(100, Math.round(G.hits / Math.max(1, G.shots) * 100)) + '%', soloCells = () => [[t('score'), num(G.score)], [t('waves'), G.wave], [t('acc'), acc()]];
+const hush = () => { sfx.air(null); W.setPace(1); chips.forEach(c => c.remove()); chips.clear(); };
 function soloEnd() {
-  G.done = true; Battle.lookout(false); sfx.lose(); held = false; const g = G, best = G.score > acct.profile.stats.bestScore, pay = report(true);
+  G.done = true; hush(); Battle.lookout(false); sfx.lose(); held = false; const g = G, best = G.score > acct.profile.stats.bestScore, pay = report(true);
   setTimeout(() => { if (G !== g) return; const cells = soloCells(); W.clearField(); results(t('over'), best ? t('newbest') : '', cells, t('again'), solo, [], pay); }, 900);
 }
 function endRun() {                                                   // leaving a run early still pays for what was done
-  const g = G; g.done = true; Battle.lookout(false); const pay = report(true); if (now - g.t0 < 10000) { quit(); return; } const cells = soloCells(); W.clearField(); results(t('runover'), '', cells, t('again'), solo, [], pay);
+  const g = G; g.done = true; hush(); Battle.lookout(false); const pay = report(true); if (now - g.t0 < 10000) { quit(); return; } const cells = soloCells(); W.clearField(); results(t('runover'), '', cells, t('again'), solo, [], pay);
 }
 /** Hands the match to the account, once. Resolves to { before, r } for the rewards, or null when it could not be saved. */
 function report(solo, won = false, kills = G.kills) {
@@ -174,7 +219,7 @@ function results(title, sub, cells, label, fn, rows = [], pay = null) {
   $('ovT').textContent = title + (sub ? ' · ' + sub : ''); $('ovR').replaceChildren(...cells.map(([k, v]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v; d.append(b, k); return d; }));
   $('ovL').replaceChildren(...rows); $('ovA').textContent = label; $('ovA').hidden = !label; $('ovA').onclick = () => { sfx.click(); fn(); }; show('over'); $('over').scrollTop = 0; setZoom(false); if (pay) Clips.panel();
 }
-function quit() { stopRewards(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
+function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
 
 /* Range and matches share the player detector */
 async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd().catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
@@ -273,9 +318,9 @@ function radar() {
   const on = G.kind === 'solo'; $('radar').hidden = !on; if (!on) return; const c = $('radar').getContext('2d'), P = Math.PI; c.clearRect(0, 0, 208, 208); c.save(); c.translate(104, 104);
   c.fillStyle = '#0d0f10b8'; c.beginPath(); c.arc(0, 0, 100, 0, 7); c.fill(); c.strokeStyle = '#ffffff30'; c.lineWidth = 2; for (const r of [34, 67, 100]) { c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
   c.fillStyle = '#ffffff24'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 100, -P / 2 - .5, -P / 2 + .5); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.fill();
-  c.fillStyle = '#ff3b28'; for (const b of W.blips()) { const r = Math.min(92, b.d * 5.6); c.beginPath(); c.arc(Math.sin(b.a) * r, -Math.cos(b.a) * r, b.big ? 11 : 7, 0, 7); c.fill(); } c.restore();
+  for (const b of W.blips()) { if (b.ghost) continue; c.fillStyle = b.power || '#ff3b28'; const r = Math.min(92, b.d * 5.6); c.beginPath(); c.arc(Math.sin(b.a) * r, -Math.cos(b.a) * r, b.big ? 11 : 7, 0, 7); c.fill(); } c.restore();
 }
-function pause(on) { if (!G || G.done || G.kind === 'tag' || G.paused === on) return; G.paused = on; held = false; if (on) results(t('paused'), '', [], t('resume'), () => { show('hud'); pause(false); }); }
+function pause(on) { if (!G || G.done || G.kind === 'tag' || G.paused === on) return; G.paused = on; held = false; if (on) sfx.air(null); if (on) results(t('paused'), '', [], t('resume'), () => { show('hud'); pause(false); }); }
 $('pause').onclick = () => { sfx.click(); if (scan) { scan = null; G = null; msgEnd = 0; show('lobby'); } else if (G?.kind === 'range') quit(); else if (G?.kind === 'tag') { if (G.leave > now) quit(); else { G.leave = now + 2500; msg(t('leave_q'), '', 2400); } } else pause(true); };
 
 let heads = {};                                                       // who was in the lobby a moment ago, for the coming and going sounds
@@ -320,7 +365,7 @@ document.addEventListener('visibilitychange', async () => { if (document.hidden)
 
 const people = { get G() { return G; }, get st() { return st; }, get stAt() { return stAt; }, get room() { return room; }, get now() { return now; }, S, save, mine: () => mine(), spec, target, msg, mark, points, txt, zoom: zoomOf, camOn: () => cam.on, busy: () => !!(G?.done || scan), released: () => { held = false; setZoom(false); },
   teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
-snd.on = S.snd; music.boot(S.music); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
+snd.on = S.snd; if (holiday) { W.festive(); document.body.classList.add('xmas'); } music.boot(S.music, holiday); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
 const j = new URLSearchParams(location.search).get('join'); if (j && !preview) { friends('joinroom'); $('code').value = j.slice(0, 4).toUpperCase(); }
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !preview && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => { });

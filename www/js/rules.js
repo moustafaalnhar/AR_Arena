@@ -7,7 +7,7 @@ export const WEAPONS = {
   sniper:  { dmg: 75, cd: 1400, mag: 5,  reload: 2900, auto: false, spread: .9,  zoom: 4.5 },
   pistol:  { dmg: 22, cd: 230,  mag: 12, reload: 1200, auto: false, spread: 1.6, zoom: 1.4 },
 };
-export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper'], SIDEARM = 'pistol';
+export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
 export const GADGETS = {
   shield:  { cd: 20000 }, ammo: { cd: 18000 }, flash: { cd: 25000 },
   medkit:  { cd: 30000 }, rocket:  { cd: 30000 },
@@ -69,7 +69,7 @@ export function addPlayer(m, id, name, weapon = 'rifle', medal = null) {
   if (m.players[id]) return true;
   const waiting = m.phase !== 'lobby';                       // late arrivals sit out until the next round
   const n = [0, 0]; Object.values(m.players).forEach(p => n[p.team] += !p.waiting || waiting);
-  m.players[id] = { id, name: String(name || 'Player').slice(0, 14), weapon: PRIMARY.includes(weapon) ? weapon : 'rifle', medal: medalId(medal), team: n[0] <= n[1] ? 0 : 1, sig: null,
+  m.players[id] = { id, name: String(name || 'Player').slice(0, 14), weapon: MAINS.includes(weapon) ? weapon : SIDEARM, medal: medalId(medal), team: n[0] <= n[1] ? 0 : 1, sig: null,
     hue: freeHue(m), waiting, voice: null, floor: 0, ...fresh(), alive: !waiting, score: 0, kills: 0, deaths: 0, infected: false, used: {} };
   if (!waiting && isTeams(m) && full(m, m.players[id].team, m.players[id])) { m.players[id].waiting = true; seat(m); }
   return true;

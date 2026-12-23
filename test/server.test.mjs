@@ -40,14 +40,14 @@ test('matches played offline are paid later, within the real time that passed; o
 
 test('parallel buying never spends the same LP twice', with_({}, async s => {
   const a = await s.join(); s.rich(a, 700, E.xpFor(3)); const all = await Promise.all([...Array(8)].map(() => s.call('/v1/buy', { kind: 'weapon', id: 'smg' }, a)));
-  assert.equal(all.filter(r => r.ok).length, 1); assert(all.filter(r => !r.ok).every(r => r.code === 'owned')); const p = (await s.call('/v1/profile', undefined, a)).profile; assert.equal(p.lp, 100);
-  s.rich(a, 450, 0); const up = await Promise.all([...Array(6)].map(() => s.call('/v1/buy', { kind: 'upgrade', id: 'rifle.mag' }, a))); assert.equal(up.filter(r => r.ok).length, 2);          // 150 + 300
+  assert.equal(all.filter(r => r.ok).length, 1); assert(all.filter(r => !r.ok).every(r => r.code === 'owned')); const p = (await s.call('/v1/profile', undefined, a)).profile; assert.equal(p.lp, 300);
+  s.rich(a, 450, 0); const up = await Promise.all([...Array(6)].map(() => s.call('/v1/buy', { kind: 'upgrade', id: 'pistol.mag' }, a))); assert.equal(up.filter(r => r.ok).length, 2);          // 150 + 300
   assert.equal((await s.call('/v1/profile', undefined, a)).profile.lp, 0); assert(up.some(r => r.code === 'poor'));
 }));
 
 test('a repeated buy after a lost answer is charged once', with_({}, async s => {
-  const a = await s.join(); s.rich(a, 5000); const o = { kind: 'upgrade', id: 'rifle.mag', op: 'op-12345678' }; await s.call('/v1/buy', o, a); const r = await s.call('/v1/buy', o, a); assert(r.ok && r.repeat); assert.equal(r.profile.up.rifle.mag, 1); assert.equal(r.profile.lp, 4850);
-  assert.equal((await s.call('/v1/buy', { ...o, id: 'rifle.reload' }, a)).profile.lp, 4700);
+  const a = await s.join(); s.rich(a, 5000); const o = { kind: 'upgrade', id: 'pistol.mag', op: 'op-12345678' }; await s.call('/v1/buy', o, a); const r = await s.call('/v1/buy', o, a); assert(r.ok && r.repeat); assert.equal(r.profile.up.pistol.mag, 1); assert.equal(r.profile.lp, 4850);
+  assert.equal((await s.call('/v1/buy', { ...o, id: 'pistol.reload' }, a)).profile.lp, 4700);
 }));
 
 test('the ledger adds up to the balance', with_({}, async s => {
@@ -57,7 +57,7 @@ test('the ledger adds up to the balance', with_({}, async s => {
 
 test('a day of invented matches stays inside the daily limits', with_({}, async s => { s.T.t = 864e5 * 21000; const a = await s.join(); let t = a.ticket, r; for (let i = 0; i < 23; i++) { s.T.t += 36e5; r = await s.call('/v1/match/finish', { ticket: t, result: { mode: 'solo', score: 1e12, wave: 200, kills: 400, heads: 400, bosses: 40, gadgets: 400, seconds: 3600 } }, a); t = r.ticket; } assert.equal(r.profile.xp, E.DAILY_XP_CAP); assert.equal(r.profile.daily.lp, E.DAILY_LP_CAP); }));
 
-test('equip: rules apply', with_({}, async s => { const a = await s.join(); assert.equal((await s.call('/v1/equip', { slot: 'weapon', id: 'sniper' }, a)).code, 'locked'); assert((await s.call('/v1/equip', { slot: 'skin', id: 'black', weapon: 'rifle' }, a)).ok); assert((await s.call('/v1/equip', { slot: 'medal', id: null }, a)).ok); }));
+test('equip: rules apply', with_({}, async s => { const a = await s.join(); assert.equal((await s.call('/v1/equip', { slot: 'weapon', id: 'sniper' }, a)).code, 'locked'); assert((await s.call('/v1/equip', { slot: 'skin', id: 'black', weapon: 'pistol' }, a)).ok); assert((await s.call('/v1/equip', { slot: 'medal', id: null }, a)).ok); }));
 
 test('an edited phone profile is worth at most level 5 and 1,500 LP', () => {
   const all = { ...E.newProfile(), xp: 1e9, lp: 1e8, weapons: Object.keys(E.WEAPON_SHOP), skins: Object.keys(E.SKINS), medals: Object.keys(E.MEDALS), up: Object.fromEntries(Object.keys(E.WEAPON_SHOP).map(w => [w, { mag: 5, reload: 5, steady: 5 }])), stats: Object.fromEntries(Object.keys(E.newProfile().stats).map(k => [k, 1e9])), bought: [{ id: 'lp_7000', txn: 'fake' }] };

@@ -42,3 +42,9 @@ MoveNet and TensorFlow.js: Apache 2.0. Hand mesh: WebXR Input Profiles, Copyrigh
 - `site/index.html` is the public one-page website (Arabic and English). Store links, business name, address, phone, email and player videos go into the `SITE` block at the top of that file. Empty values are not shown.
 - GitHub Pages serves the website at the root and the browser version of the game under `/play/`.
 - `python3 tools/make-audio.py` makes the menu theme, the start-up theme and the menu sounds (`www/audio`). They are original and use no samples.
+
+## Solo: drones, threat and powers
+- `www/js/drones.js` holds every drone (numbers and models), `www/js/world.js` flies them, `www/js/main.js` buys the waves. Each kill adds heat, heat raises the threat (1 to 10), and threat unlocks new kinds and later marks of each kind.
+- Courier drones carry one of eight powers (`POWERS`): health, weapon level, friendly drone, weapon on loan, freeze, chain blast, armour, slow motion.
+- New players own only the pistol. `WEAPON_SHOP` and `levelReward` in `www/js/economy.js` decide when the others come.
+- Holidays: from 15 December to 7 January `holidayOn` turns on snow, hats, lights, the carol and the free Noel skin. Nothing has to be switched off by hand.

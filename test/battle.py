@@ -27,7 +27,7 @@ async def run(p,mode,o,lang):
   tag=f'{mode}_{o}_{lang}'; print('==',tag); many=mode=='crowd'; mode='tdm' if many else mode; cam='/tmp/camCrowd.mjpeg' if many else '/tmp/camA.mjpeg' if mode=='tdm' else f'/tmp/cam_tower_near_{o}.mjpeg'
   b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=FLAGS+[f'--use-file-for-fake-video-capture={cam}','--disable-features=WebRtcHideLocalIpsWithMdns'])
   c=await b.new_context(viewport={'width':844,'height':390} if o=='L' else {'width':390,'height':800},locale='en-US',permissions=['camera','microphone'],device_scale_factor=2)
-  await c.add_init_script("window.SHUAA_PEER={host:'127.0.0.1',port:%d,path:'/',config:{iceServers:[]}};if(!localStorage.shuaa)localStorage.shuaa=JSON.stringify({lang:'%s',name:'Ali',snd:false})"%(PEER,lang))
+  await c.add_init_script("window.SHUAA_PEER={host:'127.0.0.1',port:%d,path:'/',config:{iceServers:[]}};if(!localStorage['ararena.profile'])localStorage['ararena.profile']=JSON.stringify({v:2,xp:8000,weapons:['pistol','rifle'],eq:{weapon:'rifle',skins:{},medal:null}});if(!localStorage.shuaa)localStorage.shuaa=JSON.stringify({lang:'%s',name:'Ali',snd:false})"%(PEER,lang))
   g=await c.new_page(); errs=[]; g.on('pageerror',lambda e:errs.append((e.stack or str(e))[:300])); g.set_default_timeout(60000); ev=g.evaluate; wait=lambda f,t=60000:g.wait_for_function(f,timeout=t); down=lambda s:g.dispatch_event(s,'pointerdown'); up=lambda s:g.dispatch_event(s,'pointerup')
   async def shot(n,ms=500):
     await g.wait_for_timeout(ms); await g.screenshot(path=f'{OUT}/{tag}_{n}.png'); a=await ev(AUDIT); check(not a,f'{n} layout {a or ""}')

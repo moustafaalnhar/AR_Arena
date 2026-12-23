@@ -19,11 +19,11 @@ async def run(p,o,lang):
   async def shot(n,ms=900):
     await g.wait_for_timeout(ms); await g.screenshot(path=f'{OUT}/{tag}_{n}.png'); a=await g.evaluate(AUDIT); check(not a,f'{n} layout {a}' if a else f'{n} layout')
   await g.goto(f'http://127.0.0.1:{PORT}/'); await g.wait_for_function('()=>window.__shuaa'); await g.evaluate('()=>__shuaa.ready'); await shot('home',2500)
-  check(await prof("p.weapons.join()")=='rifle,pistol','starts with the rifle and the pistol')
+  check(await prof("p.weapons.join()")=='pistol','starts with the pistol alone')
   buy=lambda k:g.click(f'#gearBody [data-k="{k}"]')
   # refused: level first, then funds
   await g.click('#bGear'); await g.click('#weapons [data-k=sniper]'); await shot('locked',1500); await g.click('#gearAct button'); check(await g.is_visible('#toast.on.bad') and await g.is_hidden('#dlg'),'sniper refused for level'); check(await g.evaluate("async()=>(await __shuaa.acct.buy('weapon','sniper')).code")=='level','account also says level')
-  await g.click('#weapons [data-k=rifle]'); await g.click('#gearTabs [data-k=upgrades]'); await buy('rifle.mag'); check(await prof("p.up.rifle")is None,'upgrade refused without funds'); check(await g.evaluate("async()=>(await __shuaa.acct.buy('upgrade','rifle.mag')).code")=='poor','account also says poor')
+  await g.click('#weapons [data-k=pistol]'); await g.click('#gearTabs [data-k=upgrades]'); await buy('pistol.mag'); check(await prof("p.up.pistol")is None,'upgrade refused without funds'); check(await g.evaluate("async()=>(await __shuaa.acct.buy('upgrade','pistol.mag')).code")=='poor','account also says poor')
   await g.click('#gearDone')
   # earn it in a real run: the wave and score are set, the end is the game's own
   async def play(wave,kills,sec=300,shoot=None):
@@ -40,18 +40,18 @@ async def run(p,o,lang):
   if w in await prof('p.weapons'): w='lmg'
   await g.click(f'#weapons [data-k={w}]'); await shot('buyable',1500); lp=await prof('p.lp'); await g.click('#gearAct button'); await shot('confirm',700); await g.click('#dlg [data-k=no]'); check(await prof('p.lp')==lp,'cancel costs nothing'); await g.click('#gearAct button'); await g.click('#dlg [data-k=yes]')
   await g.wait_for_function(f"()=>__shuaa.acct.profile.eq.weapon=='{w}'"); check(await prof('p.lp')==lp-await g.evaluate(f"()=>__shuaa.E.WEAPON_SHOP.{w}.lp"),f'{w} bought and equipped, right price')
-  await g.click('#weapons [data-k=rifle]'); await g.click('#gearAct button'); await g.click('#gearTabs [data-k=upgrades]')
-  for u in ('rifle.mag','rifle.mag','rifle.steady'): await buy(u); await g.click('#dlg [data-k=yes]'); await g.wait_for_selector('#dlg',state='hidden'); await g.wait_for_timeout(250)
-  check(await prof("p.up.rifle.mag")==2,'magazine upgraded twice'); await shot('upgrades',2900); await g.click('#gearTabs [data-k=weapon]'); await shot('stats')
-  await g.click('#gearTabs [data-k=skins]'); await buy('carbon'); check(await prof("p.eq.skins.rifle||'black'")=='black','trying a skin on does not buy it'); await shot('skins',4500); await g.click('#gearAct button'); await g.click('#dlg [data-k=yes]'); await g.wait_for_function("()=>__shuaa.acct.profile.eq.skins.rifle=='carbon'"); check(True,'skin bought and worn'); await buy('gold'); await shot('skin_locked',2900)
+  await g.click('#weapons [data-k=pistol]'); await g.click('#gearAct button'); await g.click('#gearTabs [data-k=upgrades]')
+  for u in ('pistol.mag','pistol.mag','pistol.steady'): await buy(u); await g.click('#dlg [data-k=yes]'); await g.wait_for_selector('#dlg',state='hidden'); await g.wait_for_timeout(250)
+  check(await prof("p.up.pistol.mag")==2,'magazine upgraded twice'); await shot('upgrades',2900); await g.click('#gearTabs [data-k=weapon]'); await shot('stats')
+  await g.click('#gearTabs [data-k=skins]'); await buy('carbon'); check(await prof("p.eq.skins.pistol||'black'")=='black','trying a skin on does not buy it'); await shot('skins',4500); await g.click('#gearAct button'); await g.click('#dlg [data-k=yes]'); await g.wait_for_function("()=>__shuaa.acct.profile.eq.skins.pistol=='carbon'"); check(True,'skin bought and worn'); await buy('gold'); await shot('skin_locked',2900)
   await g.click('#gearTabs [data-k=tacticals]'); await shot('tacticals'); await buy('medkit'); check('medkit' in await g.evaluate('()=>__shuaa.S.gads'),'tactical picked')
   await g.click('#barLp'); await shot('store',2500); check(await g.is_visible('.why') and not await g.query_selector('.set .btn,.pack .btn'),'closed store: a reason, no price, no buy button'); await g.evaluate("()=>document.getElementById('store').scrollTo(0,9e3)"); await shot('store2',1500); await g.click('#gearDone'); check(await g.is_visible('#gear'),'back from the store returns to the armory'); await g.click('#gearDone')
   await g.click('#bCareer'); await shot('career',2000); await g.evaluate("()=>document.getElementById('career').scrollTo(0,560)"); await shot('career2'); await g.click('[data-k=first_blood]'); await shot('medal',500); await g.click('#dlg [data-k=yes]'); await g.wait_for_function("()=>__shuaa.acct.profile.eq.medal=='first_blood'"); await g.click('#gearDone'); await shot('home2',1500)
   # the bigger magazine in a match
-  want=await g.evaluate("()=>__shuaa.E.tuned(__shuaa.acct.profile,'rifle')"); mag=await play(3,5,60,"()=>[__shuaa.G.mag.rifle,document.getElementById('ammo').textContent,__shuaa.W.vmRef().recoil]"); check(mag[0]==want['mag']==36 and mag[2]==want['recoil'],f'match starts with {mag[0]} rounds and recoil x{mag[2]}'); await shot('play',1200)
-  await g.evaluate("()=>{const a=__shuaa;a.G.mag.rifle=1;a.trigger();for(let i=0;i<99;i++)a.tickFrame(.03);a.reload();for(let i=0;i<99;i++)a.tickFrame(.03)}"); check(await g.evaluate("()=>__shuaa.G.mag.rifle")==36,'reload fills the bigger magazine')
+  want=await g.evaluate("()=>__shuaa.E.tuned(__shuaa.acct.profile,'pistol')"); mag=await play(3,5,60,"()=>[__shuaa.G.mag.pistol,document.getElementById('ammo').textContent,__shuaa.W.vmRef().recoil]"); check(mag[0]==want['mag']==14 and mag[2]==want['recoil'],f'match starts with {mag[0]} rounds and recoil x{mag[2]}'); await shot('play',1200)
+  await g.evaluate("()=>{const a=__shuaa;a.G.mag.pistol=1;a.trigger();for(let i=0;i<99;i++)a.tickFrame(.03);a.reload();for(let i=0;i<99;i++)a.tickFrame(.03)}"); check(await g.evaluate("()=>__shuaa.G.mag.pistol")==14,'reload fills the bigger magazine')
   n=await prof('p.stats.matches'); await g.click('#pause'); await shot('paused',400); await g.click('#ovB'); await g.wait_for_selector('#ovC:not([hidden])'); await g.wait_for_timeout(500); check(await prof('p.stats.matches')==n+1,'a run ended early still counts, once'); await g.dispatch_event('#over','pointerdown'); await shot('ended'); await g.click('#ovB')
-  check(await g.is_visible('#home'),'home again'); await g.reload(); await g.wait_for_function('()=>window.__shuaa'); await g.evaluate('()=>__shuaa.ready'); check(await prof("p.eq.skins.rifle")=='carbon','everything is still there after a restart')
+  check(await g.is_visible('#home'),'home again'); await g.reload(); await g.wait_for_function('()=>window.__shuaa'); await g.evaluate('()=>__shuaa.ready'); check(await prof("p.eq.skins.pistol")=='carbon','everything is still there after a restart')
   check(not errs,f'no page errors {set(errs)}'); await b.close()
 # A pretend store, so every answer it can give is tried. Prices here are the fake store's own text.
 async def shopfront(p,lang='en'):

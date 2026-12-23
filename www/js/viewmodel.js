@@ -8,6 +8,9 @@ const FLAT = pad([6, 8, 5, 2, 4, 6, 4, 0, 6, 8, 5, -1, 10, 10, 6, -3, 10, -10, 0
 const mix = (a, b, t) => ({ p: a.p.clone().lerp(b.p, t), q: a.q.clone().slerp(b.q, t), c: mixPose(a.c, b.c, t) });
 const shift = (a, x, y, z, c) => ({ p: a.p.clone().add(V(x, y, z)), q: a.q, c: c || a.c });
 
+// [push back, muzzle flip, lift, twist, climb per shot]
+const KICK = { pistol: [1.25, 4.4, .2, 1.3, .012], smg: [.75, .8, .05, .9, .005], rifle: [1.15, 1.25, .07, 1.2, .0075], lmg: [1.35, 1.35, .09, 1.5, .007], shotgun: [3, 4.6, .3, 2.2, .03], sniper: [3.4, 4.2, .28, 1.8, .03] };
+
 export class ViewModel {
   constructor(id, camo) {
     const g = this.g = gun(id, camo), u = this.u = g.userData, G = GRIPS[id]; this.id = id; this.t = 0; this.rel = null; this.cyc = 9; this.empty = false; this.fx = { z: 0, vz: 0, r: 0, vr: 0, y: 0, vy: 0, w: 0, vw: 0 }; this.jolts = [];
@@ -24,7 +27,8 @@ export class ViewModel {
   arms(anchor) { const m = anchor.clone().invert(), s = (h, x, y, z, px) => setArm(h, V(x, y, z).applyMatrix4(m), V(px, -1, .1).transformDirection(m)); s(this.R, .2, -.34, .06, .7); s(this.L, -.24, -.34, -.02, -.7); }
   hands(r, l) { this.put(this.R, r); this.put(this.L, l); }
   jolt(y, r, w = 0, z = 0) { const f = this.fx; f.vy += y; f.vr += r; f.vw += w; f.vz += z; }
-  fire(heavy, last) { const k = { rifle: 1, smg: .7, lmg: 1.1, shotgun: 2.6, sniper: 3, pistol: 1.5 }[this.id] * (this.recoil ?? 1), s = Math.random() - .5; this.jolt(.05 * k, .62 * k, s * .9 * k, .62 * k); this.cyc = 0; this.empty = last; }
+  // A shot: the slide or bolt goes back, the weapon pushes into the shoulder, the muzzle flips, and long bursts climb and wander until the hands bring it back
+  fire(heavy, last) { const [back, flip, lift, side, climb] = KICK[this.id], q = this.recoil ?? 1, s = Math.random() - .5; this.jolt(lift * q, flip * q, s * side * q, back * q); this.climb = Math.min(climb * 5, (this.climb || 0) + climb * q); this.drift = Math.max(-.03, Math.min(.03, (this.drift || 0) + (Math.random() - .42) * climb * .9 * q)); this.cyc = 0; this.empty = last; }
   reload(sec, need) { this.rel = { t: 0, len: sec, empty: this.empty, need: Math.max(1, Math.min(4, need)), done: {} }; }
   once(k, f) { const d = this.rel.done; if (!d[k]) { d[k] = 1; f(); } }
   step(dt) {
@@ -36,7 +40,7 @@ export class ViewModel {
     if (this.id === 'sniper' && !this.rel) { const t = this.cyc; if (t < 1.25) { const r = this.bolt(t); R = r.R; Object.assign(pose, r.pose); back = 0; } }
     if (this.rel) { const r = this.rel; r.t += dt / r.len; const o = this[this.id === 'shotgun' ? 'shells' : 'mag'](clamp(r.t), r); L = o.L; if (o.R) R = o.R; pose = o.pose; if (o.lock !== undefined) lock = o.lock; if (r.t >= 1) { this.rel = null; this.empty = false; this.rest(); } }
     const tr = Math.max(back, lock * .86); if (u.slide) u.slide.position.z = tr * .036; else if (u.bolt && this.id !== 'sniper') u.bolt.position.z = tr * (this.id === 'shotgun' ? .06 : .045); if (this.id === 'smg' && u.charge && !this.rel) u.charge.position.z = lock * .06;
-    [R, L] = this.life(R, L, dt); this.hands(R, L); return { ...pose, z: pose.z + f.z, rx: pose.rx + f.r, y: pose.y + f.y, rz: pose.rz + f.w };
+    [R, L] = this.life(R, L, dt); this.hands(R, L); const back1 = Math.exp(-dt * (this.cyc < .16 ? 1.2 : 7)); this.climb = (this.climb || 0) * back1; this.drift = (this.drift || 0) * back1; return { ...pose, z: pose.z + f.z, rx: pose.rx + f.r + this.climb, ry: pose.ry + this.drift + f.w * .35, x: pose.x - f.w * .01, y: pose.y + f.y, rz: pose.rz + f.w };
   }
   // Small life on top of every pose: breathing fingers, a squeeze and a jolt on each shot, the trigger finger laid along the frame while reloading
   life(R, L, dt) {
