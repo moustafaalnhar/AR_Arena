@@ -5,9 +5,15 @@ export const WEAPONS = {
   lmg:     { dmg: 13, cd: 95,   mag: 80, reload: 4200, auto: true,  spread: 1.8, zoom: 1.7 },
   shotgun: { dmg: 42, cd: 800,  mag: 7,  reload: 2600, auto: false, spread: 6,   zoom: 1.3 },
   sniper:  { dmg: 75, cd: 1400, mag: 5,  reload: 2900, auto: false, spread: .9,  zoom: 4.5 },
+  // like: whose grip, reload and place in the hand it shares
+  blaster: { dmg: 30, cd: 290,  mag: 10, reload: 1300, auto: false, spread: 1.6, zoom: 1.5, like: 'pistol' },
+  zap:     { dmg: 9,  cd: 68,   mag: 45, reload: 1700, auto: true,  spread: 2.2, zoom: 1.5, like: 'smg' },
+  crossbow:{ dmg: 85, cd: 1500, mag: 4,  reload: 2800, auto: false, spread: 1,   zoom: 2.8, like: 'sniper' },
+  minigun: { dmg: 8,  cd: 58,   mag: 150, reload: 5200, auto: true, spread: 2.6, zoom: 1.4, like: 'lmg' },
   pistol:  { dmg: 22, cd: 230,  mag: 12, reload: 1200, auto: false, spread: 1.6, zoom: 1.4 },
 };
-export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
+export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper', 'blaster', 'zap', 'crossbow', 'minigun'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
+export const like = w => WEAPONS[w]?.like || w;
 export const GADGETS = {
   shield:  { cd: 20000 }, ammo: { cd: 18000 }, flash: { cd: 25000 },
   medkit:  { cd: 30000 }, rocket:  { cd: 30000 },

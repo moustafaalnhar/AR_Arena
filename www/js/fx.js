@@ -43,6 +43,8 @@ export function sparks(p, n, { v = 6, life = .4, g = 9, w = .007, len = .03, col
 }
 /** A round on its way: a short bright streak that really travels */
 export function bullet(a, b, col = '#ffc27a', w = .012, speed = 150) { const d = b.clone().sub(a), l = d.length(); if (l < .3) return; COL.set(col); const far = Math.min(2, l * .3); put({ p: a.clone().addScaledVector(d, far / l), v: d.multiplyScalar(speed / l), t: (l - far) / speed, life: l / speed, g: 0, w, len: 0, fix: Math.min(1.3, l * .25), c: [COL.r, COL.g, COL.b], keep: true, drag: 0 }); }
+/** Lightning from a to b: jagged, gone in a blink */
+export function arc(a, b) { const d = b.clone().sub(a), l = d.length(), n = Math.max(4, Math.min(11, Math.round(l * 1.3))), e = d.clone().normalize(); for (let w = 0; w < 2; w++) { let q = a.clone(); for (let i = 1; i <= n; i++) { const j = Math.min(.32, l * .035) * (i < n ? 1 : .15), p = a.clone().addScaledVector(d, i / n).add(new V(rand(-j, j), rand(-j, j), rand(-j, j))), s = p.clone().sub(q), k = s.length(); put({ p: p.clone(), v: s.multiplyScalar(.001 / Math.max(1e-4, k)), t: .1 - w * .03, life: .1, g: 0, w: w ? .006 : .013, len: 0, fix: k * 1.12, c: w ? [.75, .85, 1] : [.3, .62, 1], drag: 0 }); q = p; } } }
 let lightAt = new V(), lightT = 0, lightL = 1, lightK = 0;
 /** What the scene light should do now: { p, i } or null */
 export const light = () => lightT > 0 ? { p: lightAt, i: lightK * (lightT / lightL) ** 2 } : null;

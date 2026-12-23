@@ -5,7 +5,7 @@
 import { WEAPONS, MAINS } from './rules.js';
 
 export const VERSION = 2, START_WEAPON = 'pistol', START_SKIN = 'black';
-export const WEAPON_SHOP = { smg: { lp: 400, level: 2 }, rifle: { lp: 900, level: 4 }, shotgun: { lp: 1400, level: 6 }, lmg: { lp: 2500, level: 9 }, sniper: { lp: 4000, level: 12 }, pistol: { lp: 0, level: 1 } };
+export const WEAPON_SHOP = { smg: { lp: 400, level: 2 }, rifle: { lp: 900, level: 4 }, shotgun: { lp: 1400, level: 6 }, lmg: { lp: 2500, level: 9 }, sniper: { lp: 4000, level: 12 }, blaster: { lp: 700, level: 3 }, zap: { lp: 1900, level: 7 }, crossbow: { lp: 3000, level: 10 }, minigun: { lp: 5000, level: 14 }, pistol: { lp: 0, level: 1 } };
 // Reaching `level` is needed to buy with LP. Real-money bundles skip the level gate.
 export const SKINS = {
   black:   { rarity: 'common',    lp: 0,    level: 1 }, desert: { rarity: 'common', lp: 200, level: 1 }, wood: { rarity: 'common', lp: 200, level: 1 }, urban: { rarity: 'common', lp: 250, level: 2 }, arctic: { rarity: 'common', lp: 250, level: 2 },
@@ -15,6 +15,7 @@ export const SKINS = {
   dunes: { rarity: 'rare', season: 1 }, monsoon: { rarity: 'epic', season: 1 }, ember: { rarity: 'legendary', season: 1 }, glacier: { rarity: 'rare', season: 2 }, nightfall: { rarity: 'epic', season: 2 }, sunstone: { rarity: 'legendary', season: 2 },
   // Holiday gift: comes free with the first match played between 15 December and 7 January, and is never sold.
   noel: { rarity: 'epic', gift: true },
+  candy: { rarity: 'rare', lp: 600, level: 3 }, comic: { rarity: 'rare', lp: 700, level: 4 }, slime: { rarity: 'epic', lp: 1500, level: 7 }, graffiti: { rarity: 'epic', lp: 1500, level: 9 }, monster: { rarity: 'epic', lp: 1700, level: 11 }, ocean: { rarity: 'epic', lp: 1800, level: 13 }, dragon: { rarity: 'legendary', lp: 3200, level: 16 }, holo: { rarity: 'legendary', lp: 3800, level: 20 },
   circuit: { rarity: 'legendary', lp: 3000, level: 15 }, gold: { rarity: 'legendary', lp: 3500, level: 18 },
 };
 // Upgrades change ammunition, reload time and steadiness, never damage, so a paying player cannot out-damage anyone.
@@ -42,7 +43,7 @@ export const xpFor = n => 250 * (n - 1) * n;
 export const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xp >= xpFor(n + 1)) n++; return n; };
 export const levelProgress = xp => { const n = levelOf(xp); return n >= MAX_LEVEL ? 1 : (xp - xpFor(n)) / (xpFor(n + 1) - xpFor(n)); };
 // What reaching a level gives. Every weapon comes free sooner or later; LP or a pack only brings it earlier.
-export function levelReward(n) { const r = { lp: n % 5 ? 100 : 300 }; const s = { 3: 'desert', 6: 'urban', 12: 'tiger', 20: 'babil', 30: 'circuit' }[n]; if (s) r.skins = [s]; const w = { 3: 'smg', 6: 'rifle', 10: 'shotgun', 15: 'lmg', 20: 'sniper' }[n]; if (w) r.weapons = [w]; return r; }
+export function levelReward(n) { const r = { lp: n % 5 ? 100 : 300 }; const s = { 3: 'desert', 6: 'urban', 12: 'tiger', 20: 'babil', 30: 'circuit' }[n]; if (s) r.skins = [s]; const w = { 3: 'smg', 6: 'rifle', 10: 'shotgun', 15: 'lmg', 20: 'sniper', 8: 'blaster', 13: 'zap', 18: 'crossbow', 25: 'minigun' }[n]; if (w) r.weapons = [w]; return r; }
 export const MISSIONS = {                                              // three are active each day, the same for everyone
   kills30: { stat: 'kills', goal: 30, lp: 80 }, kills80: { stat: 'kills', goal: 80, lp: 150 }, heads10: { stat: 'heads', goal: 10, lp: 90 }, play5: { stat: 'matches', goal: 5, lp: 80 }, waves15: { stat: 'waves', goal: 15, lp: 100 }, boss2: { stat: 'bosses', goal: 2, lp: 120 }, win1: { stat: 'wins', goal: 1, lp: 100 }, medkits: { stat: 'gadgets', goal: 8, lp: 60 },
 };

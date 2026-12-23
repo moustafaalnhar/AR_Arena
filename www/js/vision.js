@@ -117,7 +117,7 @@ export async function look(src, zoom = 1) {
 
 /* ---- everyone in view ---- */
 // A second detector that finds up to six people at once. It is coarser than the one at the crosshair, and only used to show who is who.
-const LONGS = [256, 320, 384], SHEET = 960; let multi = null, multiReady = null, level = 1, due = 0, given = false, costs = [], running = false;
+const LONGS = [256, 320, 384], SHEET = 720; let multi = null, multiReady = null, level = 1, due = 0, given = false, costs = [], running = false;
 const sheet = document.createElement('canvas'), sx = sheet.getContext('2d', { willReadFrequently: true }), small = document.createElement('canvas'), mx = small.getContext('2d', { willReadFrequently: true }), tracker = createTracker();
 /** 9 MB of weights. Call it in the lobby, so the short stall while they are unpacked does not fall into the match. everyone() does it otherwise. */
 export function loadCrowd() { return multiReady ||= (async () => { await load(); await script('lib/multipose.js'); multi = await alone(() => unpack(window.MULTIPOSE)); window.MULTIPOSE = null; small.width = 320; small.height = 192; await alone(find); await alone(find); vision.crowd = 'on'; given = false; costs = []; })().catch(e => { multiReady = null; vision.crowd = 'off'; throw e; }); }
@@ -144,7 +144,7 @@ export function everyone(src, zoom = 1) {
 }
 // At most a fifth of the time goes here, so the crosshair keeps at least four fifths of its speed. Too slow: a smaller picture first, then fewer looks, then none.
 function pace(ms) {
-  vision.crowdMs = ms; due = performance.now() + Math.max(200 - ms, ms * 4); costs.push(ms); if (costs.length < 6) return; const c = costs.sort((a, b) => a - b)[3]; costs = [];
-  if (c > 90 && level > 0) level--; else if (c < 35 && level < LONGS.length - 1) level++; const gap = Math.max(200, c * 5); vision.crowd = gap <= 450 ? 'on' : gap <= 2500 ? 'slow' : 'off'; if (vision.crowd === 'off') { given = true; vision.people = []; const m = multi; multi = null; alone(() => m?.dispose()); }
+  vision.crowdMs = ms; due = performance.now() + Math.max(260 - ms, ms * 5); costs.push(ms); if (costs.length < 6) return; const c = costs.sort((a, b) => a - b)[3]; costs = [];
+  if (c > 60 && level > 0) level--; else if (c < 22 && level < LONGS.length - 1) level++; const gap = Math.max(200, c * 5); vision.crowd = gap <= 450 ? 'on' : gap <= 2500 ? 'slow' : 'off'; if (vision.crowd === 'off') { given = true; vision.people = []; const m = multi; multi = null; alone(() => m?.dispose()); }
 }
 export const _test = { reset() { si = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };

@@ -1,6 +1,6 @@
 // The weapon as the player holds it: both hands, reloads, bolt and slide action, and recoil.
 import * as T from '../lib/three.module.min.js';
-import { gun } from './guns.js'; import { makeHand, setPose, setArm, mixPose, OPEN } from './hands.js'; import { GRIPS } from './grips.js';
+import { gun } from './guns.js'; import { makeHand, setPose, setArm, mixPose, OPEN } from './hands.js'; import { GRIPS } from './grips.js'; import { like } from './rules.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => clamp((t - a) / (b - a)), ease = t => t * t * (3 - 2 * t), outQ = t => 1 - (1 - t) ** 3, inQ = t => t * t * t, bell = t => Math.sin(clamp(t) * Math.PI);
 const frame = (dir, up, c, at) => { const z = V(...dir).negate().normalize(), x = V(...up).cross(z).normalize(), y = z.clone().cross(x), m = new T.Matrix4().makeBasis(x, y, z); return { p: V(...at).sub(V(...c).applyMatrix4(m)), q: new T.Quaternion().setFromRotationMatrix(m) }; };
 const from = g => ({ p: V(...g.p), q: new T.Quaternion(...g.q), c: [...g.c, 0, 0, 0, 0] }), pad = c => c.length < 25 ? [...c, ...Array(25 - c.length).fill(0)] : c;
@@ -13,7 +13,7 @@ const KICK = { pistol: [1.25, 4.4, .2, 1.3, .012], smg: [.75, .8, .05, .9, .005]
 
 export class ViewModel {
   constructor(id, camo) {
-    const g = this.g = gun(id, camo), u = this.u = g.userData, G = GRIPS[id]; this.id = id; this.t = 0; this.rel = null; this.cyc = 9; this.empty = false; this.fx = { z: 0, vz: 0, r: 0, vr: 0, y: 0, vy: 0, w: 0, vw: 0 }; this.jolts = [];
+    const g = this.g = gun(id, camo), u = this.u = g.userData, G = GRIPS[like(id)]; id = this.id = like(id); this.t = 0; this.rel = null; this.cyc = 9; this.empty = false; this.fx = { z: 0, vz: 0, r: 0, vr: 0, y: 0, vy: 0, w: 0, vw: 0 }; this.jolts = [];
     this.R = makeHand('right'); this.L = makeHand('left'); g.add(this.R, this.L); this.a = { R: from(G.R), L: from(G.L), M: from(G.M) };
     const a = this.a, B = { rifle: [-.0205, .023, -.036], smg: [-.04, .069, -.15], lmg: [.045, .022, -.1]}[id];
     if (id === 'rifle') a.X = { ...frame([.12, .18, -1], [-1, .1, -.12], [.0, -.022, -.11], B), c: FLAT };                 // slap the bolt catch
@@ -40,6 +40,8 @@ export class ViewModel {
     if (this.id === 'sniper' && !this.rel) { const t = this.cyc; if (t < 1.25) { const r = this.bolt(t); R = r.R; Object.assign(pose, r.pose); back = 0; } }
     if (this.rel) { const r = this.rel; r.t += dt / r.len; const o = this[this.id === 'shotgun' ? 'shells' : 'mag'](clamp(r.t), r); L = o.L; if (o.R) R = o.R; pose = o.pose; if (o.lock !== undefined) lock = o.lock; if (r.t >= 1) { this.rel = null; this.empty = false; this.rest(); } }
     const tr = Math.max(back, lock * .86); if (u.slide) u.slide.position.z = tr * .036; else if (u.bolt && this.id !== 'sniper') u.bolt.position.z = tr * (this.id === 'shotgun' ? .06 : .045); if (this.id === 'smg' && u.charge && !this.rel) u.charge.position.z = lock * .06;
+    if (u.spin) { this.turn = Math.max(0, Math.min(1, (this.turn || 0) + (this.cyc < .12 ? dt * 6 : -dt * 1.1))); this.ang = (this.ang || 0) + this.turn * dt * 26; const P = V(0, .045, 0), q = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), this.ang); u.spin.quaternion.copy(q); u.spin.position.copy(P).sub(P.applyQuaternion(q)); }
+    if (u.arrow) u.arrow.visible = !this.empty && (this.rel ? this.rel.t > .74 : this.cyc > .75);
     [R, L] = this.life(R, L, dt); this.hands(R, L); const back1 = Math.exp(-dt * (this.cyc < .16 ? 1.2 : 7)); this.climb = (this.climb || 0) * back1; this.drift = (this.drift || 0) * back1; return { ...pose, z: pose.z + f.z, rx: pose.rx + f.r + this.climb, ry: pose.ry + this.drift + f.w * .35, x: pose.x - f.w * .01, y: pose.y + f.y, rz: pose.rz + f.w };
   }
   // Small life on top of every pose: breathing fingers, a squeeze and a jolt on each shot, the trigger finger laid along the frame while reloading

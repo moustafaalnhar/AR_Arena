@@ -9,8 +9,10 @@ const BONES = [[5, 11, .13, .12], [6, 12, .13, .12], [5, 6, .115, .115], [11, 12
 const TEAMS = ['#ff3b2f', '#2f8bff'], colour = d => TEAMS[d.team] || (d.out ? '#c22bff' : '#ffffff');
 const VERT = 'varying vec2 vP; uniform vec4 uBox; uniform vec2 uRes; uniform float uZ; void main() { vP = mix( uBox.xy, uBox.zw, uv ); gl_Position = vec4( vP.x / uRes.x * 2. - 1., 1. - vP.y / uRes.y * 2., uZ, 1. ); }';
 const SDF = `varying vec2 vP; uniform vec4 uA[${N}]; uniform vec2 uR[${N}]; uniform float uK, uVis;
-float body() { float d = 1e5; for ( int i = 0; i < ${N}; i ++ ) { vec2 r = uR[ i ]; if ( r.x <= 0. ) continue; vec2 pa = vP - uA[ i ].xy, ba = uA[ i ].zw - uA[ i ].xy; float h = clamp( dot( pa, ba ) / max( dot( ba, ba ), 1e-3 ), 0., 1. ), q = length( pa - ba * h ) - mix( r.x, r.y, h ), m = max( uK - abs( d - q ), 0. ) / uK; d = min( d, q ) - m * m * uK * .25; } return d; }`;
-const FRAG = SDF + `uniform float uT, uLine, uOut, uBig, uGlow, uTop, uH; uniform vec3 uCol;
+float shape() { float d = 1e5; for ( int i = 0; i < ${N}; i ++ ) { vec2 r = uR[ i ]; if ( r.x <= 0. ) continue; vec2 pa = vP - uA[ i ].xy, ba = uA[ i ].zw - uA[ i ].xy; float h = clamp( dot( pa, ba ) / max( dot( ba, ba ), 1e-3 ), 0., 1. ), q = length( pa - ba * h ) - mix( r.x, r.y, h ), m = max( uK - abs( d - q ), 0. ) / uK; d = min( d, q ) - m * m * uK * .25; } return d; }`;
+/* The shape is smooth, so it is worked out on a small map and only looked up at full size: a person who fills the screen costs one look-up per pixel instead of sixteen capsules. */
+const MW = 144, MH = 208, LOOK = 'varying vec2 vP; uniform vec4 uBox; uniform sampler2D uMap; float body() { return texture2D( uMap, ( vP - uBox.xy ) / ( uBox.zw - uBox.xy ) ).r; }\n';
+const FRAG = LOOK + `uniform float uT, uLine, uOut, uBig, uGlow, uTop, uH; uniform vec3 uCol;
 void main() {
   float d = body(), y = ( vP.y - uTop ) / uH, beat = .5 + .5 * sin( uT * 5.2 ), w = uLine * ( 1. + uOut * beat * .35 ), edge = abs( d - w * .55 ), line = 1. - smoothstep( w * .5, w * .5 + 1.2, edge ), dark = ( 1. - smoothstep( w * .5 + .6, w * .5 + 1. + 2.2 * uBig, edge ) ) * mix( step( 0., d ), 1., uBig ) * .7;
   float glow = d > 0. ? exp( - d / uGlow * 2.2 ) * ( .3 + uOut * ( .25 + .3 * beat ) ) : exp( d / uGlow * 3. ) * .18 * ( 1. - uOut ), pour = smoothstep( 1. - uOut * 1.15, 1.08 - uOut * 1.15, 1. - y ), inside = smoothstep( .8, - .8, d ) * max( pour, step( .995, uOut ) );
@@ -48,14 +50,18 @@ class Person {
 const TO = new V3(), BW = 220, BH = 69, GEO = (() => { const g = new T.PlaneGeometry(1, 1); g.attributes.uv.array.forEach((v, i, A) => { if (i & 1) A[i] = 1 - v; }); return g; })();
 const pane = (scene, m, order) => { const o = new T.Mesh(GEO, m); o.frustumCulled = false; o.visible = false; o.renderOrder = order; scene.add(o); return o; };
 const mat = (f, u, o = {}) => new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: f, uniforms: { uBox: { value: new T.Vector4() }, uRes: { value: new V2(1, 1) }, uZ: { value: .9995 }, uVis: { value: 0 }, ...u }, transparent: true, depthWrite: false, side: T.DoubleSide, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, toneMapped: false, ...o });
+const stage = new T.Scene(), eye = new T.Camera(), sheet = new T.Mesh(GEO); sheet.frustumCulled = false; stage.add(sheet);
+const mapOf = (p, m) => { const rt = new T.WebGLRenderTarget(MW, MH, { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); m.uniforms.uMap.value = rt.texture; return { rt, box: m.uniforms.uBox, m: new T.ShaderMaterial({ vertexShader: 'varying vec2 vP; uniform vec4 uBox; void main() { vP = mix( uBox.xy, uBox.zw, uv ); gl_Position = vec4( uv * 2. - 1., 0., 1. ); }', fragmentShader: SDF + 'void main() { gl_FragColor = vec4( shape(), 0., 0., 1. ); }', uniforms: { uBox: m.uniforms.uBox, uA: { value: p.A }, uR: { value: p.R }, uK: { value: 10 } }, depthTest: false, depthWrite: false, side: T.DoubleSide, toneMapped: false }) }; };
+/** Draws the small maps. Call it before the scene is drawn. */
+function bake(renderer, list) { let n = 0; const was = renderer.getRenderTarget(); for (const h of list) { if (!(h.o[0] || h.o).visible) continue; sheet.material = h.shape.m; h.shape.m.uniforms.uK.value = h.unit * .16 + 1; renderer.setRenderTarget(h.shape.rt); renderer.render(stage, eye); n++; } if (n) renderer.setRenderTarget(was); }
 class Highlight extends Person {
   constructor(scene) {
-    super(); const col = this.col = new T.Color(); this.m = mat(FRAG, { uA: { value: this.A }, uR: { value: this.R }, uT: { value: 0 }, uCol: { value: col }, uK: { value: 10 }, uLine: { value: 2 }, uOut: { value: 0 }, uBig: { value: 1 }, uGlow: { value: 10 }, uTop: { value: 0 }, uH: { value: 100 } });
-    this.cv = document.createElement('canvas'); this.cv.width = 512; this.cv.height = 160; this.tex = new T.CanvasTexture(this.cv); this.tex.premultiplyAlpha = true; this.b = mat(BFRAG, { uTex: { value: this.tex }, uT: { value: 0 }, uCol: { value: col }, uProg: { value: -1 }, uDown: { value: 0 }, uR0: { value: 20 }, uC: { value: new V2() } }); this.o = [pane(scene, this.m, 5), pane(scene, this.b, 6)]; this.lift = 0; this.t = 0; this.fill = 0;
+    super(); const col = this.col = new T.Color(); this.m = mat(FRAG, { uMap: { value: null }, uT: { value: 0 }, uCol: { value: col }, uLine: { value: 2 }, uOut: { value: 0 }, uBig: { value: 1 }, uGlow: { value: 10 }, uTop: { value: 0 }, uH: { value: 100 } });
+    this.cv = document.createElement('canvas'); this.cv.width = 512; this.cv.height = 160; this.tex = new T.CanvasTexture(this.cv); this.tex.premultiplyAlpha = true; this.b = mat(BFRAG, { uTex: { value: this.tex }, uT: { value: 0 }, uCol: { value: col }, uProg: { value: -1 }, uDown: { value: 0 }, uR0: { value: 20 }, uC: { value: new V2() } }); this.shape = mapOf(this, this.m); this.o = [pane(scene, this.m, 5), pane(scene, this.b, 6)]; this.lift = 0; this.t = 0; this.fill = 0;
   }
   draw(dt, view) {
     const d = this.data; if (d) { this.out = !!d.out; this.hex = colour(d); if (this.vis <= 0) this.fill = +this.out; } const ok = this.step(dt, view, this.out ? 38 : 22, .14); this.o[0].visible = this.o[1].visible = !!ok; this.tag = null; if (!ok) { if (this.vis <= 0) this.lift = 0; return; }
-    this.fill = clamp(this.fill + (this.out ? dt : -dt) / .3); const m = this.m.uniforms, b = this.b.uniforms, u = this.unit, t = this.t += dt, px = clamp(u / 80, .52, 2); m.uBig.value = clamp((u - 24) / 46); m.uBox.value.set(...this.box); m.uRes.value.set(view.w, view.h); m.uVis.value = this.vis; m.uT.value = t; m.uK.value = u * .16 + 1; this.col.set(this.hex).convertLinearToSRGB(); m.uLine.value = Math.max(1.3, (this.hex === '#ffffff' ? 1.7 : 2.8) * px); m.uOut.value = this.fill; m.uGlow.value = (this.out ? 15 : 8) * px; m.uTop.value = this.top; m.uH.value = this.tall;
+    this.fill = clamp(this.fill + (this.out ? dt : -dt) / .3); const m = this.m.uniforms, b = this.b.uniforms, u = this.unit, t = this.t += dt, px = clamp(u / 80, .52, 2); m.uBig.value = clamp((u - 24) / 46); m.uBox.value.set(...this.box); m.uRes.value.set(view.w, view.h); m.uVis.value = this.vis; m.uT.value = t; this.col.set(this.hex).convertLinearToSRGB(); m.uLine.value = Math.max(1.3, (this.hex === '#ffffff' ? 1.7 : 2.8) * px); m.uOut.value = this.fill; m.uGlow.value = (this.out ? 15 : 8) * px; m.uTop.value = this.top; m.uH.value = this.tall;
     if (d) { this.badge(d, this.hex); b.uProg.value = d.progress === undefined || d.progress === null ? -1 : clamp(d.progress); } const c = this.crown, w = Math.max(this.out ? 44 : 0, this.label ? this.lw * BW / 512 : 0); if (!w) { this.o[1].visible = false; return; }
     this.tag = { x: clamp(c ? c[0] : (this.box[0] + this.box[2]) / 2, w / 2 + 18, view.w - w / 2 - 18), y: (c ? c[1] - u * .2 : this.top) - 8, w: w + 8, h: this.out ? (this.label ? 68 : 46) : 26 };   // y is the lower edge
   }
@@ -69,6 +75,7 @@ class Highlight extends Person {
 /** Up to `max` people at once, each keyed by id with its own smoothing and fade */
 export class BodyHighlights {
   constructor(scene, max = 6) { this.scene = scene; this.max = max; this.all = []; }
+  bake(renderer) { bake(renderer, this.all); }
   show(list) {
     const L = (list || []).filter(d => d?.points).slice(0, this.max), key = d => d.id ?? 'one'; for (const h of this.all) if (h.data && !L.some(d => key(d) === h.id)) h.feed(null);
     for (const d of L) { const id = key(d); let h = this.all.find(h => h.id === id && (h.data || h.vis > 0)); if (!h) { h = this.all.find(h => !h.data && h.vis <= 0) || (this.all.length < this.max + 3 ? (this.all.push(new Highlight(this.scene)), this.all.at(-1)) : null); if (!h) continue; h.reset(); h.id = id; } h.feed(d); }   // three spare ones let someone fade out while another person appears
@@ -84,15 +91,16 @@ export class BodyHighlights {
  *  things (weapon, hands, near drones), and the usual back-to-front order of see-through things does the same for smoke and flashes. */
 export class Occluders {
   constructor(scene, max = 6) { this.scene = scene; this.max = max; this.all = []; this.near = Infinity; }
+  bake(renderer) { bake(renderer, this.all); }
   set(list) {
     const L = (list || []).filter(d => d?.points).slice(0, this.max), free = new Set(this.all);
     for (const d of L) { const c = centre(d.points); let h = d.id !== undefined ? [...free].find(h => h.id === d.id && h.vis > 0) : [...free].filter(h => h.vis > 0 && h.id === undefined && h.data && far(h, c) < 140).sort((a, b) => far(a, c) - far(b, c))[0];       // without ids the nearest one is taken as the same person
       if (!h) { h = [...free].find(h => h.vis <= 0) || (this.all.length < this.max + 2 ? (this.all.push(this.make()), this.all.at(-1)) : [...free][0]); if (!h) continue; h.reset(); h.vis = 0; h.z = 0; h.id = d.id; } free.delete(h); h.feed(d); } free.forEach(h => h.feed(null));
   }
-  make() { const h = new Person(); h.m = mat(SDF + 'uniform float uSoft; void main() { float a = 1. - smoothstep( - uSoft * .35, uSoft, body() ); if ( a < .004 ) discard; gl_FragColor = vec4( 0., 0., 0., a * uVis ); }', { uA: { value: h.A }, uR: { value: h.R }, uK: { value: 10 }, uSoft: { value: 4 } }, { blendSrc: T.ZeroFactor }); h.o = pane(this.scene, h.m, 0); return h; }
+  make() { const h = new Person(); h.m = mat(LOOK + 'uniform float uSoft; void main() { float a = 1. - smoothstep( - uSoft * .35, uSoft, body() ); if ( a < .004 ) discard; gl_FragColor = vec4( 0., 0., 0., a * uVis ); }', { uMap: { value: null }, uSoft: { value: 4 } }, { blendSrc: T.ZeroFactor }); h.shape = mapOf(h, h.m); h.o = pane(this.scene, h.m, 0); return h; }
   step(dt, view) {
     this.near = Infinity; for (const h of this.all) { const ok = h.step(dt, view, h.unit * .06 + 4, .12); h.o.visible = !!ok; if (!ok) continue; const m = h.m.uniforms, u = h.unit, want = h.data ? clamp(+h.data.distance || view.metres(h), .8, 60) : h.z; h.z = h.z ? h.z + (want - h.z) * Math.min(1, dt * 6) : want; this.near = Math.min(this.near, h.z);
-      m.uBox.value.set(...h.box); m.uRes.value.set(view.w, view.h); m.uVis.value = h.vis; m.uK.value = u * .16 + 1; m.uSoft.value = Math.max(2, u * .055); m.uZ.value = view.depth(h.z); view.at((h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2, h.z, h.o.position); }
+      m.uBox.value.set(...h.box); m.uRes.value.set(view.w, view.h); m.uVis.value = h.vis; m.uSoft.value = Math.max(2, u * .055); m.uZ.value = view.depth(h.z); view.at((h.box[0] + h.box[2]) / 2, (h.box[1] + h.box[3]) / 2, h.z, h.o.position); }
   }
 }
 const centre = P => { let x = 0, y = 0, n = 0; for (const p of P) if (p?.s > .3) { x += p.x; y += p.y; n++; } return [x / (n || 1), y / (n || 1)]; }, far = (h, c) => { const q = centre(h.data.points); return Math.hypot(q[0] - c[0], q[1] - c[1]); };

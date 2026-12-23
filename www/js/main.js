@@ -28,7 +28,7 @@ const SCREENS = ['home', 'gear', 'store', 'career', 'friends', 'lobby', 'marker'
 let screen = 'home', earned = false;                     // earned: the results screen is showing rewards, not the pause menu
 function show(s) {
   if (screen === 'over' && s !== 'over') { stopRewards(); earned = false; } dismiss(); screen = s; music.scene(s === 'hud' ? 'match' : 'menu'); const c = document.body.classList, page = ['store', 'career', 'marker', 'account', 'social'].includes(s); SCREENS.forEach(x => $(x).hidden = x !== s);
-  $('title').hidden = $('me').hidden = $('gunTag').hidden = s !== 'home'; $('bar').hidden = s !== 'gear' && !page; $('gunName').hidden = s !== 'gear'; c.toggle('menu', s !== 'hud'); c.toggle('ar', s === 'gear'); c.toggle('pg', page); c.toggle('solo', G?.kind === 'solo');
+  $('title').hidden = $('me').hidden = $('gunTag').hidden = $('heroPad').hidden = s !== 'home'; $('bar').hidden = s !== 'gear' && !page; $('gunName').hidden = s !== 'gear'; c.toggle('lobby', s === 'home' || s === 'friends'); c.toggle('menu', s !== 'hud'); c.toggle('ar', s === 'gear'); c.toggle('pg', page); c.toggle('solo', G?.kind === 'solo');
   W.showBlaster(s === 'hud'); W.showDisplay(['home', 'gear', 'friends'].includes(s) || (s === 'over' && earned)); if (s !== 'hud') { $('scope').hidden = true; } draw();
 }
 function draw() {                                                     // fill the open screen from the profile
@@ -38,7 +38,7 @@ function draw() {                                                     // fill th
 function texts() {
   document.documentElement.lang = langTag(); document.documentElement.dir = rtl() ? 'rtl' : 'ltr'; document.documentElement.dataset.l = S.lang;
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
-  $('lang').replaceChildren(ico('globe'), LANGS.find(l => l.id === S.lang).name.replace(/ \(.*/, '')); $('lang').ariaLabel = t('language'); $('mute').replaceChildren(ico('gear')); $('mute').ariaLabel = $('mute').title = t('settings'); $('gearDone').replaceChildren(ico('back')); $('gearDone').ariaLabel = t('back'); $('pname').placeholder = $('pname').ariaLabel = t('yourname'); $('code').placeholder = $('code').ariaLabel = t('roomcode'); $('code').style.fontSize = '17px';
+  $('lang').replaceChildren(ico('globe')); $('lang').ariaLabel = t('language'); $('mute').replaceChildren(ico('gear')); $('mute').ariaLabel = $('mute').title = t('settings'); $('gearDone').replaceChildren(ico('back')); $('gearDone').ariaLabel = t('back'); $('pname').placeholder = $('pname').ariaLabel = t('yourname'); $('code').placeholder = $('code').ariaLabel = t('roomcode'); $('code').style.fontSize = '17px';
   modes(); lobKey = ''; if (room) lobby(); draw();
 }
 async function pickLang(id) { if (await setLang(id)) { S.lang = id; save(); texts(); } else toast(t('e_timeout'), true); }
@@ -100,8 +100,8 @@ function trigger() {
   const tier = G.kind === 'solo' ? G.tier - 1 : 0; if (now - G.shotAt < w.cd / (1 + tier * .13)) return;
   if (G.kind === 'tag' && !mine()?.alive) return;
   if (G.mag[G.cur] <= 0) { sfx.empty(); reload(); return; }
-  G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1 }[G.cur]); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
-  const heavy = G.cur === 'shotgun' || G.cur === 'sniper';
+  G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1 }[G.cur] ?? .12); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
+  const heavy = ['shotgun', 'sniper', 'crossbow'].includes(G.cur);
   if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), (zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4)) * HELP[S.help], G.cur === 'shotgun' ? 1.2 : 0); W.shot(r?.on || r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
   else { const tw = Battle.towerAim(), attack = tw && mine().team === st.siege?.attackers; W.shot(tw ? W.towerPoint?.() : null, heavy, false, G.mag[G.cur] <= 0); if (tag('hit', attack) === null && attack) room.send({ t: 'towerhit', side: G.cur === SIDEARM }); }
   if (G.mag[G.cur] <= 0) setTimeout(() => G && G.mag[G.cur] <= 0 && reload(), 260);
@@ -110,6 +110,8 @@ function struck(r) {
   if (!r) { G.combo = 0; return; }
   if (r.blocked) { msg('', t('boss'), 900); return; }
   G.hits++; mark(r.crit ? '#ffd23f' : undefined); sfx.hit(); G.score += r.bolts * 25;
+  if (G.cur === 'zap' && r.hits && r.point && Math.random() < .5) { const x = W.ricochet(r.point, spec('zap').dmg * .7, true); if (x) downed(x, false, false); }                 // lightning jumps on
+  if (G.cur === 'crossbow' && r.hits && r.point) for (const d of W.blast(r.on || r.point, 2.7, 60)) downed(d, false, false);
   if (r.bolts && Train.running()) Train.step(0, 'bolt'); if (r.guard) sfx.clang(); if (G.perk.ricochet && r.hits && r.point && Math.random() < .5 + G.perk.ricochet * .25) { const x = W.ricochet(r.point, spec(G.cur).dmg * .45 * G.perk.ricochet); if (x) downed(x, false, false); } for (const d of r.kills) downed(d, r.crit);
 }
 /** A drone is finished, by the player or by a friendly one. Every kill raises the heat, and heat raises the threat. */
@@ -257,7 +259,7 @@ function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle
 
 /* Range and matches share the player detector */
 async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd().catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
-async function aiLoop() { while (aiOn) { if (!cam.on || document.hidden || G?.paused) { await new Promise(r => setTimeout(r, 200)); continue; } try { await Vis.look($('cam'), zoomOf()); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); } if (scan) scanStep(); await new Promise(r => setTimeout(r, 25)); } }
+async function aiLoop() { while (aiOn) { if (!cam.on || document.hidden || G?.paused) { await new Promise(r => setTimeout(r, 200)); continue; } try { await Vis.look($('cam'), zoomOf()); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); } if (scan) scanStep(); await new Promise(r => setTimeout(r, Math.max(25, Math.min(180, Vis.vision.ms * (W.quality() ? 1.2 : .6))))); } }           // the game gets the graphics chip back between two looks
 async function range() {
   await sensors(); await ready; if (!cam.on) return needCam(range); W.clearField(); G = reset('range'); G.live = true; show('hud'); stayAwake(true);
   if (await startAI()) msg(t('rangeTip'), '', 2600);
@@ -379,6 +381,7 @@ if (!/^\d+%$/.test(S.vol)) S.vol = '60%'; if (!['auto', 'smooth', 'high'].includ
 haptics.on = S.vib; document.body.classList.toggle('lefty', S.lefty);
 /* Controls */
 const on = (id, f) => $(id).onclick = () => { unlock(); sfx.click(); f(); };
+{ const h = $('heroPad'); let x = 0; h.onpointerdown = e => { x = e.clientX; h.setPointerCapture?.(e.pointerId); }; h.onpointermove = e => { if (!e.buttons) return; W.spinStand((e.clientX - x) * .012); x = e.clientX; }; }
 on('bSolo', solo); on('bRange', range); on('bGear', () => openArmory()); on('gunTag', () => openArmory()); on('bStore', openStore); on('meLp', openStore); on('barLp', () => { if (screen !== 'store') { from = screen; openStore(); } }); on('bCareer', openCareer); on('meCard', openCareer); on('ovC', () => { quit(); openArmory(); });
 const toMarker = () => { from = screen; show('marker'); $('marker').scrollTop = 0; }; on('bMarker', toMarker); on('lobMark', toMarker);
 let from = 'home'; on('gearDone', () => { const s = screen === 'store' || screen === 'marker' ? from : 'home'; from = 'home'; show(s); });
