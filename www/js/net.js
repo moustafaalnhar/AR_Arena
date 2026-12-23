@@ -1,9 +1,9 @@
 // Room-code multiplayer. The host phone judges; phones talk directly to each other (WebRTC).
-import * as R from './rules.js';
-const PREFIX = 'ar-arena-1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+import * as R from './rules.js'; import * as Near from './near.js';
+const PREFIX = 'ar-arena-2-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 let lib = null;
 const loadLib = () => lib ||= window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).catch(e => { lib = null; throw e; });
-const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), b => ABC[b % ABC.length]).join('');
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => ABC[b % ABC.length]).join('');
 const opts = () => window.SHUAA_PEER || {};
 const validSig = s => Array.isArray(s) && s.length === 32 && s.every(v => typeof v === 'number' && v >= 0 && v <= 1);
 
@@ -14,10 +14,17 @@ const common = (peer, code) => { const subs = new Set(), o = { peer, state: null
 // A hold is repeated while it lasts. If this phone freezes, the repeats stop and the host lets go.
 const holder = raw => { let t = 0; const stop = () => clearInterval(t); return { stop, send(d) { if (d?.t === 'hold') { stop(); if (d.on === true) { const until = performance.now() + 15000; t = setInterval(() => performance.now() < until || d.action === 'repair' ? raw(d) : stop(), 300); } } raw(d); } }; };
 
-export async function host({ name, weapon, medal, mode, settings, onState, onEvent, onError }) {
+/* The number both phones show before a player is let in. It is made from the two encryption fingerprints of this very connection,
+   so a stranger who sits in between, or who answers under someone's name, produces a different one. */
+async function pinOf(c) {
+  const pc = c.peerConnection, f = d => (d?.sdp.match(/a=fingerprint:\S+ (\S+)/) || [])[1] || '', two = [f(pc.localDescription), f(pc.remoteDescription)].sort().join('|');
+  const h = new DataView(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(two))); return String(h.getUint32(0) % 10000).padStart(4, '0');
+}
+const plain = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
+export async function host({ name, weapon, medal, mode, settings, onState, onEvent, onError, onAsk = async () => false }) {
   await loadLib();
   const m = R.createMatch(mode, settings), conns = new Map(), now = () => performance.now();
-  let peer, code, timer, dirty = true, lastSend = 0; const sent = new Map(), looks = new Map(), fresh = new Set();
+  let beacon = null, peer, code, timer, dirty = true, lastSend = 0; const sent = new Map(), looks = new Map(), fresh = new Set();
   for (let i = 0; ; i++) {
     code = newCode();
     try { peer = await open(new Peer(PREFIX + code, opts())); break; } catch (e) { if (i > 2 || e.type !== 'unavailable-id') throw e; }
@@ -63,14 +70,22 @@ export async function host({ name, weapon, medal, mode, settings, onState, onEve
     if (!p.voice) return; if (!on) { if (p.floor) p.floor = t + VOICE.lingerMs; return; } const others = Object.values(m.players).filter(o => o !== p && o.voice && o.floor && crowd(o) === crowd(p));
     if (!p.floor && others.length >= VOICE.speakers) { const idle = others.filter(o => o.floor !== Infinity).sort((a, b) => a.floor - b.floor)[0]; if (!idle) return send(p.id, { t: 'busy' }); idle.floor = 0; } p.floor = Infinity;
   }
+  /* The door. Nobody gets in by code alone: the host sees the name and the number and decides. A phone that was in before may come back with its pass. */
+  const passes = new Map(), door = new Set(), out = new Set(); let queue = Promise.resolve();
+  const letIn = (c, d, pass) => { if (!c.open) return; passes.set(pass, d.name); R.addPlayer(m, c.peer, d.name, d.weapon, d.medal); conns.set(c.peer, c); fresh.add(c.peer); c.send({ t: 'in', pass }); dirty = true; }, no = (c, why) => { if (c.open) c.send({ t: 'no', why }); setTimeout(() => c.close(), 400); };
+  async function knock(c, d) {
+    d = { name: plain(d.name, 14) || 'Player', weapon: d.weapon, medal: d.medal, pass: typeof d.pass === 'string' ? d.pass : '' }; if (d.pass && passes.has(d.pass) && !out.has(d.pass)) return letIn(c, { ...d, name: passes.get(d.pass) }, d.pass);
+    if (m.phase !== 'lobby') return no(c, 'locked'); if (door.size >= 6) return no(c, 'busy'); door.add(c); const pin = await pinOf(c), fresh2 = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); c.send({ t: 'wait' });
+    queue = queue.then(async () => { const yes = c.open && (opts().admit === true || await onAsk({ name: d.name, pin, gone: () => !c.open }).catch(() => false)); door.delete(c); if (!c.open) return; if (!yes) return no(c, 'refused'); if (m.phase !== 'lobby') return no(c, 'locked'); letIn(c, d, fresh2); });
+  }
   peer.on('connection', c => {
+    let said = false, tokens = 90, last = now(); const strange = setTimeout(() => { if (!said) c.close(); }, 10000);
     c.on('data', d => {
-      if (!conns.has(c.peer)) {
-        if (d?.t !== 'join') return;
-        R.addPlayer(m, c.peer, d.name, d.weapon, d.medal); conns.set(c.peer, c); fresh.add(c.peer); dirty = true;
-      } else act(c.peer, d);
+      /* No phone needs more than 45 messages a second. One that keeps flooding is cut off. */
+      const t = now(); tokens = Math.min(90, tokens + (t - last) * .045); last = t; if (--tokens < 0) { if (tokens < -200) c.close(); return; }
+      if (!d || typeof d !== 'object') return; if (conns.get(c.peer) === c) return act(c.peer, d); if (d.t !== 'join' || said) return; said = true; clearTimeout(strange); knock(c, d).catch(e => { console.warn(e); no(c, 'refused'); });
     });
-    const bye = () => { if (conns.get(c.peer) === c) { conns.delete(c.peer); R.removePlayer(m, c.peer, now()); dirty = true; } };
+    const bye = () => { door.delete(c); if (conns.get(c.peer) === c) { conns.delete(c.peer); R.removePlayer(m, c.peer, now()); dirty = true; } };
     c.on('close', bye); c.on('error', bye);
     c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') bye(); });
   });
@@ -81,9 +96,16 @@ export async function host({ name, weapon, medal, mode, settings, onState, onEve
   push();
   return Object.assign(room.o, { code, isHost: true, send: h.send, setMode: x => room.o.setOptions({ mode: x }), setOptions(o) { const ok = R.setOptions(m, o); dirty ||= ok; return ok; }, moveTeam(id, team) { const ok = R.setTeam(m, id, team, true); dirty ||= ok; return ok; },
     start: () => { const ok = R.start(m, now()); dirty = true; return ok; }, lobby() { R.toLobby(m); dirty = true; },
-    leave() { clearInterval(timer); h.stop(); conns.forEach(c => c.close()); peer.destroy(); } });
+    /** Shows a player the door for good */
+    kick(id) { const c = conns.get(id); if (!c) return; const n = m.players[id]?.name; for (const [k, v] of passes) if (v === n) out.add(k); no(c, 'refused'); conns.delete(id); R.removePlayer(m, id, now()); dirty = true; },
+    /** Lets phones within about ten metres find this room, or stops it */
+    async near(on) { beacon?.stop(); beacon = null; if (on) beacon = await Near.listen(window.Peer, opts(), () => ({ code, name: m.players[me].name, mode: m.mode, n: Object.keys(m.players).length })); return !!beacon?.on; },
+    leave() { beacon?.stop(); clearInterval(timer); h.stop(); conns.forEach(c => c.close()); peer.destroy(); } });
 }
-export async function join({ code, name, weapon, medal, onState, onEvent, onError }) {
+/** Rooms within about ten metres */
+export async function nearby() { await loadLib(); return Near.search(window.Peer, opts()); }
+const PASS = 'ararena.pass';
+export async function join({ code, name, weapon, medal, onState, onEvent, onError, onPin, stop }) {
   await loadLib();
   const peer = await open(new Peer(opts()));
   const c = peer.connect(PREFIX + code.toUpperCase().trim(), { reliable: true });
@@ -94,13 +116,16 @@ export async function join({ code, name, weapon, medal, onState, onEvent, onErro
     const to = setTimeout(() => no(Error('timeout')), 15000);
     c.on('open', () => { clearTimeout(to); ok(); }); peer.on('error', e => { clearTimeout(to); no(e); });
   }).catch(e => { peer.destroy(); throw e; });
+  /* Wait to be let in */
+  code = code.toUpperCase().trim(); await new Promise((ok, no) => { const to = setTimeout(() => no(Error('timeout')), 150000), end = f => x => { clearTimeout(to); f(x); }; let mine = ''; try { const o = JSON.parse(sessionStorage[PASS] || '{}'); if (o.code === code) mine = o.pass; } catch { } stop?.(end(() => no(Error('stopped'))));
+    c.on('data', async d => { if (d?.t === 'wait') onPin?.(await pinOf(c)); if (d?.t === 'no') end(no)(Error(['locked', 'busy'].includes(d.why) ? d.why : 'refused')); if (d?.t === 'in') { try { sessionStorage[PASS] = JSON.stringify({ code, pass: d.pass }); } catch { } end(ok)(); } }); c.on('close', () => end(no)(Error('refused'))); c.send({ t: 'join', name, weapon, medal: R.medalId(medal), pass: mine });
+  }).catch(e => { peer.destroy(); throw e; }); seen = performance.now();
   const lost = why => { if (!left) { left = true; clearInterval(w); h.stop(); peer.destroy(); onError(Error(why)); } };
   const w = setInterval(() => performance.now() - seen > 8000 && lost('lost'), 1000);
   const room = common(peer, code.toUpperCase().trim()), h = holder(d => c.open && c.send(d));
-  c.on('data', d => { seen = performance.now(); if (d.t === 'state') { const s = merge(d.s); room.seen(s); onState(s); } else onEvent(d); });
+  c.on('data', d => { seen = performance.now(); if (d?.t === 'state') { const s = merge(d.s); room.seen(s); onState(s); } else if (d && !['in', 'wait', 'no'].includes(d.t)) onEvent(d); });
   c.on('close', () => lost('lost'));
   peer.on('disconnected', () => { if (!left && !peer.destroyed) peer.reconnect(); });
-  c.send({ t: 'join', name, weapon, medal: R.medalId(medal) });
   return Object.assign(room.o, { code, isHost: false, send: h.send, leave() { left = true; clearInterval(w); h.stop(); c.close(); peer.destroy(); } });
 }
 const open = p => new Promise((ok, no) => {

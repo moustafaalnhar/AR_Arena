@@ -1,6 +1,6 @@
 // 3D layer drawn over the live camera: drones, shots, effects and the weapon in your hands. The real world is always the scene.
 import * as T from '../lib/three.module.min.js';
-import { gun, tickSkins } from './guns.js'; import { ViewModel } from './viewmodel.js'; import { ATLAS } from './hands.js'; import { SIZE, release, skinId } from '../lib/skins.js'; import { BodyHighlights, Occluders } from '../lib/body.js'; import { Tower, solvePose, MARKER } from './tower.js'; import * as Dr from './drones.js'; import * as Fx from './fx.js'; import { like } from './rules.js';
+import { gun, tickSkins } from './guns.js'; import { ViewModel } from './viewmodel.js'; import { ATLAS } from './hands.js'; import { SIZE, release, skinId } from '../lib/skins.js'; import { BodyHighlights, Occluders } from '../lib/body.js'; import { Tower, solvePose, MARKER } from './tower.js'; import * as Dr from './drones.js'; import * as Fx from './fx.js'; import { like } from './rules.js'; import { Trooper } from './trooper.js';
 const V = T.Vector3, rand = (a, b) => a + Math.random() * (b - a), D = Math.PI / 180;
 export const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .03, 200);
 export let renderer;
@@ -92,8 +92,13 @@ export function thumb(id, camo) {                                        // side
 }
 /* Weapon on display in the menu */
 const stand = new T.Group(); stand.visible = false; camera.add(stand); let turn = 0, came = 0;
-export function display(id, camo) { stand.clear(); const g = gun(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); Object.assign(w.userData, { len: z.z, tall: z.y, skin: skinId(camo) }); stand.add(w); came = 0; }
-export function displayMate(paint, role) { stand.clear(); const g = Dr.build('scout', paint, Dr.ROLE[role]), w = new T.Group(); w.add(g); Object.assign(w.userData, { len: 1.05, tall: .62, skin: 'black', drone: g, face: -1.05 }); stand.add(w); came = 0; }
+export function display(id, camo) { troop?.dispose(); troop = null; stand.clear(); const g = gun(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); Object.assign(w.userData, { len: z.z, tall: z.y, skin: skinId(camo) }); stand.add(w); came = 0; }
+export function displayMate(paint, role) { troop?.dispose(); troop = null; stand.clear(); const g = Dr.build('scout', paint, Dr.ROLE[role]), w = new T.Group(); w.add(g); Object.assign(w.userData, { len: 1.05, tall: .62, skin: 'black', drone: g, face: -1.05 }); stand.add(w); came = 0; }
+/** The lobby figure carries the player's own weapon */
+let troop = null; export function displayTrooper(id, camo) { troop?.dispose(); stand.clear(); troop = new Trooper(id, camo); const w = new T.Group(); w.add(troop.g); Object.assign(w.userData, { skin: skinId(camo), troop }); stand.add(w); came = 0; }
+export const trooperFire = n => troop?.fire(n), trooperShot = () => { const s = troop?.shot; if (s) troop.shot = false; return s; };
+/** How far the phone has just turned, in radians, easing back to nothing: the lobby shifts against it, so it seems to hang in the room */
+const lean = { x: 0, y: 0, yaw: null, pitch: 0 }; export function drift(dt) { const f = aim(), yaw = Math.atan2(f.x, -f.z), pitch = Math.asin(Math.max(-1, Math.min(1, f.y))); if (lean.yaw === null) { lean.yaw = yaw; lean.pitch = pitch; } const d = Math.atan2(Math.sin(yaw - lean.yaw), Math.cos(yaw - lean.yaw)), k = 1 - Math.exp(-dt * (Math.abs(d) > .5 ? 5 : 1.1)); lean.yaw += d * k; lean.pitch += (pitch - lean.pitch) * k; lean.x = Math.max(-.4, Math.min(.4, d)); lean.y = Math.max(-.25, Math.min(.25, pitch - lean.pitch)); return lean; }
 /** A finger spins what is on the stand */
 let twist = 0; export const spinStand = a => { twist += a; };
 export const showDisplay = v => { if (v && !stand.visible) came = 0; stand.visible = v; if (!v) flashLight.intensity = 0; scene.environmentIntensity = v ? 1.4 : .75; };
@@ -101,7 +106,10 @@ export const showDisplay = v => { if (v && !stand.visible) came = 0; stand.visib
 function standStep(dt) {
   if (!stand.visible || !stand.children[0]) return; const c = aim().clone().multiplyScalar(1.2).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.6); turn += dt; came = Math.min(1, came + dt * 1.7);
   const w = stand.children[0], wide = camera.aspect > 1, half = Math.tan(camera.fov * D / 2) * 1.2, hw = half * camera.aspect, q = 1 - (1 - came) ** 3, a = Math.sin(turn * .42), sweep = Math.sign(a) * Math.abs(a) ** .7; w.rotation.set(.05 + Math.sin(turn * .31) * .035, Math.PI / 2 - .12 + (w.userData.face || 0) + sweep * .44 + (1 - q) * 1.1, 0, 'XYZ');
-  twist *= Math.exp(-dt * .8); w.rotation.y += twist;
+  twist *= Math.exp(-dt * .8); if (w.userData.troop) {
+    troop.step(dt); const L = document.body.classList.contains('lobby'), fit = half * 2 * (wide ? .69 : .4) / 1.95; w.rotation.set(.05, -.45 + twist + Math.sin(turn * .22) * .1 + (1 - q) * 1.6, 0, 'XYZ'); stand.scale.setScalar(fit * (.7 + .3 * q)); stand.position.set((wide ? (L && !document.body.classList.contains('side') ? 0 : -hw * .5) : 0) - Math.tan(lean.x) * 1.2, (wide ? -half * .74 : -half * .24) - Math.tan(lean.y) * 1.2, -1.2); flashLight.position.set(stand.position.x + .5, stand.position.y + .9, -1.75); flashLight.color.set('#6fe9ff'); flashLight.intensity = 3; return;
+  }
+  w.rotation.y += twist;
   w.userData.drone?.userData.rotors.forEach((r, i) => r.rotateY((i % 2 ? 1 : -1) * dt * 40));
   const fit = Math.min(hw * 2 * (wide ? .31 : .84) / w.userData.len, half * 2 * (wide ? .4 : .185) / w.userData.tall); stand.scale.setScalar(fit * (.9 + .1 * q)); stand.position.set(wide ? -hw * .57 : 0, (wide ? .02 : half * .4) + Math.sin(turn * .9) * .004 - (1 - q) * .05, -1.2);
   flashLight.position.set(stand.position.x + .5, stand.position.y + .42, -1.75); flashLight.color.set('#ffb070'); flashLight.intensity = 9;                    // cool light from behind draws the outline

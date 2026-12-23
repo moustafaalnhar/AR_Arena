@@ -61,4 +61,7 @@ export default {
   hints: 'Astuces',
   // More weapons and playful finishes
   blaster: 'Nayzak', zap: 'Saiqa', crossbow: 'Sahm', minigun: 'Zawbaa', blaster_d: 'Pistolet à rayons', zap_d: 'Lance-éclairs', crossbow_d: 'Arbalète', minigun_d: 'Mitrailleuse rotative', s_candy: 'Bonbon', s_comic: 'Bande dessinée', s_slime: 'Gelée', s_graffiti: 'Tags', s_monster: 'Monstre', s_ocean: 'Océan', s_dragon: 'Dragons', s_holo: 'Hologramme',
+  // Nearby rooms and the door
+  near: 'Chercher des joueurs près de moi', near_on: 'Les téléphones proches voient ce salon', near_none: "Aucun salon à 10 mètres environ. Demande à ton ami d'activer la recherche.", near_m: '{0} m', near_wait: 'On regarde autour de toi…', e_loc: 'Autorise la position pour trouver des joueurs proches', near_note: "Ta position ne va qu'aux téléphones proches et n'est jamais enregistrée.", ask_join: '{0} veut entrer', ask_pin: 'Les deux téléphones doivent afficher le même nombre. Sinon, refuse.', pin_wait: "En attente de l'hôte. Ton nombre :", admit: 'Laisser entrer', refuse: 'Refuser', e_refused: "L'hôte ne t'a pas laissé entrer", e_locked: 'Ce match a déjà commencé. Attends le prochain.',
+  kick: 'Retirer du salon',
 };

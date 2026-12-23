@@ -7,7 +7,7 @@ async def main():
   async with async_playwright() as p:
     pg=[]
     for i in range(2):
-      b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--disable-gpu','--disable-features=WebRtcHideLocalIpsWithMdns']); g=await b.new_page(); await g.route('**/js/main.js',lambda r:r.fulfill(body='',content_type='text/javascript')); await g.goto('http://127.0.0.1:8126/'); await g.evaluate("window.SHUAA_PEER={host:'127.0.0.1',port:9000,path:'/',config:{iceServers:[]}}"); pg.append(g)
+      b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--disable-gpu','--disable-features=WebRtcHideLocalIpsWithMdns']); g=await b.new_page(); await g.route('**/js/main.js',lambda r:r.fulfill(body='',content_type='text/javascript')); await g.goto('http://127.0.0.1:8126/'); await g.evaluate("window.SHUAA_PEER={admit:true,host:'127.0.0.1',port:9000,path:'/',config:{iceServers:[]}}"); pg.append(g)
     H,C=pg
     code=await H.evaluate("async()=>{const N=await import('./js/net.js');window.st=null;window.room=await N.host({name:'Host',weapon:'rifle',mode:'tdm',settings:{minutes:15},onState:s=>st=s,onEvent(){},onError:e=>console.log(e)});return room.code}")
     print(N,'guests joined in s:',await C.evaluate("""async([code,n])=>{const N=await import('./js/net.js'),t=performance.now();window.g=[];window.lost=0;for(let i=0;i<n;i+=5)await Promise.all(Array.from({length:Math.min(5,n-i)},async()=>{const o={ev:0,n:0,s:null};o.r=await N.join({code,name:'G'+g.length,weapon:'rifle',onState:s=>{o.s=s;o.n++},onEvent:e=>{o.ev++;if(o.t){(window.lat||=[]).push(performance.now()-o.t);o.t=0}},onError:()=>lost++});g.push(o)}));return ((performance.now()-t)/1000).toFixed(1)}""",[code,N]))

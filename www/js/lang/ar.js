@@ -61,4 +61,7 @@ export default {
   hints: 'التلميحات',
   // More weapons and playful finishes
   blaster: 'نيزك', zap: 'صاعقة', crossbow: 'سهم', minigun: 'زوبعة', blaster_d: 'مسدس أشعة', zap_d: 'قاذف برق', crossbow_d: 'قوس ونشّاب', minigun_d: 'مدفع دوّار', s_candy: 'حلوى', s_comic: 'قصص مصورة', s_slime: 'هلام', s_graffiti: 'جرافيتي', s_monster: 'وحش', s_ocean: 'محيط', s_dragon: 'تنين', s_holo: 'هولوغرام',
+  // Nearby rooms and the door
+  near: 'ابحث عن لاعبين قربي', near_on: 'يمكن للهواتف القريبة إيجاد الغرفة', near_none: 'لا غرفة ضمن 10 أمتار تقريباً. اطلب من صديقك تشغيل البحث القريب.', near_m: '{0} م', near_wait: 'نبحث حولك…', e_loc: 'اسمح بالموقع لإيجاد اللاعبين القريبين', near_note: 'موقعك يصل فقط إلى الهواتف القريبة منك ولا يُحفظ أبداً.', ask_join: '{0} يريد الانضمام', ask_pin: 'يجب أن يظهر الرقم نفسه على الهاتفين. إن اختلف فارفض.', pin_wait: 'بانتظار المضيف. رقمك:', admit: 'اسمح له', refuse: 'ارفض', e_refused: 'لم يسمح لك المضيف بالدخول', e_locked: 'بدأت هذه المباراة. انتظر التالية.',
+  kick: 'أخرجه من الغرفة',
 };

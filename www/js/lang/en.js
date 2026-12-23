@@ -62,4 +62,7 @@ export default {
   hints: 'Hints',
   // More weapons and playful finishes
   blaster: 'Nayzak', zap: 'Saiqa', crossbow: 'Sahm', minigun: 'Zawbaa', blaster_d: 'Ray gun', zap_d: 'Lightning gun', crossbow_d: 'Crossbow', minigun_d: 'Minigun', s_candy: 'Candy', s_comic: 'Comic', s_slime: 'Slime', s_graffiti: 'Graffiti', s_monster: 'Monster', s_ocean: 'Ocean', s_dragon: 'Dragon', s_holo: 'Hologram',
+  // Nearby rooms and the door
+  near: 'Find players near me', near_on: 'Nearby phones can find this room', near_none: 'No room found within about 10 metres. Ask your friend to turn on nearby search.', near_m: '{0} m', near_wait: 'Looking around you…', e_loc: 'Allow location to find players near you', near_note: 'Your position goes only to phones close to you and is never saved.', ask_join: '{0} wants to join', ask_pin: 'Both phones must show the same number. If they differ, refuse.', pin_wait: 'Waiting for the host. Your number:', admit: 'Let in', refuse: 'Refuse', e_refused: 'The host did not let you in', e_locked: 'This match has already started. Wait for the next one.',
+  kick: 'Remove from room',
 };

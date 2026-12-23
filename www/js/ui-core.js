@@ -40,6 +40,7 @@ export function pic(weapon, skin, cls = '') { const i = el('img', 'pic ' + cls),
 /* What stands on the turntable. Building a gun is not free, so only when it changes. */
 let onStage = ''; export function stage(weapon, skin) { const k = weapon + '|' + skin; if (k !== onStage) { onStage = k; U.W.display(weapon, skin); } }
 
+export function stageTrooper(weapon, skin) { const k = 'troop|' + weapon + skin; if (k !== onStage) { onStage = k; U.W.displayTrooper(weapon, skin); } }
 export function stageMate(paint, role) { const k = 'mate|' + paint + role; if (k !== onStage) { onStage = k; U.W.displayMate(paint, role); } }
 
 /* One confirm box and one toast for the whole app */

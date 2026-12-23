@@ -61,4 +61,7 @@ export default {
   hints: 'İpuçları',
   // More weapons and playful finishes
   blaster: 'Nayzak', zap: 'Saiqa', crossbow: 'Sahm', minigun: 'Zawbaa', blaster_d: 'Işın tabancası', zap_d: 'Şimşek silahı', crossbow_d: 'Tatar yayı', minigun_d: 'Döner namlulu', s_candy: 'Şekerleme', s_comic: 'Çizgi roman', s_slime: 'Balçık', s_graffiti: 'Duvar yazısı', s_monster: 'Canavar', s_ocean: 'Okyanus', s_dragon: 'Ejderha', s_holo: 'Hologramlı',
+  // Nearby rooms and the door
+  near: 'Yakınımdaki oyuncuları bul', near_on: 'Yakındaki telefonlar bu odayı görebilir', near_none: 'Yaklaşık 10 metre içinde oda yok. Arkadaşından yakın aramayı açmasını iste.', near_m: '{0} m', near_wait: 'Çevrene bakılıyor…', e_loc: 'Yakındaki oyuncuları bulmak için konuma izin ver', near_note: 'Konumun yalnızca yakındaki telefonlara gider ve asla kaydedilmez.', ask_join: '{0} katılmak istiyor', ask_pin: 'İki telefonda da aynı sayı görünmeli. Farklıysa reddet.', pin_wait: 'Ev sahibi bekleniyor. Sayın:', admit: 'İçeri al', refuse: 'Reddet', e_refused: 'Ev sahibi seni içeri almadı', e_locked: 'Bu maç başladı. Sonrakini bekle.',
+  kick: 'Odadan çıkar',
 };

@@ -61,4 +61,7 @@ export default {
   hints: 'Dicas',
   // More weapons and playful finishes
   blaster: 'Nayzak', zap: 'Saiqa', crossbow: 'Sahm', minigun: 'Zawbaa', blaster_d: 'Pistola de raios', zap_d: 'Lança-raios', crossbow_d: 'Besta', minigun_d: 'Metralhadora giratória', s_candy: 'Doce', s_comic: 'Quadrinhos', s_slime: 'Gosma', s_graffiti: 'Grafite', s_monster: 'Monstro', s_ocean: 'Oceano', s_dragon: 'Dragão', s_holo: 'Holograma',
+  // Nearby rooms and the door
+  near: 'Procurar jogadores perto de mim', near_on: 'Celulares próximos podem ver esta sala', near_none: 'Nenhuma sala a cerca de 10 metros. Peça ao seu amigo para ligar a busca.', near_m: '{0} m', near_wait: 'Procurando ao seu redor…', e_loc: 'Permita a localização para achar jogadores próximos', near_note: 'Sua localização só vai para celulares próximos e nunca é guardada.', ask_join: '{0} quer entrar', ask_pin: 'Os dois celulares devem mostrar o mesmo número. Se não, recuse.', pin_wait: 'Esperando o anfitrião. Seu número:', admit: 'Deixar entrar', refuse: 'Recusar', e_refused: 'O anfitrião não deixou você entrar', e_locked: 'Esta partida já começou. Espere a próxima.',
+  kick: 'Tirar da sala',
 };

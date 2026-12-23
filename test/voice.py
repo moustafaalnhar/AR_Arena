@@ -1,7 +1,7 @@
 # Real voice between real browsers with a beeping fake microphone. What arrives is read from WebRTC's own statistics.
 import asyncio,subprocess
 from playwright.async_api import async_playwright
-INIT="window.SHUAA_PEER={host:'127.0.0.1',port:9000,path:'/',config:{iceServers:[]}}"
+INIT="window.SHUAA_PEER={admit:true,host:'127.0.0.1',port:9000,path:'/',config:{iceServers:[]}}"
 async def main():
   s=[subprocess.Popen(['python3','-m','http.server','8127','-d','www'],stdout=-3,stderr=-3),subprocess.Popen(['node','test/peer-server.js'],stdout=-3,stderr=-3)]; await asyncio.sleep(2)
   try:

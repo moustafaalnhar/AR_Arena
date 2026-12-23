@@ -61,4 +61,7 @@ export default {
   hints: 'Petunjuk',
   // More weapons and playful finishes
   blaster: 'Nayzak', zap: 'Saiqa', crossbow: 'Sahm', minigun: 'Zawbaa', blaster_d: 'Pistol sinar', zap_d: 'Senapan petir', crossbow_d: 'Busur silang', minigun_d: 'Senapan putar', s_candy: 'Permen', s_comic: 'Komik', s_slime: 'Lendir', s_graffiti: 'Grafiti', s_monster: 'Raksasa', s_ocean: 'Samudra', s_dragon: 'Naga', s_holo: 'Holografik',
+  // Nearby rooms and the door
+  near: 'Cari pemain di dekatku', near_on: 'Ponsel di dekat sini bisa melihat ruang ini', near_none: 'Tidak ada ruang dalam sekitar 10 meter. Minta temanmu menyalakan pencarian.', near_m: '{0} m', near_wait: 'Mencari di sekitarmu…', e_loc: 'Izinkan lokasi untuk menemukan pemain di dekatmu', near_note: 'Lokasimu hanya dikirim ke ponsel di dekatmu dan tidak pernah disimpan.', ask_join: '{0} ingin bergabung', ask_pin: 'Kedua ponsel harus menunjukkan angka yang sama. Jika berbeda, tolak.', pin_wait: 'Menunggu tuan rumah. Angkamu:', admit: 'Izinkan masuk', refuse: 'Tolak', e_refused: 'Tuan rumah tidak mengizinkanmu masuk', e_locked: 'Pertandingan ini sudah dimulai. Tunggu yang berikutnya.',
+  kick: 'Keluarkan dari ruang',
 };

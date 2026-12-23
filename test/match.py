@@ -8,7 +8,7 @@ async def main():
     bs=[];ps=[]
     async def phone(cam,weapon):
       b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=F(cam)); bs.append(b); c=await b.new_context(viewport={'width':390,'height':800},locale='en-US',permissions=['camera'])
-      await c.add_init_script("window.SHUAA_PEER={host:'127.0.0.1',port:9000,path:'/',config:{iceServers:[]}};if(!localStorage.shuaa)localStorage.shuaa=JSON.stringify({lang:'en',snd:false,gads:['shield','flash']});if(!localStorage['ararena.profile'])localStorage['ararena.profile']=JSON.stringify({weapons:['%s'],medals:['falcon'],eq:{weapon:'%s',skins:{},medal:'falcon'}})"%(weapon,weapon))
+      await c.add_init_script("window.SHUAA_PEER={admit:true,host:'127.0.0.1',port:9000,path:'/',config:{iceServers:[]}};if(!localStorage.shuaa)localStorage.shuaa=JSON.stringify({lang:'en',snd:false,gads:['shield','flash']});if(!localStorage['ararena.profile'])localStorage['ararena.profile']=JSON.stringify({weapons:['%s'],medals:['falcon'],eq:{weapon:'%s',skins:{},medal:'falcon'}})"%(weapon,weapon))
       g=await c.new_page(); g.errs=[]; g.on('pageerror',lambda e:g.errs.append(str(e))); await g.goto('http://127.0.0.1:8125/'); await g.click('#bFfa'); ps.append(g); return g
     async def host(g,n,mode): await g.fill('#pname',n); await g.click(f'#modes button:nth-child({mode})'); await g.click('#bHost'); await g.wait_for_selector('#lobby:not([hidden])',timeout=60000); return await g.inner_text('#bigCode')
     async def join(g,n,code): await g.fill('#pname',n); await g.fill('#code',code); await g.click('#bJoin'); await g.wait_for_selector('#lobby:not([hidden])',timeout=60000)
