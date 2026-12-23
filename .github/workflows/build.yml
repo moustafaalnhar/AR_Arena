@@ -36,7 +36,8 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
+      - run: mkdir _site && cp -R site/. _site/ && cp -R www _site/play      # the website, with the browser version of the game under /play/
       - uses: actions/upload-pages-artifact@v3
-        with: { path: www }
+        with: { path: _site }
       - id: d
         uses: actions/deploy-pages@v4

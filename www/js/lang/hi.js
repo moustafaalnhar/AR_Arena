@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'हो गया', back: 'वापस', menu: 'मेनू', cancel: 'रद्द करें', close: 'बंद करें', retry: 'फिर कोशिश करें', loading: 'लोड हो रहा है…', comma: ', ', settings: 'सेटिंग', language: 'भाषा', sound: 'आवाज़', on: 'चालू', off: 'बंद', tips_again: 'टिप्स फिर दिखाएँ', tips_reset: 'टिप्स फिर से दिखेंगी', got_it: 'समझ गया',
+  name: 'AR Arena', done: 'हो गया', back: 'वापस', menu: 'मेनू', cancel: 'रद्द करें', close: 'बंद करें', retry: 'फिर कोशिश करें', loading: 'लोड हो रहा है…', comma: ', ', settings: 'सेटिंग', language: 'भाषा', music: 'संगीत', sound: 'आवाज़', on: 'चालू', off: 'बंद', tips_again: 'टिप्स फिर दिखाएँ', tips_reset: 'टिप्स फिर से दिखेंगी', got_it: 'समझ गया',
   // Weapons and gadgets
   rifle: 'राद', smg: 'बर्क़', lmg: 'जबल', shotgun: 'असद', sniper: 'सक़्र', pistol: 'शिहाब', rifle_d: 'असॉल्ट राइफ़ल', smg_d: 'सबमशीन गन', lmg_d: 'मशीन गन', shotgun_d: 'शॉटगन', sniper_d: 'स्नाइपर राइफ़ल', pistol_d: 'पिस्तौल',
   dmg: 'डैमेज', rate: 'फ़ायर रेट', magz: 'मैगज़ीन', shield: 'कवच', ammo: 'गोला-बारूद', flash: 'फ़्लैशबैंग', medkit: 'इंजेक्शन', rocket: 'रॉकेट', shield_d: '3 से. सुरक्षा', ammo_d: '5 से. मुफ़्त गोलियाँ', flash_d: 'दुश्मन को सुन्न करे', medkit_d: '+40 हेल्थ', rocket_d: 'बड़ा धमाका', reloading: 'रीलोड हो रहा है',

@@ -16,4 +16,4 @@ export async function panel() {
   fill(box, el('div', 'clip', v, el('div', '', el('b', '', t('clip')), el('p', 'note', t('clip_people')), el('div', 'row', C.shareable && btn('btn', 'share', share, t('share')), !native() && btn('btn', 'save', save, t('save'))))));
 }
 /** Row for the settings box, or null where clips cannot be recorded */
-export async function setting() { if (!await load()) return null; const S = U.S, v = el('b', '', t(S.clips ? 'on' : 'off')), b = btn('setr', 'clips', () => { S.clips = !S.clips; U.save(); sfx.click(); v.textContent = t(S.clips ? 'on' : 'off'); b.ariaPressed = S.clips; }, el('span', '', t('clips'), el('small', '', t('clips_d'))), v); b.ariaPressed = S.clips; return b; }
+export async function setting() { if (!await load()) return null; const S = U.S, v = el('b', '', t(S.clips ? 'on' : 'off')), b = btn('setr', 'clips', () => { S.clips = !S.clips; U.save(); sfx.toggle(S.clips); v.textContent = t(S.clips ? 'on' : 'off'); b.ariaPressed = S.clips; }, el('span', '', t('clips'), el('small', '', t('clips_d'))), v); b.ariaPressed = S.clips; return b; }

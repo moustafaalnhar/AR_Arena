@@ -53,8 +53,9 @@ async function save() {                                               // a pictu
 
 /* Language and settings */
 export function languages(cur, pick) { const b = LANGS.map(l => { const x = btn('lg', 'l' + l.id, () => { sfx.click(); dismiss(); pick(l.id); }, l.name); x.lang = l.tag; x.dir = 'auto'; x.ariaPressed = l.id === cur; return x; }); ask({ title: t('language'), body: [el('div', 'langs', ...b)], no: t('close') }); }
-export async function settings({ lang, sound, setSound, pickLang, account }) {
+export async function settings({ lang, sound, setSound, tune, setTune, pickLang, account }) {
   const clips = await Clips.setting();
-  const snd = btn('setr', 'snd', () => { sound = !sound; setSound(sound); sfx.click(); s.textContent = t(sound ? 'on' : 'off'); }, el('span', '', t('sound'))), s = el('b', '', t(sound ? 'on' : 'off')); snd.append(s);
-  ask({ title: t('settings'), body: [btn('setr', 'lang', () => { sfx.click(); languages(lang, pickLang); }, el('span', '', t('language')), el('b', '', LANGS.find(l => l.id === lang).name)), snd, clips, btn('setr', 'account', () => { sfx.click(); dismiss(); account(); }, el('span', '', t('account'))), btn('setr', 'tips', () => { sfx.click(); U.S.tips = []; U.save(); toast(t('tips_reset')); }, el('span', '', t('tips_again')))], no: t('done') });
+  const snd = btn('setr', 'snd', () => { sound = !sound; setSound(sound); sfx.toggle(sound); s.textContent = t(sound ? 'on' : 'off'); }, el('span', '', t('sound'))), s = el('b', '', t(sound ? 'on' : 'off')); snd.append(s);
+  const mv = el('b', '', t(tune ? 'on' : 'off')), mus = btn('setr', 'music', () => { tune = !tune; setTune(tune); sfx.toggle(tune); mv.textContent = t(tune ? 'on' : 'off'); }, el('span', '', t('music')), mv);
+  ask({ title: t('settings'), body: [btn('setr', 'lang', () => { sfx.click(); languages(lang, pickLang); }, el('span', '', t('language')), el('b', '', LANGS.find(l => l.id === lang).name)), snd, mus, clips, btn('setr', 'account', () => { sfx.click(); dismiss(); account(); }, el('span', '', t('account'))), btn('setr', 'tips', () => { sfx.click(); U.S.tips = []; U.save(); toast(t('tips_reset')); }, el('span', '', t('tips_again')))], no: t('done') });
 }

@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'OK', back: 'Retour', menu: 'Menu', cancel: 'Annuler', close: 'Fermer', retry: 'Réessayer', loading: 'Chargement…', comma: ', ', settings: 'Réglages', language: 'Langue', sound: 'Son', on: 'Activé', off: 'Désactivé', tips_again: 'Revoir les conseils', tips_reset: "Les conseils s'afficheront à nouveau", got_it: 'Compris',
+  name: 'AR Arena', done: 'OK', back: 'Retour', menu: 'Menu', cancel: 'Annuler', close: 'Fermer', retry: 'Réessayer', loading: 'Chargement…', comma: ', ', settings: 'Réglages', language: 'Langue', music: 'Musique', sound: 'Son', on: 'Activé', off: 'Désactivé', tips_again: 'Revoir les conseils', tips_reset: "Les conseils s'afficheront à nouveau", got_it: 'Compris',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: "Fusil d'assaut", smg_d: 'Mitraillette', lmg_d: 'Mitrailleuse', shotgun_d: 'Fusil à pompe', sniper_d: 'Fusil de précision', pistol_d: 'Pistolet',
   dmg: 'Dégâts', rate: 'Cadence', magz: 'Chargeur', shield: 'Blindage', ammo: 'Munitions', flash: 'Grenade flash', medkit: 'Stim', rocket: 'Roquette', shield_d: 'Protégé 3 s', ammo_d: 'Munitions libres 5 s', flash_d: 'Étourdit les ennemis', medkit_d: '+40 santé', rocket_d: 'Explosion de zone', reloading: 'Rechargement',

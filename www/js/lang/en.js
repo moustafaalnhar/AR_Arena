@@ -1,7 +1,7 @@
 // English is the reference: every other language has the same keys and uses the same {numbers}. Format: see i18n.js.
 export default {
   // General
-  name: 'AR Arena', done: 'Done', back: 'Back', menu: 'Menu', cancel: 'Cancel', close: 'Close', retry: 'Try again', loading: 'Loading…', comma: ', ', settings: 'Settings', language: 'Language', sound: 'Sound', on: 'On', off: 'Off', tips_again: 'Show tips again', tips_reset: 'Tips will show again', got_it: 'Got it',
+  name: 'AR Arena', done: 'Done', back: 'Back', menu: 'Menu', cancel: 'Cancel', close: 'Close', retry: 'Try again', loading: 'Loading…', comma: ', ', settings: 'Settings', language: 'Language', music: 'Music', sound: 'Sound', on: 'On', off: 'Off', tips_again: 'Show tips again', tips_reset: 'Tips will show again', got_it: 'Got it',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: 'Assault rifle', smg_d: 'Submachine gun', lmg_d: 'Machine gun', shotgun_d: 'Shotgun', sniper_d: 'Sniper rifle', pistol_d: 'Pistol',
   dmg: 'Damage', rate: 'Fire rate', magz: 'Magazine', shield: 'Armour', ammo: 'Resupply', flash: 'Flashbang', medkit: 'Stim', rocket: 'Rocket', shield_d: 'Protected for 3 s', ammo_d: 'Free ammo for 5 s', flash_d: 'Stuns enemies', medkit_d: '+40 health', rocket_d: 'Area blast', reloading: 'Reloading',

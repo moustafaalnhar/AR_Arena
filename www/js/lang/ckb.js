@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'تەواو', back: 'گەڕانەوە', menu: 'مینیو', cancel: 'پاشگەزبوونەوە', close: 'داخستن', retry: 'دووبارە هەوڵ بدە', loading: 'بار دەکرێت…', comma: '، ', settings: 'ڕێکخستن', language: 'زمان', sound: 'دەنگ', on: 'کراوە', off: 'داخراو', tips_again: 'ڕێنماییەکان دووبارە پیشان بدە', tips_reset: 'ڕێنماییەکان دووبارە پیشان دەدرێنەوە', got_it: 'تێگەیشتم',
+  name: 'AR Arena', done: 'تەواو', back: 'گەڕانەوە', menu: 'مینیو', cancel: 'پاشگەزبوونەوە', close: 'داخستن', retry: 'دووبارە هەوڵ بدە', loading: 'بار دەکرێت…', comma: '، ', settings: 'ڕێکخستن', language: 'زمان', music: 'مۆسیقا', sound: 'دەنگ', on: 'کراوە', off: 'داخراو', tips_again: 'ڕێنماییەکان دووبارە پیشان بدە', tips_reset: 'ڕێنماییەکان دووبارە پیشان دەدرێنەوە', got_it: 'تێگەیشتم',
   // Weapons and gadgets
   rifle: 'ڕەعد', smg: 'بەرق', lmg: 'جەبەل', shotgun: 'ئەسەد', sniper: 'سەقر', pistol: 'شیهاب', rifle_d: 'تفەنگی هێرشبەر', smg_d: 'ڕەشاشی سووک', lmg_d: 'ڕەشاشی قورس', shotgun_d: 'ساچمەزەن', sniper_d: 'تفەنگی قەناس', pistol_d: 'دەمانچە',
   dmg: 'زیان', rate: 'خێرایی تەقە', magz: 'مەخزەن', shield: 'زرێ', ammo: 'تەقەمەنی', flash: 'بۆمبی ڕووناکی', medkit: 'دەرزی', rocket: 'مووشەک', shield_d: '3 چرکە پارێزراوی', ammo_d: '5 چرکە تەقەی بێسنوور', flash_d: 'دوژمن گێژ دەکات', medkit_d: '+40 تەندروستی', rocket_d: 'تەقینەوەی فراوان', reloading: 'پڕکردنەوە',

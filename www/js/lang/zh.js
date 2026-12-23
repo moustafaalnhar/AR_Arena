@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: '完成', back: '返回', menu: '菜单', cancel: '取消', close: '关闭', retry: '重试', loading: '加载中…', comma: '，', settings: '设置', language: '语言', sound: '声音', on: '开', off: '关', tips_again: '重新显示提示', tips_reset: '提示会再次出现', got_it: '知道了',
+  name: 'AR Arena', done: '完成', back: '返回', menu: '菜单', cancel: '取消', close: '关闭', retry: '重试', loading: '加载中…', comma: '，', settings: '设置', language: '语言', music: '音乐', sound: '声音', on: '开', off: '关', tips_again: '重新显示提示', tips_reset: '提示会再次出现', got_it: '知道了',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: '突击步枪', smg_d: '冲锋枪', lmg_d: '机枪', shotgun_d: '霰弹枪', sniper_d: '狙击步枪', pistol_d: '手枪',
   dmg: '伤害', rate: '射速', magz: '弹匣', shield: '护甲', ammo: '补给', flash: '闪光弹', medkit: '强化针', rocket: '火箭弹', shield_d: '保护 3 秒', ammo_d: '5 秒无限弹药', flash_d: '使敌人眩晕', medkit_d: '+40 生命', rocket_d: '范围爆炸', reloading: '换弹中',

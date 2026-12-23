@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'Готово', back: 'Назад', menu: 'Меню', cancel: 'Отмена', close: 'Закрыть', retry: 'Повторить', loading: 'Загрузка…', comma: ', ', settings: 'Настройки', language: 'Язык', sound: 'Звук', on: 'Вкл.', off: 'Выкл.', tips_again: 'Показать подсказки снова', tips_reset: 'Подсказки снова появятся', got_it: 'Понятно',
+  name: 'AR Arena', done: 'Готово', back: 'Назад', menu: 'Меню', cancel: 'Отмена', close: 'Закрыть', retry: 'Повторить', loading: 'Загрузка…', comma: ', ', settings: 'Настройки', language: 'Язык', music: 'Музыка', sound: 'Звук', on: 'Вкл.', off: 'Выкл.', tips_again: 'Показать подсказки снова', tips_reset: 'Подсказки снова появятся', got_it: 'Понятно',
   // Weapons and gadgets
   rifle: 'Раад', smg: 'Барк', lmg: 'Джабаль', shotgun: 'Асад', sniper: 'Сакр', pistol: 'Шихаб', rifle_d: 'Штурмовая винтовка', smg_d: 'Пистолет-пулемёт', lmg_d: 'Пулемёт', shotgun_d: 'Дробовик', sniper_d: 'Снайперская винтовка', pistol_d: 'Пистолет',
   dmg: 'Урон', rate: 'Темп стрельбы', magz: 'Магазин', shield: 'Броня', ammo: 'Боеприпасы', flash: 'Вспышка', medkit: 'Стимулятор', rocket: 'Ракета', shield_d: 'Защита на 3 с', ammo_d: 'Стрельба без расхода 5 с', flash_d: 'Оглушает врагов', medkit_d: '+40 здоровья', rocket_d: 'Взрыв по площади', reloading: 'Перезарядка',

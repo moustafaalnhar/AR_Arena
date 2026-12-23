@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: '完了', back: '戻る', menu: 'メニュー', cancel: 'キャンセル', close: '閉じる', retry: 'もう一度', loading: '読み込み中…', comma: '、', settings: '設定', language: '言語', sound: 'サウンド', on: 'オン', off: 'オフ', tips_again: 'ヒントをもう一度表示', tips_reset: 'ヒントがまた表示されます', got_it: '了解',
+  name: 'AR Arena', done: '完了', back: '戻る', menu: 'メニュー', cancel: 'キャンセル', close: '閉じる', retry: 'もう一度', loading: '読み込み中…', comma: '、', settings: '設定', language: '言語', music: '音楽', sound: 'サウンド', on: 'オン', off: 'オフ', tips_again: 'ヒントをもう一度表示', tips_reset: 'ヒントがまた表示されます', got_it: '了解',
   // Weapons and gadgets
   rifle: 'ラアド', smg: 'バルク', lmg: 'ジャバル', shotgun: 'アサド', sniper: 'サクル', pistol: 'シハーブ', rifle_d: 'アサルトライフル', smg_d: 'サブマシンガン', lmg_d: 'マシンガン', shotgun_d: 'ショットガン', sniper_d: 'スナイパーライフル', pistol_d: 'ピストル',
   dmg: 'ダメージ', rate: '連射速度', magz: 'マガジン', shield: 'アーマー', ammo: '弾薬補給', flash: '閃光弾', medkit: '回復注射', rocket: 'ロケット', shield_d: '3秒間ガード', ammo_d: '5秒間弾薬無限', flash_d: '敵をスタン', medkit_d: '体力 +40', rocket_d: '範囲爆発', reloading: 'リロード中',

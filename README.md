@@ -37,3 +37,8 @@ Rooms are introduced through the free public PeerJS server, so starting a match 
 ## Licences
 
 MoveNet and TensorFlow.js: Apache 2.0. Hand mesh: WebXR Input Profiles, Copyright (c) 2019 Amazon, MIT (text in `www/lib/HAND-LICENSE.txt`). three.js, PeerJS and Capacitor: MIT. Changa font: OFL. Art and sounds are made in code for this game.
+
+## Website and sound
+- `site/index.html` is the public one-page website (Arabic and English). Store links, business name, address, phone, email and player videos go into the `SITE` block at the top of that file. Empty values are not shown.
+- GitHub Pages serves the website at the root and the browser version of the game under `/play/`.
+- `python3 tools/make-audio.py` makes the menu theme, the start-up theme and the menu sounds (`www/audio`). They are original and use no samples.

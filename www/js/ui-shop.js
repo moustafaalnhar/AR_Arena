@@ -55,7 +55,7 @@ function skins() {
   }))];
 }
 function tacticals() {
-  const S = U.S, t = U.t; return [el('p', 'note', t('pick2')), el('div', 'grid', ...Object.keys(GADGETS).map(g => { const i = el('span', 'gi'); i.innerHTML = gadIcon(g); const b = btn('opt', g, () => { sfx.swap(); if (!S.gads.includes(g)) { S.gads = [S.gads[1], g]; U.save(); } armory(); }, i, t(g), el('small', '', t(g + '_d'))); b.ariaPressed = S.gads.includes(g); return b; }))];
+  const S = U.S, t = U.t; return [el('p', 'note', t('pick2')), el('div', 'grid', ...Object.keys(GADGETS).map(g => { const i = el('span', 'gi'); i.innerHTML = gadIcon(g); const b = btn('opt', g, () => { sfx.equip(); if (!S.gads.includes(g)) { S.gads = [S.gads[1], g]; U.save(); } armory(); }, i, t(g), el('small', '', t(g + '_d'))); b.ariaPressed = S.gads.includes(g); return b; }))];
 }
 
 /* Store: a price is only ever the text the store sent */

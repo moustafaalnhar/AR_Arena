@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: '완료', back: '뒤로', menu: '메뉴', cancel: '취소', close: '닫기', retry: '다시 시도', loading: '불러오는 중…', comma: ', ', settings: '설정', language: '언어', sound: '소리', on: '켜짐', off: '꺼짐', tips_again: '도움말 다시 보기', tips_reset: '도움말이 다시 나타납니다', got_it: '알겠어요',
+  name: 'AR Arena', done: '완료', back: '뒤로', menu: '메뉴', cancel: '취소', close: '닫기', retry: '다시 시도', loading: '불러오는 중…', comma: ', ', settings: '설정', language: '언어', music: '음악', sound: '소리', on: '켜짐', off: '꺼짐', tips_again: '도움말 다시 보기', tips_reset: '도움말이 다시 나타납니다', got_it: '알겠어요',
   // Weapons and gadgets
   rifle: '라드', smg: '바르크', lmg: '자발', shotgun: '아사드', sniper: '사크르', pistol: '시하브', rifle_d: '돌격소총', smg_d: '기관단총', lmg_d: '기관총', shotgun_d: '산탄총', sniper_d: '저격소총', pistol_d: '권총',
   dmg: '피해량', rate: '연사 속도', magz: '탄창', shield: '방탄', ammo: '보급', flash: '섬광탄', medkit: '주사기', rocket: '로켓', shield_d: '3초 보호', ammo_d: '5초 탄약 무한', flash_d: '적을 기절시킴', medkit_d: '체력 +40', rocket_d: '범위 폭발', reloading: '장전 중',

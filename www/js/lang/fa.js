@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'تمام', back: 'بازگشت', menu: 'منو', cancel: 'لغو', close: 'بستن', retry: 'دوباره امتحان کن', loading: 'در حال بارگذاری…', comma: '، ', settings: 'تنظیمات', language: 'زبان', sound: 'صدا', on: 'روشن', off: 'خاموش', tips_again: 'نمایش دوباره راهنماها', tips_reset: 'راهنماها دوباره نشان داده می‌شوند', got_it: 'فهمیدم',
+  name: 'AR Arena', done: 'تمام', back: 'بازگشت', menu: 'منو', cancel: 'لغو', close: 'بستن', retry: 'دوباره امتحان کن', loading: 'در حال بارگذاری…', comma: '، ', settings: 'تنظیمات', language: 'زبان', music: 'موسیقی', sound: 'صدا', on: 'روشن', off: 'خاموش', tips_again: 'نمایش دوباره راهنماها', tips_reset: 'راهنماها دوباره نشان داده می‌شوند', got_it: 'فهمیدم',
   // Weapons and gadgets
   rifle: 'رعد', smg: 'برق', lmg: 'جبل', shotgun: 'اسد', sniper: 'صقر', pistol: 'شهاب', rifle_d: 'تفنگ تهاجمی', smg_d: 'مسلسل دستی', lmg_d: 'تیربار', shotgun_d: 'شاتگان', sniper_d: 'تک‌تیرانداز', pistol_d: 'کلت',
   dmg: 'آسیب', rate: 'سرعت شلیک', magz: 'خشاب', shield: 'زره', ammo: 'مهمات', flash: 'نارنجک نوری', medkit: 'آمپول', rocket: 'موشک', shield_d: '3 ثانیه محافظت', ammo_d: '5 ثانیه تیر بی‌پایان', flash_d: 'دشمن را گیج می‌کند', medkit_d: '+40 جان', rocket_d: 'انفجار گسترده', reloading: 'در حال خشاب‌گذاری',

@@ -1,5 +1,5 @@
 // Voice chat controls in the lobby and in the match. Off until the player turns it on; then hold to talk, unless they choose an open mic.
-import { $, el, btn, fill, ico, toast, grip } from './ui-core.js'; import { t } from './i18n.js'; import { sfx } from './audio.js'; import { tip } from './ui-tips.js';
+import { $, el, btn, fill, ico, toast, grip } from './ui-core.js'; import { t } from './i18n.js'; import { sfx, music } from './audio.js'; import { tip } from './ui-tips.js';
 let X = null, v = null, mode = 'off', ch = 'team', who = {}, why = '', opening = false, run = 0, talking = false; export const setup = x => X = x;
 export const state = id => who[id] || {}, on = () => mode !== 'off';
 const changed = () => { paint(); X.redraw(); };
@@ -19,6 +19,7 @@ function hold(b) { b.onpointerdown = e => { e.preventDefault(); if (mode === 'of
 const teams = () => X.teams(), chan = () => teams() ? ch : 'all';
 /** The match buttons */
 let key = ''; function paint() {
+  music.talk(mode !== 'off');
   const names = Object.keys(who).filter(id => who[id].talking && !who[id].muted).map(id => X.name(id)).filter(Boolean).slice(0, 3), k = [mode, chan(), talking, names, teams(), opening, t('ch_all')].join(); if (k === key) return; key = k;
   const m = $('mic'); m.replaceChildren(ico(mode === 'off' ? 'micoff' : 'mic')); m.className = 'rb ' + (mode === 'off' ? 'off' : talking || mode === 'open' ? 'live' : ''); m.ariaLabel = t(mode === 'off' ? 'mic_on' : mode === 'open' ? 'open_mic' : 'ptt'); m.disabled = opening;
   $('chan').hidden = mode === 'off' || !teams(); $('chan').textContent = t(chan() === 'team' ? 'ch_team' : 'ch_all'); $('says').replaceChildren(...names.map(n => el('span', '', ico('mic'), n)));

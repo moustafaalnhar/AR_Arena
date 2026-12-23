@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'Pronto', back: 'Voltar', menu: 'Menu', cancel: 'Cancelar', close: 'Fechar', retry: 'Tentar de novo', loading: 'Carregando…', comma: ', ', settings: 'Configurações', language: 'Idioma', sound: 'Som', on: 'Ligado', off: 'Desligado', tips_again: 'Mostrar dicas de novo', tips_reset: 'As dicas vão aparecer de novo', got_it: 'Entendi',
+  name: 'AR Arena', done: 'Pronto', back: 'Voltar', menu: 'Menu', cancel: 'Cancelar', close: 'Fechar', retry: 'Tentar de novo', loading: 'Carregando…', comma: ', ', settings: 'Configurações', language: 'Idioma', music: 'Música', sound: 'Som', on: 'Ligado', off: 'Desligado', tips_again: 'Mostrar dicas de novo', tips_reset: 'As dicas vão aparecer de novo', got_it: 'Entendi',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: 'Fuzil de assalto', smg_d: 'Submetralhadora', lmg_d: 'Metralhadora', shotgun_d: 'Escopeta', sniper_d: 'Fuzil de precisão', pistol_d: 'Pistola',
   dmg: 'Dano', rate: 'Cadência', magz: 'Pente', shield: 'Blindagem', ammo: 'Munição', flash: 'Granada de luz', medkit: 'Estimulante', rocket: 'Foguete', shield_d: '3 s de proteção', ammo_d: 'Munição livre por 5 s', flash_d: 'Atordoa inimigos', medkit_d: '+40 de vida', rocket_d: 'Explosão em área', reloading: 'Recarregando',

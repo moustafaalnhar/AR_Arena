@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'تم', back: 'رجوع', menu: 'القائمة', cancel: 'إلغاء', close: 'إغلاق', retry: 'حاول مجدداً', loading: 'جارٍ التحميل…', comma: '، ', settings: 'الإعدادات', language: 'اللغة', sound: 'الصوت', on: 'يعمل', off: 'مغلق', tips_again: 'أظهر النصائح مجدداً', tips_reset: 'ستظهر النصائح من جديد', got_it: 'فهمت',
+  name: 'AR Arena', done: 'تم', back: 'رجوع', menu: 'القائمة', cancel: 'إلغاء', close: 'إغلاق', retry: 'حاول مجدداً', loading: 'جارٍ التحميل…', comma: '، ', settings: 'الإعدادات', language: 'اللغة', music: 'الموسيقى', sound: 'الصوت', on: 'يعمل', off: 'مغلق', tips_again: 'أظهر النصائح مجدداً', tips_reset: 'ستظهر النصائح من جديد', got_it: 'فهمت',
   // Weapons and gadgets
   rifle: 'رعد', smg: 'برق', lmg: 'جبل', shotgun: 'أسد', sniper: 'صقر', pistol: 'شهاب', rifle_d: 'بندقية هجومية', smg_d: 'رشاش خفيف', lmg_d: 'رشاش ثقيل', shotgun_d: 'بندقية خرطوش', sniper_d: 'بندقية قنص', pistol_d: 'مسدس',
   dmg: 'الضرر', rate: 'سرعة الرمي', magz: 'المخزن', shield: 'درع', ammo: 'ذخيرة', flash: 'قنبلة وميض', medkit: 'حقنة', rocket: 'صاروخ', shield_d: 'حماية 3 ثوانٍ', ammo_d: 'ذخيرة حرة 5 ثوانٍ', flash_d: 'تشلّ الأعداء', medkit_d: '+40 صحة', rocket_d: 'انفجار واسع', reloading: 'إعادة التلقيم',

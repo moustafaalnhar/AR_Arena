@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'Selesai', back: 'Kembali', menu: 'Menu', cancel: 'Batal', close: 'Tutup', retry: 'Coba lagi', loading: 'Memuat…', comma: ', ', settings: 'Pengaturan', language: 'Bahasa', sound: 'Suara', on: 'Nyala', off: 'Mati', tips_again: 'Tampilkan tips lagi', tips_reset: 'Tips akan muncul lagi', got_it: 'Mengerti',
+  name: 'AR Arena', done: 'Selesai', back: 'Kembali', menu: 'Menu', cancel: 'Batal', close: 'Tutup', retry: 'Coba lagi', loading: 'Memuat…', comma: ', ', settings: 'Pengaturan', language: 'Bahasa', music: 'Musik', sound: 'Suara', on: 'Nyala', off: 'Mati', tips_again: 'Tampilkan tips lagi', tips_reset: 'Tips akan muncul lagi', got_it: 'Mengerti',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: 'Senapan serbu', smg_d: 'Senapan mesin ringan', lmg_d: 'Senapan mesin', shotgun_d: 'Shotgun', sniper_d: 'Senapan runduk', pistol_d: 'Pistol',
   dmg: 'Kerusakan', rate: 'Laju tembak', magz: 'Magasin', shield: 'Pelindung', ammo: 'Suplai peluru', flash: 'Granat kilat', medkit: 'Suntikan', rocket: 'Roket', shield_d: 'Terlindungi 3 dtk', ammo_d: 'Peluru bebas 5 dtk', flash_d: 'Membuat musuh linglung', medkit_d: '+40 darah', rocket_d: 'Ledakan luas', reloading: 'Mengisi ulang',

@@ -1,13 +1,13 @@
 import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js';
 import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, GADGETS, MODES, HP, SHIELD_MS } from './rules.js';
 import { U, el, btn, grip, ico, fill, medal, stage, toast, dismiss } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
-import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, unlock, snd, buzz } from './audio.js';
+import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, music, unlock, snd, buzz } from './audio.js';
 const $ = id => document.getElementById(id), hooks = window.claude, preview = !!hooks || (window.top !== window && !window.Capacitor);
 const ICON = { shield: 'M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z', ammo: 'M6 12c0-4 1-6 3-8 2 2 3 4 3 8v12H6zM13 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM20 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM5 27h22', flash: 'M18 2L7 18h8l-2 12 12-17h-8z', medkit: 'M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z', rocket: 'M16 2c6 5 7 12 5 19H11C9 14 10 7 16 2zM11 17l-5 7 6-1M21 17l5 7-6-1M14 25l2 5 2-5' };
 const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${ICON[g]}"/></svg>`;
 
 /* Saved on the phone */
-const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, mode: 'last', battle: 'tdm', tips: [], clips: false };
+const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'last', battle: 'tdm', tips: [], clips: false };
 try { const o = JSON.parse(localStorage.shuaa || '{}'); for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch { }
 S.gads = S.gads.filter(g => GADGETS[g]).slice(0, 2); if (S.gads.length < 2) S.gads = ['shield', 'rocket']; S.tips = S.tips.filter(x => typeof x === 'string');
 const FFA = ['last', 'dm', 'infect'], TEAMS = ['tdm', 'siege']; if (!FFA.includes(S.mode)) S.mode = 'last'; if (!TEAMS.includes(S.battle)) S.battle = 'tdm'; if (!LANGS.some(l => l.id === S.lang)) S.lang = detect();
@@ -24,7 +24,7 @@ function refresh() { if (due || !booted) return; due = true; queueMicrotask(() =
 const SCREENS = ['home', 'gear', 'store', 'career', 'friends', 'lobby', 'marker', 'account', 'social', 'hud', 'over'];
 let screen = 'home', earned = false;                     // earned: the results screen is showing rewards, not the pause menu
 function show(s) {
-  if (screen === 'over' && s !== 'over') { stopRewards(); earned = false; } dismiss(); screen = s; const c = document.body.classList, page = ['store', 'career', 'marker', 'account', 'social'].includes(s); SCREENS.forEach(x => $(x).hidden = x !== s);
+  if (screen === 'over' && s !== 'over') { stopRewards(); earned = false; } dismiss(); screen = s; music.scene(s === 'hud' ? 'match' : 'menu'); const c = document.body.classList, page = ['store', 'career', 'marker', 'account', 'social'].includes(s); SCREENS.forEach(x => $(x).hidden = x !== s);
   $('title').hidden = $('me').hidden = $('gunTag').hidden = s !== 'home'; $('bar').hidden = s !== 'gear' && !page; $('gunName').hidden = s !== 'gear'; c.toggle('menu', s !== 'hud'); c.toggle('ar', s === 'gear'); c.toggle('pg', page); c.toggle('solo', G?.kind === 'solo');
   W.showBlaster(s === 'hud'); W.showDisplay(['home', 'gear', 'friends'].includes(s) || (s === 'over' && earned)); if (s !== 'hud') { $('scope').hidden = true; } draw();
 }
@@ -199,12 +199,13 @@ async function connect(isHost) {
 }
 function onState(s) {
   const was = st?.phase; st = s; stAt = performance.now(); if (!room) return;
-  const m = mine(); if (s.phase === 'lobby') { if (screen !== 'lobby' && screen !== 'marker' && !scan) { G = null; Battle.stop(); show('lobby'); } lobby(); }
+  const m = mine(), n = s.players.length; if (heads.room === room && s.phase === 'lobby' && n !== heads.n) (n > heads.n ? sfx.join : sfx.leave)(); heads = { room, n };
+  if (s.phase === 'lobby') { if (screen !== 'lobby' && screen !== 'marker' && !scan) { G = null; Battle.stop(); show('lobby'); } lobby(); }
   if (s.phase !== 'lobby' && !G && m?.waiting) { if (screen !== 'lobby') show('lobby'); lobby(); }
   if (s.phase === 'count' && m && !m.waiting && (G?.kind !== 'tag' || G.done)) { scan = null; dismiss(); W.clearField(); G = reset('tag'); Battle.outfit(G, s.mode); show('hud'); Clips.begin(); const att = s.siege && m.team === s.siege.attackers; msg(t(s.mode), s.mode === 'infect' ? t(m.infected ? 'youInf' : 'runInf') : s.siege ? t(att ? 'attack_d' : 'defend_d') : MODES[s.mode].teams ? t(m.team ? 'teal' : 'red') : '', s.siege ? 3200 : 1900); }
   else if (s.phase === 'count' && was === 'play' && G) G.live = false;    // a new round of a siege
   if (!G) return;
-  if (s.phase === 'play' && !G.live && G.kind === 'tag') { G.live = true; G.startAt ??= now; msg(t('go'), '', 900); sfx.wave(); }
+  if (s.phase === 'play' && !G.live && G.kind === 'tag') { G.live = true; G.startAt ??= now; msg(t('go'), '', 900); sfx.go(); }
   if (s.phase === 'over' && was !== 'over') matchOver();
   if (m && G.kind === 'tag') { if (m.alive && G.dead && !G.res) { Battle.refill(G); sfx.gadget(); } G.dead = !m.alive; G.hp = m.hp; G.shield = now + m.shieldIn; }
 }
@@ -277,6 +278,8 @@ function radar() {
 function pause(on) { if (!G || G.done || G.kind === 'tag' || G.paused === on) return; G.paused = on; held = false; if (on) results(t('paused'), '', [], t('resume'), () => { show('hud'); pause(false); }); }
 $('pause').onclick = () => { sfx.click(); if (scan) { scan = null; G = null; msgEnd = 0; show('lobby'); } else if (G?.kind === 'range') quit(); else if (G?.kind === 'tag') { if (G.leave > now) quit(); else { G.leave = now + 2500; msg(t('leave_q'), '', 2400); } } else pause(true); };
 
+let heads = {};                                                       // who was in the lobby a moment ago, for the coming and going sounds
+
 /* Loop */
 let lightAt = 0, hitStop = 0;
 function frame(ts) {
@@ -300,7 +303,7 @@ $('over').addEventListener('pointerdown', skipRewards);
 function friends(kind) { entry = kind; modes(); $('frT').textContent = t(kind); $('hostPart').hidden = kind === 'joinroom'; if (kind === 'joinroom') $('bMarker').hidden = true; $('noNet').hidden = !preview; $('netForm').hidden = preview; $('pname').value = S.name; $('netMsg').textContent = ''; show('friends'); }
 on('bFfa', () => friends('ffa')); on('bTeams', () => friends('teams')); on('bJoinRoom', () => friends('joinroom')); on('frBack', () => show('home'));
 on('bHost', () => connect(true)); on('bJoin', () => connect(false)); on('bStart', () => room?.start()); on('bLeave', quit);
-on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, pickLang, account: Account.open })); on('bSocial', Social.open);
+on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, tune: S.music, setTune: x => { S.music = x; music.set(x); save(); }, pickLang, account: Account.open })); on('bSocial', Social.open);
 on('share', async () => { const web = /^https/.test(location.protocol) && location.hostname !== 'localhost', txt = `${t('name')} · ${t('roomcode')}: ${st.code}` + (web ? `\n${location.origin}${location.pathname}?join=${st.code}` : ''); try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); $('share').textContent = t('copied'); setTimeout(() => $('share').textContent = t('share'), 1200); } } catch { } });
 for (const id of ['fire']) { const f = $(id); let px = 0, py = 0;
   f.onpointerdown = e => { e.preventDefault(); grip(f, e); held = true; px = e.clientX; py = e.clientY; f.classList.add('down'); trigger(); };
@@ -317,8 +320,8 @@ document.addEventListener('visibilitychange', async () => { if (document.hidden)
 
 const people = { get G() { return G; }, get st() { return st; }, get stAt() { return stAt; }, get room() { return room; }, get now() { return now; }, S, save, mine: () => mine(), spec, target, msg, mark, points, txt, zoom: zoomOf, camOn: () => cam.on, busy: () => !!(G?.done || scan), released: () => { held = false; setZoom(false); },
   teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
-snd.on = S.snd; W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
+snd.on = S.snd; music.boot(S.music); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
 const j = new URLSearchParams(location.search).get('join'); if (j && !preview) { friends('joinroom'); $('code').value = j.slice(0, 4).toUpperCase(); }
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !preview && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => { });
-window.__shuaa = { W, Vis, S, E, ready, get acct() { return acct; }, get screen() { return screen; }, spec, armory: openArmory, openStore, career: openCareer, setLang: pickLang, Battle, Voice, Tips, get G() { return G; }, get st() { return st; }, get room() { return room; }, get now() { return now; }, tickFrame(dt) { now += dt * 1000; tickFrame(dt); }, trigger, show, cam, swap, reload, setZoom };
+window.__shuaa = { W, Vis, S, E, ready, get acct() { return acct; }, get screen() { return screen; }, spec, armory: openArmory, openStore, career: openCareer, setLang: pickLang, Battle, Voice, Tips, music, get G() { return G; }, get st() { return st; }, get room() { return room; }, get now() { return now; }, tickFrame(dt) { now += dt * 1000; tickFrame(dt); }, trigger, show, cam, swap, reload, setZoom };

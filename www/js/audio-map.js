@@ -1,0 +1,2 @@
+// Made by tools/make-audio.py. Where each sound sits in audio/ui.wav: [start, length] in seconds.
+export const UI = {"tap": [0.0, 0.132], "back": [0.182, 0.25], "tab": [0.482, 0.096], "open": [0.628, 0.3723], "on": [1.0503, 0.357], "off": [1.4572, 0.3], "equip": [1.8073, 0.416], "pickup": [2.2732, 0.6282], "robbed": [2.9515, 0.6095], "buy": [3.611, 0.995], "upgrade": [4.656, 0.911], "reward": [5.617, 0.9085], "join": [6.5755, 0.5743], "leave": [7.1999, 0.6406], "go": [7.8904, 0.9], "deny": [8.8404, 0.25]}, LOOP = [0.25, 60.25], HIT = 1.1;

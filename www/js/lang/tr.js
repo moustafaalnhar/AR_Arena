@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'Tamam', back: 'Geri', menu: 'Menü', cancel: 'İptal', close: 'Kapat', retry: 'Tekrar dene', loading: 'Yükleniyor…', comma: ', ', settings: 'Ayarlar', language: 'Dil', sound: 'Ses', on: 'Açık', off: 'Kapalı', tips_again: 'İpuçlarını tekrar göster', tips_reset: 'İpuçları yeniden gösterilecek', got_it: 'Anladım',
+  name: 'AR Arena', done: 'Tamam', back: 'Geri', menu: 'Menü', cancel: 'İptal', close: 'Kapat', retry: 'Tekrar dene', loading: 'Yükleniyor…', comma: ', ', settings: 'Ayarlar', language: 'Dil', music: 'Müzik', sound: 'Ses', on: 'Açık', off: 'Kapalı', tips_again: 'İpuçlarını tekrar göster', tips_reset: 'İpuçları yeniden gösterilecek', got_it: 'Anladım',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: 'Piyade tüfeği', smg_d: 'Hafif makineli', lmg_d: 'Makineli tüfek', shotgun_d: 'Pompalı tüfek', sniper_d: 'Keskin nişancı tüfeği', pistol_d: 'Tabanca',
   dmg: 'Hasar', rate: 'Atış hızı', magz: 'Şarjör', shield: 'Zırh', ammo: 'İkmal', flash: 'Flaş bombası', medkit: 'Uyarıcı', rocket: 'Roket', shield_d: '3 sn koruma', ammo_d: '5 sn sınırsız mermi', flash_d: 'Düşmanı sersemletir', medkit_d: '+40 can', rocket_d: 'Alan hasarı', reloading: 'Dolduruluyor',

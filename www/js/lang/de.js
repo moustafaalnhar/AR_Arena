@@ -1,6 +1,6 @@
 export default {
   // General
-  name: 'AR Arena', done: 'Fertig', back: 'Zurück', menu: 'Menü', cancel: 'Abbrechen', close: 'Schließen', retry: 'Nochmal', loading: 'Lädt…', comma: ', ', settings: 'Einstellungen', language: 'Sprache', sound: 'Ton', on: 'An', off: 'Aus', tips_again: 'Tipps wieder zeigen', tips_reset: 'Tipps werden wieder angezeigt', got_it: 'Alles klar',
+  name: 'AR Arena', done: 'Fertig', back: 'Zurück', menu: 'Menü', cancel: 'Abbrechen', close: 'Schließen', retry: 'Nochmal', loading: 'Lädt…', comma: ', ', settings: 'Einstellungen', language: 'Sprache', music: 'Musik', sound: 'Ton', on: 'An', off: 'Aus', tips_again: 'Tipps wieder zeigen', tips_reset: 'Tipps werden wieder angezeigt', got_it: 'Alles klar',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: 'Sturmgewehr', smg_d: 'Maschinenpistole', lmg_d: 'Maschinengewehr', shotgun_d: 'Schrotflinte', sniper_d: 'Scharfschützengewehr', pistol_d: 'Pistole',
   dmg: 'Schaden', rate: 'Feuerrate', magz: 'Magazin', shield: 'Panzerung', ammo: 'Nachschub', flash: 'Blendgranate', medkit: 'Stim', rocket: 'Rakete', shield_d: '3 s geschützt', ammo_d: '5 s freie Munition', flash_d: 'Betäubt Gegner', medkit_d: '+40 Leben', rocket_d: 'Flächenschaden', reloading: 'Nachladen',
