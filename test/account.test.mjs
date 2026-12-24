@@ -21,7 +21,7 @@ function shop(s, platform, stock = Object.keys(E.PRODUCTS)) {
 }
 const finished = c => c.calls.filter(([m]) => /^(finishTransaction|consumePurchase|acknowledgePurchase)$/.test(m)).length;
 
-test('the shipped setting is empty, so nothing is for sale and nothing is sent', () => assert.equal(SERVER, ''));
+test('the shipped address is empty or encrypted', () => assert(SERVER === '' || /^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(SERVER)));
 test('without a server: everything stays on the phone and survives a restart', async () => {
   phone(); let calls = 0, seen = null; const a = await openAccount({ server: '', fetch: () => { calls++; }, onChange: p => seen = p }), r = await a.finishMatch(run); assert(r.ok && r.lp > 0); assert.equal(seen, a.profile); assert.equal(a.online, false); assert.equal(a.store.available, false); assert.equal(a.store.reason, 'web'); assert.deepEqual(await a.store.products(), []); assert.deepEqual(await a.store.purchase('lp_500'), { ok: false, code: 'unavailable' }); assert.deepEqual(await a.store.restore(), { ok: false, count: 0 });
   localStorage.setItem('ararena.profile', '{"daily":{"day":-3}}'); assert.equal((await openAccount({ server: '' })).profile.lp, 0); localStorage.setItem('ararena.profile', '{broken'); assert.equal((await openAccount({ server: '' })).profile.lp, 0); localStorage.setItem('ararena.profile', JSON.stringify(a.profile));

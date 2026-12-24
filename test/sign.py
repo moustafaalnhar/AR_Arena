@@ -1,5 +1,5 @@
 # A new player on a real server: guest, playing, registering, a second phone, logging out. python3 test/sign.py
-import asyncio,subprocess,os,tempfile,json
+import re,asyncio,subprocess,os,tempfile,json
 from playwright.async_api import async_playwright
 bad=[]; W='http://127.0.0.1:8181'; S='http://127.0.0.1:8182'
 def check(ok,what): print('ok  ' if ok else 'FAIL',what,flush=True); None if ok else bad.append(what)
@@ -13,7 +13,7 @@ async def main():
       b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); errs=[]
       async def phone(server=S,w=390,h=800,store={},lang='en'):
         c=await b.new_context(viewport={'width':w,'height':h},locale='en-US',service_workers='block'); await c.add_init_script("window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),250);const o=%s;for(const k in o)localStorage[k]??=o[k];localStorage.shuaa??=JSON.stringify({lang:'%s',snd:false,trained:true})"%(json.dumps(store),lang)); g=await c.new_page(); g.set_default_timeout(20000); g.on('pageerror',lambda e:errs.append(str(e)))
-        await g.route('**/js/config.js',lambda r:r.fulfill(body=open('www/js/config.js').read().replace("SERVER = ''",f"SERVER = '{server}'"),content_type='text/javascript')); await g.goto(W); await g.wait_for_selector('#welcome:not([hidden])'); return g
+        await g.route('**/js/config.js',lambda r:r.fulfill(body=re.sub(r"SERVER = '[^']*'",f"SERVER = '{server}'",open('www/js/config.js').read()),content_type='text/javascript')); await g.goto(W); await g.wait_for_selector('#welcome:not([hidden])'); return g
       shot=lambda g,n:g.screenshot(path=f'/tmp/fe/sign_{n}.png')
       # progress made on a phone before there was any server
       old={'xp':0}; X=await phone(''); check(await X.locator('#welIn [data-k=new]').count()==0 and 'open soon' in await X.inner_text('#welIn'),'without a server: only a guest, and it says so'); await tap(X,'#welIn [data-k=guest]'); await X.evaluate(RUN); await X.evaluate(RUN); prof=await X.evaluate("()=>localStorage['ararena.profile']"); before=await X.evaluate("()=>[__shuaa.acct.profile.xp,__shuaa.acct.profile.lp]"); check(before[0]>0,f'the guest earned {before}')
