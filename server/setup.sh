@@ -52,11 +52,10 @@ if [ ! -s "$ENVF" ]; then (umask 077; cat > "$ENVF" <<CONF
 TICKET_SECRET=$(openssl rand -hex 32)
 DB_FILE=$DATA/ararena.db
 ALLOWED_ORIGINS=https://moustafaalnhar.github.io
-# 1: friends who played before there was a server keep everything they have. Set it to 0 before the game is in the stores, or people could invent progress.
-IMPORT_EARLY=1
 CONF
 ); fi
-sed -i -E '/^(PUBLIC_URL|TRUST_PROXY|HOST|PORT|TLS_CERT|TLS_KEY)=/d' "$ENVF"; echo "PUBLIC_URL=$URL" >> "$ENVF"; chmod 600 "$ENVF"
+# IMPORT_EARLY let the first testers bring their progress from before there was a server. That time is over: with it anyone could invent level 40 and 25,000 LP.
+sed -i -E '/^(PUBLIC_URL|TRUST_PROXY|HOST|PORT|TLS_CERT|TLS_KEY|IMPORT_EARLY)=/d; /^# 1: friends who played/d' "$ENVF"; echo "PUBLIC_URL=$URL" >> "$ENVF"; chmod 600 "$ENVF"
 if [ -n "$SHARED" ]; then printf 'HOST=0.0.0.0\nPORT=%s\nTRUST_PROXY=0\nTLS_CERT=%s/tls/cert.pem\nTLS_KEY=%s/tls/key.pem\n' "$PORT" "$DATA" "$DATA" >> "$ENVF"; else echo "TRUST_PROXY=1" >> "$ENVF"; fi
 if [ -n "$SHARED" ]; then
   # The certificate is proven through DuckDNS, so ports 80 and 443 are not touched. acme.sh is fixed to a version that was read before.

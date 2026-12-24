@@ -27,7 +27,7 @@ export const SHAPES = {
   finish: o => { const r = shape(o, { ticket: text(300), result: v => !!v }); r.result = shape(r.result, RESULT); return r; },
   buy: o => shape(o, { kind: oneOf('weapon', 'skin', 'medal', 'upgrade', 'mate', 'paint'), id: name, op: opt(v => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v)) }),
   equip: o => shape(o, { slot: oneOf('weapon', 'skin', 'medal', 'role', 'paint'), id: v => v === null || name(v), weapon: opt(name) }),
-  none: o => shape(o, {}),
+  none: o => shape(o, {}), proof: o => shape(o, { room: v => typeof v === 'string' && /^[A-Z2-9]{4,8}$/.test(v) }), vouch: o => shape(o, { room: v => typeof v === 'string' && /^[A-Z2-9]{4,8}$/.test(v), proof: text(64) }),
   register: o => shape(o, { user: text(80), pass: text(400) }), login: o => shape(o, { user: text(80), pass: text(400), keep: opt(oneOf('here', 'there')) }), password: o => shape(o, { old: opt(text(400)), code: opt(text(60)), pass: text(400) }),
   code: o => shape(o, { code: text(60), keep: opt(oneOf('here', 'there')) }),
   begin: o => shape(o, { method: oneOf('google', 'apple'), ret: text(300) }),
@@ -41,7 +41,7 @@ const bring = (profile, t, early) => { try { return trusted(profile, t, early); 
 
 export function createGame({ db, secret, apple = null, google = null, signIn = null, early = false, origins = [], now = Date.now, log = () => { } }) {
   if (typeof secret !== 'string' || secret.length < 32) throw Error('the ticket secret must have at least 32 characters');
-  const stores = { apple: !!apple, google: !!google }, social = createSocial({ db, now, log });
+  const proofs = new Map(), stores = { apple: !!apple, google: !!google }, social = createSocial({ db, now, log });
   const load = id => { const a = db.get('SELECT id, profile, version, debt, clock FROM accounts WHERE id = ?', id); if (!a) throw new Refused('auth'); return { ...a, profile: E.sanitize(JSON.parse(a.profile)) }; };
   const view = a => ({ profile: a.profile, version: a.version, debt: a.debt, stores });
   const entry = (a, delta, balance, debt, kind, ref) => db.run('INSERT INTO ledger (account, at, delta, balance, debt, kind, ref, version) VALUES (?,?,?,?,?,?,?,?)', a.id, now(), delta, balance, debt, kind, ref, a.version + 1);
@@ -136,6 +136,10 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
       return db.tx(() => { db.run('INSERT INTO accounts (id, secret_hash, profile, clock, created, seen) VALUES (?,?,?,?,?,?)', id, sha(key), JSON.stringify(p), t, t, t); if (p.lp) entry({ id, version: 0 }, p.lp, p.lp, 0, 'import', ''); const a = load(id); social.update(id, a.profile); return { id, secret: key, ...view(a), ticket: ticket(a, t), link: keep.state(id), me: social.me(id) }; });
     },
     profile: id => { db.run('UPDATE accounts SET seen = ? WHERE id = ?', now(), id); return { ...view(load(id)), link: keep.state(id), me: social.me(id) }; },
+    /* What a player owns, for the phone that hosts a room. A changed app can claim any weapon; this one asks the server. The proof is a random word that works
+       for one room and ten minutes, and says nothing about the account to the players who see it. Kept in memory only. */
+    proof(id, room) { const t = now(); load(id); for (const [k, v] of proofs) { if (v.until > t && proofs.size < 50000) break; proofs.delete(k); } const w = randomBytes(24).toString('base64url'); proofs.set(w, { id, room, until: t + 600000 }); return { ok: true, proof: w }; },
+    vouch(room, word) { const v = proofs.get(word); if (!v || v.room !== room || v.until <= now()) return { ok: true, valid: false }; let p; try { p = load(v.id).profile; } catch { return { ok: true, valid: false }; } return { ok: true, valid: true, weapons: p.weapons, medals: p.medals }; },
     start: id => db.tx(() => ({ ticket: ticket(load(id), now()) })),
     finish(id, { ticket: tk, result }) {
       const [tid, start, sig, rest] = tk.split('.');

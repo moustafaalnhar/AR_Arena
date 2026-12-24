@@ -47,6 +47,7 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tl
     'GET /v1/profile': user(id => ({ ok: true, ...game.profile(id) })),
     'POST /v1/match/start': post(S.start, id => { slow('start:' + id, L.start, MIN); return { ok: true, ...game.start(id) }; }),
     'POST /v1/match/finish': post(S.finish, (id, b) => game.finish(id, b)),
+    'POST /v1/proof': post(S.proof, (id, b) => game.proof(id, b.room)), 'POST /v1/vouch': post(S.vouch, (id, b) => game.vouch(b.room, b.proof)),
     'POST /v1/buy': post(S.buy, (id, b) => game.buy(id, b)),
     'POST /v1/equip': post(S.equip, (id, b) => game.equip(id, b)),
     'POST /v1/purchases': user(async (id, c) => { slow('pay:' + id, L.purchase, MIN); const b = S.purchase(await c.json(32768)); if (limiter.over('lie:' + id, L.fakeReceipts)) slow('lie:' + id, L.fakeReceipts, 60 * MIN);

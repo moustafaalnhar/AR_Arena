@@ -30,14 +30,15 @@ export const MEDALS = {
 export const MATE = { roles: ['attack', 'heal', 'shield'], from: 2, max: 5, lp: [0, 400, 800, 1400, 2200], level: [2, 3, 5, 8, 12], paint: { snow: { lp: 0, level: 1 }, sand: { lp: 200, level: 2 }, night: { lp: 300, level: 3 }, coral: { lp: 300, level: 4 }, royal: { lp: 900, level: 8 } } };
 // Real-money products. `id` is the product id in Google Play and App Store Connect. The game always shows the price the store returns.
 export const PRODUCTS = {
-  lp_500:  { type: 'consumable', give: { lp: 500 }, usd: .99 }, lp_1200: { type: 'consumable', give: { lp: 1200 }, usd: 1.99 }, lp_3300: { type: 'consumable', give: { lp: 3300 }, usd: 4.99 }, lp_7000: { type: 'consumable', give: { lp: 7000 }, usd: 9.99 },
-  bundle_rifle:  { type: 'once', give: { weapons: ['rifle'], skins: ['desert'], lp: 200 }, usd: 2.99 },
-  bundle_smg:    { type: 'once', give: { weapons: ['smg'], skins: ['arctic'], lp: 200 }, usd: 1.99 },
-  bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 300 }, usd: 4.99 },
-  bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 300 }, usd: 4.99 },
-  skins_epic:    { type: 'once', give: { skins: ['mosaic', 'babil', 'damascus'] }, usd: 4.99 },
+  // Nothing costs less than 3 dollars. The more LP a pack has, the more a dollar buys, and a set is always worth more than the LP pack of the same price.
+  lp_1800:  { type: 'consumable', give: { lp: 1800 }, usd: 3 }, lp_3300: { type: 'consumable', give: { lp: 3300 }, usd: 5 }, lp_7500: { type: 'consumable', give: { lp: 7500 }, usd: 10 }, lp_16000: { type: 'consumable', give: { lp: 16000 }, usd: 20 }, lp_45000: { type: 'consumable', give: { lp: 45000 }, usd: 50 },
+  bundle_rifle:  { type: 'once', give: { weapons: ['rifle'], skins: ['desert'], lp: 1800 }, usd: 4 },
+  bundle_smg:    { type: 'once', give: { weapons: ['smg'], skins: ['arctic'], lp: 1500 }, usd: 3 },
+  bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 1000 }, usd: 6 },
+  bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 1000 }, usd: 6 },
+  skins_epic:    { type: 'once', give: { skins: ['mosaic', 'babil', 'damascus'] }, usd: 5 },
 };
-export const MAX_LEVEL = 60, DAILY_LP_CAP = 1500, DAILY_XP_CAP = 20000;                 // the XP cap also limits the LP that level rewards can pay in a day
+export const MAX_LEVEL = 60, DAILY_LP_CAP = 1000, DAILY_XP_CAP = 12000;                 // the XP cap also limits the LP that level rewards can pay in a day
 // Level n needs 250·(n-1)·n XP in total: 500, 1500, 3000, 5000 ...
 export const xpFor = n => 250 * (n - 1) * n;
 export const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xp >= xpFor(n + 1)) n++; return n; };

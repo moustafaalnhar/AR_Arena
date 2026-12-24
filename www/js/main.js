@@ -290,7 +290,7 @@ async function connect(isHost) {
   $('bHost').disabled = $('bJoin').disabled = true; $('netMsg').textContent = t('connecting');
   try {
     await sensors(); await ready; if (!cam.on) { $('netMsg').textContent = t('e_cam'); return; }
-    const o = { code, name: S.name, weapon: primary(), medal: acct.profile.eq.medal, mode: chosen(), onState, onEvent, onError: netErr, onAsk: askIn, onPin: p => { $('netMsg').replaceChildren(t('pin_wait'), el('div', 'pin', p)); }, stop: f => { halt = f; } };
+    const o = { code, name: S.name, weapon: primary(), medal: acct.profile.eq.medal, mode: chosen(), onState, onEvent, onError: netErr, onAsk: askIn, prove: async c => acct.proof(c), vouch: async (p, c) => acct.vouch(p, c), onPin: p => { $('netMsg').replaceChildren(t('pin_wait'), el('div', 'pin', p)); }, stop: f => { halt = f; } };
     room = await (isHost ? Net.host(o) : Net.join(o)); $('netMsg').textContent = ''; stayAwake(true); startAI(); showing = false; drawShow(); lobby(); if (isHost && S.near) showNear(true);
   } catch (e) { console.warn(e); room = null; netErr(e); } finally { halt = null; $('bHost').disabled = $('bJoin').disabled = false; }
 }

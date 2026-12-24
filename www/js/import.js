@@ -1,5 +1,5 @@
 // What progress from outside is worth: a phone's own profile when its first account is made, or a pasted backup. Both can be edited by anyone,
-// so together they are worth at most level 5 and one day of play: 1,500 LP, counting every item and upgrade at its price and the LP itself.
+// so together they are worth at most level 5 and one day of play: 1,000 LP, counting every item and upgrade at its price and the LP itself.
 // Used by the server and by the game, so that both answer the same.
 import * as E from './economy.js';
 const LISTS = ['weapons', 'skins', 'medals'];

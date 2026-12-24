@@ -17,6 +17,8 @@
 //   acct.social = { available, me:{id,name,code}, setName(name), friends(), addFriend(code), answer(id, yes), removeFriend(id), block(id), report(id),
 //                   clan(), createClan(name, tag), joinClan(code), leaveClan(), kick(id), board(kind, scope, page) }
 //       -> { ok, ... } | { ok:false, code } with also rude | short | taken | full | self
+//   await acct.proof(room)                            -> a word the host of this room can check, or null. await acct.vouch(word, room) -> null when nobody can say,
+//                                                        otherwise { valid, weapons, medals }: what the player with this word really owns
 //   await acct.deleteAccount() (also acct.remove())   deletes everything, here and on the server -> { ok } | { ok:false, code:'offline' }
 //   acct.backup() -> text, await acct.restore(text) -> { ok }    only without a server
 //   acct.moved                                        true when this account now lives on another phone, or was deleted
@@ -47,7 +49,7 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
   const clear = () => { p = E.newProfile(); changes++; try { localStorage.removeItem(ACC); localStorage.removeItem(KEY); } catch { } onChange(p); };
   if (!usable(url)) {
     const remove = async () => { clear(); return { ok: true }; };
-    return { get profile() { return p; }, online: false, debt: 0, moved: false, ...phone, store: noStore(native ? 'setup' : 'web'), link: { available: false, methods: [], linked: [], hasCode: false }, social: { available: false, me: {} }, remove, deleteAccount: remove,
+    return { get profile() { return p; }, online: false, debt: 0, moved: false, ...phone, store: noStore(native ? 'setup' : 'web'), link: { available: false, methods: [], linked: [], hasCode: false }, social: { available: false, me: {} }, proof: async () => null, vouch: async () => null, remove, deleteAccount: remove,
       backup: () => toText(p), restore: async text => { const x = fromText(text); let q; try { q = x && trusted(x, Date.now()); } catch { } return q ? local({ ok: true, profile: q }) : { ok: false, code: 'wrong' }; } };
   }
 
@@ -212,6 +214,9 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
       const k = kind + ':' + id, b = await call('/v1/buy', { kind, id, op: ops[k] ||= uuid() }); if (!b) { net.later(); return { ok: false, code: 'offline' }; }      // the same op next time: if this one did arrive, it is not charged again
       delete ops[k]; take(b); keep(); show(); return b.ok ? { ok: true, profile: p } : { ok: false, code: b.code === 'bad_request' ? 'unknown' : b.code };
     },
+    async proof(room) { if (!st) return null; if (st.queue.length || Object.keys(st.eq).length) await push(); const b = await call('/v1/proof', { room }); return b?.ok ? b.proof : null; },
+    // Only an answer counts. A missing word is as bad as a wrong one, or a changed app would simply not send it.
+    async vouch(word, room) { if (!st) return null; const b = await call('/v1/vouch', { room, proof: word || 'none' }); return b?.ok ? { valid: b.valid === true, weapons: b.weapons || [], medals: b.medals || [] } : b?.code === 'bad_request' ? { valid: false } : null; },
     async equip(slot, id, weapon) {
       if (!st) return phone.equip(slot, id, weapon); const r = E.equip(p, slot, id, weapon); if (!r.ok) return r;
       const k = slot === 'skin' ? 'skin:' + weapon : slot; delete st.eq[k]; st.eq[k] = { slot, id, ...(slot === 'skin' && { weapon }) }; keep(); show(); push(); return { ok: true, profile: p };

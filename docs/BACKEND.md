@@ -30,7 +30,7 @@ curl http://127.0.0.1:8787/healthz                  # {"ok":true}
 | `PUBLIC_URL` | sign-in | The server's own https address, for example `https://api.example.com`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | An OAuth client of type *Web application*. Its redirect address is `<PUBLIC_URL>/v1/links/callback/google`. |
 | `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_KEY` or `APPLE_KEY_FILE` | Apple sign-in | A Services ID, your team, and a Sign in with Apple key (.p8). Return address `<PUBLIC_URL>/v1/links/callback/apple`. |
-| `IMPORT_EARLY` | before the launch | `1`: a phone's own progress from before there was a server comes along in full (up to level 40 and 25,000 LP). **Set it to `0` before the game is in the stores.** |
+| `IMPORT_EARLY` | tests only | `1`: a phone's own progress from before there was a server comes along in full (up to level 40 and 25,000 LP). Anyone could invent that, so `setup.sh` removes it since 24 December 2026. |
 | `ALLOW_SANDBOX` | testing only | `1` also accepts test purchases, which cost nothing. See STORE_SETUP.md. |
 
 Without Google or Apple settings the server refuses that shop's purchases with `unavailable`, and the app keeps its shop closed on that system.
@@ -82,7 +82,7 @@ JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for th
 
 **Money and LP.** Each change is one database transaction. Profile rows have a version number, and `ledger` records every LP change with its reason and the new balance: `import`, `match`, `buy`, `purchase`, `refund`, `refund_reversed`, `debt`.
 
-**First import.** A phone may bring its local profile once, when the account is created. That data can be edited by its owner, so it is trusted only up to level 5 and 1,500 LP in total, the most a day of matches can pay. Items and upgrades count at their LP price; the rewards of the kept levels are free. Statistics are cut below the numbers that give the rarer medals. Local purchases are ignored. The limits are in `IMPORT` in `www/js/import.js`; the text backup uses the same. A player who played for long without a server will lose what lies above them, so **turn the server on before the public launch**.
+**First import.** A phone may bring its local profile once, when the account is created. That data can be edited by its owner, so it is trusted only up to level 5 and 1,000 LP in total, the most a day of matches can pay. Items and upgrades count at their LP price; the rewards of the kept levels are free. Statistics are cut below the numbers that give the rarer medals. Local purchases are ignored. The limits are in `IMPORT` in `www/js/import.js`; the text backup uses the same. A player who played for long without a server will lose what lies above them, so **turn the server on before the public launch**.
 
 **Purchases.** One shop transaction pays one account, once, for ever; the row stays in `purchases` even after a refund. Google purchases are looked up in Google's own records and consumed (LP packs) or acknowledged (bundles) only after the player has the goods. Apple receipts are checked by their signature, up to Apple's root certificate, whose fingerprint is fixed in `server/apple.mjs`. A receipt that names another account is refused.
 
@@ -102,7 +102,8 @@ JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for th
 
 | Danger | What protects you | What remains |
 |---|---|---|
-| Someone edits the app to claim huge scores | Server clock, single-use tickets, limits per second, daily limits for LP and XP | **A patient cheat can still pretend to play.** Matches run between phones and the server never sees them, so kills and wins are the phone's word. A day of invented matches pays at most 1,500 LP and 20,000 XP plus the rewards of the levels that XP reaches. The full fix is to host matches on a server and count there. |
+| Someone edits the app to claim huge scores | Server clock, single-use tickets, limits per second, daily limits for LP and XP | **A patient cheat can still pretend to play.** Matches run between phones and the server never sees them, so kills and wins are the phone's word. A day of invented matches pays at most 1,000 LP and 12,000 XP plus the rewards of the levels that XP reaches. The full fix is to host matches on a server and count there. |
+| Someone edits the app to unlock every weapon | LP, items and purchases live on the server, so the change is gone at the next answer. In a room the host's phone asks the server what each player owns (`/v1/proof`, `/v1/vouch`); a claim without proof becomes the free pistol. | Alone on their own phone they can still look at an unlocked weapon. The phone that hosts judges the match, so a changed app can cheat in its own room. When the host cannot reach the server, claims are believed so that friends can still play. |
 | Fake or copied receipts | Checked with Google, or by Apple's signature; one account each | Very little |
 | Buy, spend, then ask for a refund | Refund messages, 6-hourly check, debt | Items bought with the refunded LP stay; the debt is owed in LP |
 | A phone's account key is stolen | Only a hash is on the server; requests need https | The key is in the app's own storage, unprotected on a rooted phone |

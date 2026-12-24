@@ -4,3 +4,8 @@ android/app/build/
 android/.gradle/
 *.ipa
 __pycache__/
+
+# keys
+*.p12
+*.jks
+upload-certificate.pem

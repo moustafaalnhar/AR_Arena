@@ -35,15 +35,16 @@ Create exactly these ids in both shops. The game always shows the price the shop
 
 | Product id | Price | Google Play | App Store | Gives |
 |---|---|---|---|---|
-| `lp_500` | 0.99 | One-time product | Consumable | 500 LP |
-| `lp_1200` | 1.99 | One-time product | Consumable | 1,200 LP |
-| `lp_3300` | 4.99 | One-time product | Consumable | 3,300 LP |
-| `lp_7000` | 9.99 | One-time product | Consumable | 7,000 LP |
-| `bundle_rifle` | 2.99 | One-time product | Non-Consumable | Assault rifle, Desert skin, 200 LP |
-| `bundle_smg` | 1.99 | One-time product | Non-Consumable | SMG, Arctic skin, 200 LP |
-| `bundle_heavy` | 4.99 | One-time product | Non-Consumable | Shotgun, LMG, Crimson skin, 300 LP |
-| `bundle_sniper` | 4.99 | One-time product | Non-Consumable | Sniper, Carbon skin, 300 LP |
-| `skins_epic` | 4.99 | One-time product | Non-Consumable | Mosaic, Babil and Damascus skins |
+| `lp_1800` | 3.00 | One-time product | Consumable | 1,800 LP |
+| `lp_3300` | 5.00 | One-time product | Consumable | 3,300 LP |
+| `lp_7500` | 10.00 | One-time product | Consumable | 7,500 LP |
+| `lp_16000` | 20.00 | One-time product | Consumable | 16,000 LP |
+| `lp_45000` | 50.00 | One-time product | Consumable | 45,000 LP |
+| `bundle_rifle` | 4.00 | One-time product | Non-Consumable | Assault rifle, Desert skin, 1,800 LP |
+| `bundle_smg` | 3.00 | One-time product | Non-Consumable | SMG, Arctic skin, 1,500 LP |
+| `bundle_heavy` | 6.00 | One-time product | Non-Consumable | Shotgun, LMG, Crimson skin, 1,000 LP |
+| `bundle_sniper` | 6.00 | One-time product | Non-Consumable | Sniper, Carbon skin, 1,000 LP |
+| `skins_epic` | 5.00 | One-time product | Non-Consumable | Mosaic, Babil and Damascus skins |
 
 Google has one type for all of them; the server consumes the LP packs so they can be bought again. Check the Apple type twice before saving: a wrong one breaks buying again or restoring. Leave multi-quantity (Google) and Family Sharing (Apple) off. There are no random boxes, so no odds have to be published.
 
@@ -53,7 +54,7 @@ Needs an account in a country with merchant registration, see above.
 
 1. Create the payments profile and add the bank account.
 2. Upload a **signed release bundle (AAB)** to the internal test track. Products can be created only after a build with the billing library is there. The current GitHub workflow makes only a debug APK, so a release build with your own signing key must be added first.
-3. Monetize with Play > Products > One-time products: create the nine products, set prices and activate them. Ids can never be reused.
+3. Monetize with Play > Products > One-time products: create the ten products, set prices and activate them. Ids can never be reused.
 4. Google Cloud: create a project, enable **Google Play Developer API**, create a service account and a JSON key. The key is a password: never in the repository, a chat or an e-mail.
 5. Play Console > Users and permissions: invite the service account's address with *View financial data, orders and cancellation survey responses* and *Manage orders and subscriptions*.
 6. Refund messages. In Google Cloud create a Pub/Sub topic and give `google-play-developer-notifications@system.gserviceaccount.com` the role *Pub/Sub Publisher*. Add a **push** subscription to `https://<server>/v1/webhooks/google` with authentication on, and choose a service account and an audience. In Play Console > Monetization setup, enter the topic, choose *Subscriptions, voided purchases, and all one-time products*, and send a test.
@@ -64,7 +65,7 @@ Needs an account in a country with merchant registration, see above.
 
 1. Join the Apple Developer Program. In App Store Connect > Business, the Account Holder signs the **Paid Apps Agreement** and fills in bank and tax details. Without it the shop returns no products, not even for tests.
 2. Create the app with bundle id `com.ararena.game`. Its numeric **Apple ID** (App information) is `APPLE_APP_ID`.
-3. In-App Purchases: create the nine products with the types above, a name, a description, a price and a review picture. The first consumable and the first non-consumable must be sent for review together with a new app version.
+3. In-App Purchases: create the ten products with the types above, a name, a description, a price and a review picture. The first consumable and the first non-consumable must be sent for review together with a new app version.
 4. App information > App Store Server Notifications: Production and Sandbox URL `https://<server>/v1/webhooks/apple`, **Version 2**.
 5. Server: `APPLE_APP_ID`. No Apple key is needed, because receipts are signed.
 6. Test with a Sandbox Apple Account or TestFlight, with `ALLOW_SANDBOX=1`. TestFlight purchases always cost nothing.

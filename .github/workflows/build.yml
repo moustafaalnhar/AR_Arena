@@ -18,6 +18,19 @@ jobs:
       - run: cd android && bash ./gradlew assembleDebug --no-daemon && mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/AR-Arena.apk
       - uses: actions/upload-artifact@v4
         with: { name: AR-Arena-android, path: android/app/build/outputs/apk/debug/AR-Arena.apk }
+      # The version for Google Play. Without the owner's key a throwaway one is used, only to see that the build works, and nothing is handed out.
+      - name: Version for Google Play
+        id: play
+        env: { PLAY_KEY: "${{ secrets.PLAY_KEY }}", PLAY_KEY_PASSWORD: "${{ secrets.PLAY_KEY_PASSWORD }}" }
+        run: |
+          export PLAY_KEY_FILE=$RUNNER_TEMP/upload.p12
+          if [ -n "$PLAY_KEY" ]; then echo "$PLAY_KEY" | base64 -d > $PLAY_KEY_FILE; echo real=1 >> $GITHUB_OUTPUT
+          else bash tools/upload-key.sh $RUNNER_TEMP/try > /dev/null; PLAY_KEY_FILE=$RUNNER_TEMP/try/upload.p12; export PLAY_KEY_PASSWORD=$(cat $RUNNER_TEMP/try/password.txt); echo "No PLAY_KEY secret yet: this is only a trial"; fi
+          (cd android && bash ./gradlew bundleRelease --no-daemon); rm -f $RUNNER_TEMP/upload.p12
+          mv android/app/build/outputs/bundle/release/app-release.aab AR-Arenas-google-play.aab; jarsigner -verify AR-Arenas-google-play.aab | grep "jar verified"; ls -l AR-Arenas-google-play.aab
+      - if: steps.play.outputs.real
+        uses: actions/upload-artifact@v4
+        with: { name: AR-Arenas-google-play, path: AR-Arenas-google-play.aab }
   ios:
     needs: test
     runs-on: macos-latest

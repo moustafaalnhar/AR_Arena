@@ -31,7 +31,7 @@ export function readLink(stats, sdp = '') {
 }
 const linkOf = async (id, c) => { const pc = c?.open && c.peerConnection, l = pc && readLink(await pc.getStats(), pc.remoteDescription?.sdp); return l ? { id, ...l } : null; };
 const plain = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
-export async function host({ name, weapon, medal, mode, settings, onState, onEvent, onError, onAsk = async () => false }) {
+export async function host({ name, weapon, medal, mode, settings, onState, onEvent, onError, onAsk = async () => false, vouch = async () => null }) {
   await loadLib();
   const m = R.createMatch(mode, settings), conns = new Map(), now = () => performance.now();
   let beacon = null, peer, code, timer, dirty = true, lastSend = 0; const sent = new Map(), looks = new Map(), fresh = new Set();
@@ -83,11 +83,14 @@ export async function host({ name, weapon, medal, mode, settings, onState, onEve
   }
   /* The door. Nobody gets in by code alone: the host sees the name and the number and decides. A phone that was in before may come back with its pass. */
   const passes = new Map(), door = new Set(), out = new Set(); let queue = Promise.resolve();
-  const letIn = (c, d, pass) => { if (!c.open) return; passes.set(pass, d.name); R.addPlayer(m, c.peer, d.name, d.weapon, d.medal); conns.set(c.peer, c); fresh.add(c.peer); c.send({ t: 'in', pass }); dirty = true; }, no = (c, why) => { if (c.open) c.send({ t: 'no', why }); setTimeout(() => c.close(), 400); };
+  /* Weapon and medal are only claims. The server says what this player really owns; without a good proof it is the free pistol and no medal.
+     No answer at all (no server, no signal, an older server) means it cannot be checked, and then the claim stands. */
+  const owned = async d => { let v = null; try { v = await Promise.race([vouch(d.proof, code), new Promise(r => setTimeout(r, 5000, null))]); } catch { } return !v ? d : { ...d, weapon: v.valid && v.weapons?.includes(d.weapon) ? d.weapon : R.SIDEARM, medal: v.valid && v.medals?.includes(d.medal) ? d.medal : null }; };
+  const letIn = async (c, d, pass) => { d = await owned(d); if (!c.open) return; passes.set(pass, d.name); R.addPlayer(m, c.peer, d.name, d.weapon, d.medal); conns.set(c.peer, c); fresh.add(c.peer); c.send({ t: 'in', pass }); dirty = true; }, no = (c, why) => { if (c.open) c.send({ t: 'no', why }); setTimeout(() => c.close(), 400); };
   async function knock(c, d) {
-    d = { name: plain(d.name, 14) || 'Player', weapon: d.weapon, medal: d.medal, pass: typeof d.pass === 'string' ? d.pass : '' }; if (d.pass && passes.has(d.pass) && !out.has(d.pass)) return letIn(c, { ...d, name: passes.get(d.pass) }, d.pass);
+    d = { name: plain(d.name, 14) || 'Player', weapon: d.weapon, medal: d.medal, pass: typeof d.pass === 'string' ? d.pass : '', proof: typeof d.proof === 'string' ? d.proof.slice(0, 64) : '' }; if (d.pass && passes.has(d.pass) && !out.has(d.pass)) return letIn(c, { ...d, name: passes.get(d.pass) }, d.pass);
     if (m.phase !== 'lobby') return no(c, 'locked'); if (door.size >= 6) return no(c, 'busy'); door.add(c); const pin = await pinOf(c), fresh2 = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); c.send({ t: 'wait' });
-    queue = queue.then(async () => { const yes = c.open && (opts().admit === true || await onAsk({ name: d.name, pin, gone: () => !c.open }).catch(() => false)); door.delete(c); if (!c.open) return; if (!yes) return no(c, 'refused'); if (m.phase !== 'lobby') return no(c, 'locked'); letIn(c, d, fresh2); });
+    queue = queue.then(async () => { const yes = c.open && (opts().admit === true || await onAsk({ name: d.name, pin, gone: () => !c.open }).catch(() => false)); door.delete(c); if (!c.open) return; if (!yes) return no(c, 'refused'); if (m.phase !== 'lobby') return no(c, 'locked'); await letIn(c, d, fresh2); });
   }
   peer.on('connection', c => {
     let said = false, tokens = 90, last = now(); const strange = setTimeout(() => { if (!said) c.close(); }, 10000);
@@ -117,8 +120,8 @@ export async function host({ name, weapon, medal, mode, settings, onState, onEve
 /** Rooms within about ten metres */
 export async function nearby(show) { await loadLib(); return Near.search(window.Peer, opts(), show); }
 const PASS = 'ararena.pass';
-export async function join({ code, name, weapon, medal, onState, onEvent, onError, onPin, stop }) {
-  await loadLib();
+export async function join({ code, name, weapon, medal, onState, onEvent, onError, onPin, stop, prove = async () => null }) {
+  await loadLib(); const word = await Promise.race([prove(code.toUpperCase().trim()).catch(() => null), new Promise(r => setTimeout(r, 5000, null))]);
   const peer = await open(new Peer(opts()));
   const c = peer.connect(PREFIX + code.toUpperCase().trim(), { reliable: true });
   let left = false, seen = performance.now(); const roster = new Map(), TIMES = ['respawnIn', 'downIn', 'shieldIn', 'blindIn'];
@@ -130,7 +133,7 @@ export async function join({ code, name, weapon, medal, onState, onEvent, onErro
   }).catch(e => { peer.destroy(); throw e; });
   /* Wait to be let in */
   code = code.toUpperCase().trim(); await new Promise((ok, no) => { const to = setTimeout(() => no(Error('timeout')), 150000), end = f => x => { clearTimeout(to); f(x); }; let mine = ''; try { const o = JSON.parse(sessionStorage[PASS] || '{}'); if (o.code === code) mine = o.pass; } catch { } stop?.(end(() => no(Error('stopped'))));
-    c.on('data', async d => { if (d?.t === 'wait') onPin?.(await pinOf(c)); if (d?.t === 'no') end(no)(Error(['locked', 'busy'].includes(d.why) ? d.why : 'refused')); if (d?.t === 'in') { try { sessionStorage[PASS] = JSON.stringify({ code, pass: d.pass }); } catch { } end(ok)(); } }); c.on('close', () => end(no)(Error('refused'))); c.send({ t: 'join', name, weapon, medal: R.medalId(medal), pass: mine });
+    c.on('data', async d => { if (d?.t === 'wait') onPin?.(await pinOf(c)); if (d?.t === 'no') end(no)(Error(['locked', 'busy'].includes(d.why) ? d.why : 'refused')); if (d?.t === 'in') { try { sessionStorage[PASS] = JSON.stringify({ code, pass: d.pass }); } catch { } end(ok)(); } }); c.on('close', () => end(no)(Error('refused'))); c.send({ t: 'join', name, weapon, medal: R.medalId(medal), pass: mine, proof: word || '' });
   }).catch(e => { peer.destroy(); throw e; }); seen = performance.now();
   const lost = why => { if (!left) { left = true; clearInterval(w); h.stop(); peer.destroy(); onError(Error(why)); } };
   const w = setInterval(() => performance.now() - seen > 8000 && lost('lost'), 1000);
