@@ -9,7 +9,8 @@ IP=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1); 
 [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "That is not a domain name: $HOST"; exit 1; }
 if [ "$HOST" != "$IP" ] && [[ " $(getent ahostsv4 "$HOST" | tr "\n" " ") " != *" $IP "* ]]; then echo "Warning: $HOST does not point to $IP yet. Correct that, or phones will not find the relay."; fi
 
-export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -y -qq coturn openssl >/dev/null
+export DEBIAN_FRONTEND=noninteractive; if [ -f /etc/turnserver.conf ] && ! grep -q "^realm=ararena" /etc/turnserver.conf && command -v turnserver >/dev/null && ss -lunpH "sport = :3478" | grep -q turnserver; then echo "Another program on this server already uses a relay on port 3478. It was not touched. Send this to Claude."; exit 1; fi
+command -v turnserver >/dev/null && command -v openssl >/dev/null || { apt-get update -qq || true; apt-get install -y -qq --no-upgrade coturn openssl >/dev/null; }
 KEEP=/etc/ararena-relay.key; [ -s "$KEEP" ] || (umask 077; openssl rand -hex 16 > "$KEEP"); WORD=$(cat "$KEEP")
 
 [ -f /etc/turnserver.conf ] && [ ! -f /etc/turnserver.conf.before-ararena ] && cp /etc/turnserver.conf /etc/turnserver.conf.before-ararena
@@ -33,7 +34,6 @@ no-cli
 no-tcp-relay
 no-tls
 no-dtls
-no-software-attribute
 denied-peer-ip=0.0.0.0-0.255.255.255
 denied-peer-ip=10.0.0.0-10.255.255.255
 denied-peer-ip=127.0.0.0-127.255.255.255

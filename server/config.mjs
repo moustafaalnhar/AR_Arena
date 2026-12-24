@@ -11,7 +11,10 @@ export function readConfig(env = process.env) {
   if ((wantG || wantA) && !/^https:\/\/[^/]+$/.test(url)) throw Error('PUBLIC_URL must be the https address of this server, for example https://api.example.com');
   if (wantG && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) throw Error('set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'); if (wantA && !(key && A.every(k => env[k]))) throw Error('Sign in with Apple needs ' + A.join(', ') + ' and APPLE_KEY or APPLE_KEY_FILE');
   const id = env.APP_ID || 'com.ararena.game', allowSandbox = env.ALLOW_SANDBOX === '1';
+  if (!!env.TLS_CERT !== !!env.TLS_KEY) throw Error('set both TLS_CERT and TLS_KEY, or neither');
   return {
+    // Only for a machine where another web server already has ports 80 and 443; otherwise a proxy in front does this better.
+    tls: env.TLS_CERT ? { cert: readFileSync(env.TLS_CERT), key: readFileSync(env.TLS_KEY), minVersion: 'TLSv1.2' } : null,
     port: whole(env, 'PORT', 8787), host: env.HOST || '127.0.0.1', file: env.DB_FILE || 'ararena.db', secret: env.TICKET_SECRET, proxies: whole(env, 'TRUST_PROXY', 0), allowSandbox, early: env.IMPORT_EARLY === '1',
     // The two apps, plus any web address listed by the owner. https://localhost and capacitor://localhost are what Capacitor uses on Android and iPhone.
     origins: ['https://localhost', 'capacitor://localhost', ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)],

@@ -1,5 +1,5 @@
 // The HTTP face of the server: routes, limits, CORS and safe errors. All game logic is in game.mjs.
-import http from 'node:http';
+import http from 'node:http'; import https from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { Refused } from './jws.mjs';
 import { nameKey } from './names.mjs';
@@ -20,7 +20,7 @@ function readJson(req, limit) {
   });
 }
 
-export function createApp({ game, db, origins = [], proxies = 0, limits = {}, now = Date.now, log = () => { } }) {
+export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tls = null, now = Date.now, log = () => { } }) {
   const L = { ...LIMITS, ...limits }, limiter = createLimiter({ now }), S = game.SHAPES, allowed = new Set(origins);
   const slow = (key, n, ms) => { const s = limiter.hit(key, n, ms); if (s) throw Object.assign(new Refused('slow_down'), { wait: s }); };
   const user = f => async c => {
@@ -76,6 +76,6 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, no
     const out = Buffer.from(JSON.stringify(body)); res.writeHead(c.status, { ...head, 'content-type': 'application/json; charset=utf-8', 'content-length': out.length }).end(out);
     if (!req.complete) { req.resume(); setTimeout(() => req.destroy(), 1000).unref(); }                // stop someone who keeps sending after the refusal
   }
-  const server = http.createServer({ maxHeaderSize: 16384, requestTimeout: 15000, headersTimeout: 10000, keepAliveTimeout: 65000 }, (req, res) => { handle(req, res).catch(e => { log('error', { error: String(e?.stack || e) }); res.destroy(); }); });
+  const server = (tls ? https : http).createServer({ ...tls, maxHeaderSize: 16384, requestTimeout: 15000, headersTimeout: 10000, keepAliveTimeout: 65000 }, (req, res) => { handle(req, res).catch(e => { log('error', { error: String(e?.stack || e) }); res.destroy(); }); });
   server.maxConnections = 5000; return server;
 }
