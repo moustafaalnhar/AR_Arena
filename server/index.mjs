@@ -6,11 +6,14 @@ import { createGoogle } from './google.mjs';
 import { createSignIn } from './links.mjs';
 import { createGame } from './game.mjs';
 import { createApp } from './http.mjs';
+import { createPages } from './pages.mjs';
+import { existsSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 
 const log = (event, data = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...data }));
 let cfg; try { cfg = readConfig(); } catch (e) { console.error('Not started: ' + e.message); process.exit(1); }
 const db = openDb(cfg.file), game = createGame({ db, secret: cfg.secret, apple: cfg.apple && createApple(cfg.apple), google: cfg.google && createGoogle(cfg.google), signIn: cfg.signIn && createSignIn(cfg.signIn), early: cfg.early, origins: cfg.origins, log });
-const server = createApp({ game, db, origins: cfg.origins, proxies: cfg.proxies, tls: cfg.tls, log });
+const at = d => fileURLToPath(new URL('../' + d, import.meta.url)), pages = existsSync(at('site/index.html')) && existsSync(at('www/index.html')) ? createPages({ '/': at('site'), '/play/': at('www') }) : null;
+const server = createApp({ game, db, pages, origins: cfg.origins, proxies: cfg.proxies, tls: cfg.tls, log });
 let sweeping = null; const sweep = () => sweeping ||= game.sweep().catch(e => log('sweep_failed', { error: e.message })).finally(() => sweeping = null);
 const timer = setInterval(sweep, 6 * 36e5), first = setTimeout(sweep, 30000);
 server.on('error', e => { console.error('Not started: ' + e.message); process.exit(1); });

@@ -17,7 +17,7 @@ export function readConfig(env = process.env) {
     tls: env.TLS_CERT ? { cert: readFileSync(env.TLS_CERT), key: readFileSync(env.TLS_KEY), minVersion: 'TLSv1.2' } : null,
     port: whole(env, 'PORT', 8787), host: env.HOST || '127.0.0.1', file: env.DB_FILE || 'ararena.db', secret: env.TICKET_SECRET, proxies: whole(env, 'TRUST_PROXY', 0), allowSandbox, early: env.IMPORT_EARLY === '1',
     // The two apps, plus any web address listed by the owner. https://localhost and capacitor://localhost are what Capacitor uses on Android and iPhone.
-    origins: ['https://localhost', 'capacitor://localhost', ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)],
+    origins: ['https://localhost', 'capacitor://localhost', ...(/^https:\/\/[^/]+$/.test(url) ? [url] : []), ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)],
     signIn: wantG || wantA ? { publicUrl: url, secret: env.TICKET_SECRET, google: wantG ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET, scope: env.GOOGLE_SCOPE } : null, apple: wantA ? { id: env.APPLE_SERVICES_ID, team: env.APPLE_TEAM_ID, keyId: env.APPLE_KEY_ID, key } : null } : null,
     apple: env.APPLE_APP_ID ? { bundleId: id, appId: env.APPLE_APP_ID, allowSandbox } : null,
     google: account ? { packageName: id, account, pushAudience: env.GOOGLE_PUSH_AUDIENCE, pushEmail: env.GOOGLE_PUSH_EMAIL, allowSandbox } : null,

@@ -6,7 +6,7 @@ import { nameKey } from './names.mjs';
 import { createLimiter, addressOf } from './limit.mjs';
 
 const STATUS = { auth: 401, bad_request: 400, ticket: 409, expired: 410, claimed: 409, revoked: 409, pending: 409, sandbox: 409, invalid: 422, unavailable: 503, retry: 503, not_found: 404, origin: 403, method: 405, too_big: 413, type: 415, slow_down: 429, wrong: 404 };
-export const LIMITS = { ip: 600, create: 30, badAuth: 60, account: 120, start: 30, purchase: 20, fakeReceipts: 20, guess: 10, social: 60 };   // per minute, except create, fakeReceipts and guess (recovery codes, friend and clan codes that do not exist): per hour. Whole neighbourhoods share one mobile address, so the address limits are wide.
+export const LIMITS = { ip: 600, create: 30, badAuth: 60, web: 2000, account: 120, start: 30, purchase: 20, fakeReceipts: 20, guess: 10, social: 60 };   // per minute, except create, fakeReceipts and guess (recovery codes, friend and clan codes that do not exist): per hour. Whole neighbourhoods share one mobile address, so the address limits are wide.
 const MIN = 60000;
 
 function readJson(req, limit) {
@@ -20,7 +20,7 @@ function readJson(req, limit) {
   });
 }
 
-export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tls = null, now = Date.now, log = () => { } }) {
+export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tls = null, pages = null, now = Date.now, log = () => { } }) {
   const L = { ...LIMITS, ...limits }, limiter = createLimiter({ now }), S = game.SHAPES, allowed = new Set(origins);
   const slow = (key, n, ms) => { const s = limiter.hit(key, n, ms); if (s) throw Object.assign(new Refused('slow_down'), { wait: s }); };
   const user = f => async c => {
@@ -60,6 +60,7 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tl
     const c = { req, ip: addressOf(req, proxies), status: 200, json: n => readJson(req, n) }, origin = req.headers.origin, path = (req.url || '').split('?')[0], head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin' };
     let body;
     try {
+      if (pages && (req.method === 'GET' || req.method === 'HEAD') && !paths.has(path) && !path.startsWith('/v1/')) { slow('web:' + c.ip, L.web, MIN); if (await pages(req, res, path)) return; }
       if (origin !== undefined) { if (!allowed.has(origin)) throw new Refused('origin'); head['access-control-allow-origin'] = origin; }
       if (req.method === 'OPTIONS') { Object.assign(head, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '600' }); res.writeHead(204, head).end(); return; }
       if (path !== '/healthz') slow('ip:' + c.ip, L.ip, MIN);
