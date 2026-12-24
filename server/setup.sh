@@ -26,7 +26,7 @@ if [ -n "$SHARED" ]; then
   [[ "$HOST" == *.duckdns.org ]] || stop "On a server that already has a website this script works with a duckdns.org name."
   TOK=/etc/ararena-duckdns.token; if [ ! -s "$TOK" ]; then echo; echo "Open duckdns.org. Your token stands at the top of the page. Paste it here and press Enter."; echo "Nothing shows while you paste, that is normal. It stays on this server."; read -rsp "Token: " T0 < "${TTY:-/dev/tty}"; echo; T0=$(tr -d '[:space:]' <<< "$T0"); [[ "$T0" =~ ^[0-9a-fA-F-]{36}$ ]] || stop "That does not look like a DuckDNS token. It has 36 characters. Run this again."; (umask 077; echo "$T0" > "$TOK"); fi
   # This also points the name at this server. The token travels through a pipe, so that no other user of this machine sees it in the list of programs.
-  A=$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=%s"\n' "${HOST%.duckdns.org}" "$(cat "$TOK")" "$IP" | curl -fsS --max-time 30 -K -) || stop "duckdns.org does not answer. Try again in a few minutes."
+  A=$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip=%s"\n' "${HOST%.duckdns.org}" "$(cat "$TOK")" "$IP" | curl -fsS --max-time 30 --retry 6 --retry-delay 5 -K -) || stop "duckdns.org does not answer. Try again in a few minutes."
   [ "$A" = OK ] || { rm -f "$TOK"; stop "DuckDNS refused: $HOST is not a name in your DuckDNS account, or the token is wrong. Add the name on duckdns.org and run this again."; }
   for i in $(seq 1 24); do [[ " $(getent ahostsv4 "$HOST" | tr "\n" " ") " == *" $IP "* ]] && break; sleep 5; done
 fi
@@ -69,7 +69,8 @@ export DuckDNS_Token=\$(cat $TOK); A="$AC/acme.sh --home /etc/ararena-acme --ser
 \$A --issue --dns dns_duckdns -d $HOST --keylength ec-384; R=\$?; [ \$R = 0 ] || [ \$R = 2 ] || exit \$R
 \$A --install-cert -d $HOST --ecc --fullchain-file $DATA/tls/cert.new --key-file $DATA/tls/key.new || exit 1
 chown ararena:ararena $DATA/tls/cert.new $DATA/tls/key.new; chmod 600 $DATA/tls/cert.new $DATA/tls/key.new
-if cmp -s $DATA/tls/cert.new $DATA/tls/cert.pem; then rm -f $DATA/tls/cert.new $DATA/tls/key.new; else mv $DATA/tls/key.new $DATA/tls/key.pem; mv $DATA/tls/cert.new $DATA/tls/cert.pem; systemctl try-restart ararena; fi
+if cmp -s $DATA/tls/cert.new $DATA/tls/cert.pem; then rm -f $DATA/tls/cert.new $DATA/tls/key.new; else mv $DATA/tls/key.new $DATA/tls/key.pem; mv $DATA/tls/cert.new $DATA/tls/cert.pem; systemctl try-restart ararena 2>/dev/null || true; fi
+exit 0
 CONF
   chmod 700 /usr/local/sbin/ararena-cert; echo "Getting the certificate, this takes one or two minutes"
   /usr/local/sbin/ararena-cert > /var/log/ararena-cert.log 2>&1 || { tail -15 /var/log/ararena-cert.log | cut -c1-300; stop "No certificate. Send the lines above to Claude."; }
