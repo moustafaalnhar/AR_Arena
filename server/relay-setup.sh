@@ -7,7 +7,7 @@ set -euo pipefail
 command -v apt-get >/dev/null || { echo "This script is for Ubuntu or Debian."; exit 1; }
 IP=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1); HOST=${1:-$IP}
 [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "That is not a domain name: $HOST"; exit 1; }
-if [ "$HOST" != "$IP" ] && ! getent ahostsv4 "$HOST" | grep -q "^$IP "; then echo "Warning: $HOST does not point to $IP yet. Correct that, or phones will not find the relay."; fi
+if [ "$HOST" != "$IP" ] && [[ " $(getent ahostsv4 "$HOST" | tr "\n" " ") " != *" $IP "* ]]; then echo "Warning: $HOST does not point to $IP yet. Correct that, or phones will not find the relay."; fi
 
 export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -y -qq coturn openssl >/dev/null
 KEEP=/etc/ararena-relay.key; [ -s "$KEEP" ] || (umask 077; openssl rand -hex 16 > "$KEEP"); WORD=$(cat "$KEEP")
@@ -49,7 +49,7 @@ CONF
 chown root:turnserver /etc/turnserver.conf 2>/dev/null || true; chmod 640 /etc/turnserver.conf
 [ -f /etc/default/coturn ] && { sed -i '/TURNSERVER_ENABLED/d' /etc/default/coturn; echo TURNSERVER_ENABLED=1 >> /etc/default/coturn; }
 
-if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow 3478/tcp >/dev/null; ufw allow 3478/udp >/dev/null; ufw allow 49160:49960/udp >/dev/null; fi
+if command -v ufw >/dev/null && [[ "$(ufw status)" == *"Status: active"* ]]; then ufw allow 3478/tcp >/dev/null; ufw allow 3478/udp >/dev/null; ufw allow 49160:49960/udp >/dev/null; fi
 systemctl enable coturn >/dev/null 2>&1 || true; systemctl restart coturn; sleep 2
 if systemctl is-active -q coturn; then echo; echo "The relay is running."; else echo "The relay did not start. Send this to Claude:"; journalctl -u coturn -n 20 --no-pager; exit 1; fi
 echo "Copy this one line and send it to Claude:"; echo

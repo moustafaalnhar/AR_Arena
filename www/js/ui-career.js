@@ -6,7 +6,7 @@ const xpText = l => l.top ? U.t('top_level') : `${ltr(`${num(l.have)} / ${num(l.
 
 /** Level, XP, medal and balance on the home screen */
 export function playerBar() {
-  const p = U.acct.profile, l = inLevel(p.xp); $('meCard').replaceChildren(medal(p.eq.medal, 's44') || badge(l.n), el('span', 'mx', el('b', '', U.t('lv', l.n)), bar(l.part), l.top ? '' : el('small', '', ltr(`${num(l.have)} / ${num(l.need)}`))));   // the number stands in the text, so a medal can take the badge's place $('meCard').ariaLabel = `${U.t('career')}. ${U.t('lv', l.n)}. ${xpText(l)}`;
+  const p = U.acct.profile, l = inLevel(p.xp); $('meCard').replaceChildren(medal(p.eq.medal, 's44') || badge(l.n), el('span', 'mx', el('b', '', U.t('lv', l.n), U.acct.link?.available ? el('i', 'who', U.acct.link.user || U.t('a_guest')) : null), bar(l.part), l.top ? '' : el('small', '', ltr(`${num(l.have)} / ${num(l.need)}`))));   // the number stands in the text, so a medal can take the badge's place $('meCard').ariaLabel = `${U.t('career')}. ${U.t('lv', l.n)}. ${xpText(l)}`;
   for (const id of ['meLp', 'barLp']) { $(id).replaceChildren(ico('lp'), el('b', '', num(p.lp)), ico('plus', 'plus')); $(id).ariaLabel = `${num(p.lp)} ${U.t('lp')}. ${U.t('store')}`; }
 }
 const todays = p => { const d = E.dayOf(Date.now()), fresh = p.daily.day !== d; return E.missionsOn(d).map(id => ({ id, goal: E.MISSIONS[id].goal, lp: E.MISSIONS[id].lp, n: fresh ? 0 : p.daily.prog[id] || 0, done: !fresh && p.daily.done.includes(id) })); };

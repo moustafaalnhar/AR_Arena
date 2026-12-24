@@ -28,6 +28,7 @@ export const SHAPES = {
   buy: o => shape(o, { kind: oneOf('weapon', 'skin', 'medal', 'upgrade', 'mate', 'paint'), id: name, op: opt(v => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v)) }),
   equip: o => shape(o, { slot: oneOf('weapon', 'skin', 'medal', 'role', 'paint'), id: v => v === null || name(v), weapon: opt(name) }),
   none: o => shape(o, {}),
+  register: o => shape(o, { user: text(80), pass: text(400) }), login: o => shape(o, { user: text(80), pass: text(400), keep: opt(oneOf('here', 'there')) }), password: o => shape(o, { old: opt(text(400)), code: opt(text(60)), pass: text(400) }),
   code: o => shape(o, { code: text(60), keep: opt(oneOf('here', 'there')) }),
   begin: o => shape(o, { method: oneOf('google', 'apple'), ret: text(300) }),
   finishLink: o => shape(o, { flow: text(64), verifier: text(64), code: text(64), keep: opt(oneOf('here', 'there')) }),
@@ -36,9 +37,9 @@ export const SHAPES = {
   purchase: o => o?.store === 'apple' ? shape(o, { store: oneOf('apple'), jws: text(20000) }) : shape(o, { store: oneOf('google'), product: name, token: text(1500) }),
 };
 
-const bring = (profile, t) => { try { return trusted(profile, t); } catch { bad('profile'); } };
+const bring = (profile, t, early) => { try { return trusted(profile, t, early); } catch { bad('profile'); } };
 
-export function createGame({ db, secret, apple = null, google = null, signIn = null, origins = [], now = Date.now, log = () => { } }) {
+export function createGame({ db, secret, apple = null, google = null, signIn = null, early = false, origins = [], now = Date.now, log = () => { } }) {
   if (typeof secret !== 'string' || secret.length < 32) throw Error('the ticket secret must have at least 32 characters');
   const stores = { apple: !!apple, google: !!google }, social = createSocial({ db, now, log });
   const load = id => { const a = db.get('SELECT id, profile, version, debt, clock FROM accounts WHERE id = ?', id); if (!a) throw new Refused('auth'); return { ...a, profile: E.sanitize(JSON.parse(a.profile)) }; };
@@ -118,7 +119,7 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
   }
   // The store says someone paid, and names our account: deliver even if the phone never came back with the receipt.
   function deliver(t) { if (!t.owner || !db.get('SELECT 1 FROM accounts WHERE id = ?', t.owner)) return 'no account'; try { settle(t.owner, t); return 'granted'; } catch (e) { if (!(e instanceof Refused) || e.retry) throw e; return e.code; } }
-  const keep = createKeep({ db, now, load, view, ticket, social, signIn, origins, finish, log });
+  const keep = createKeep({ db, now, load, view, save, ticket, social, signIn, origins, finish, log });
   const seen = id => !!db.get('SELECT 1 FROM notices WHERE id = ?', id), mark = id => db.run('INSERT OR IGNORE INTO notices (id, at) VALUES (?,?)', id, now());
   async function partial(token) { const row = db.get('SELECT product, quantity FROM purchases WHERE key = ? AND account IS NOT NULL', googleKey(token)); if (!row) return null; const left = await google.remaining(row.product, token); return left === null ? null : Math.max(0, Math.min(1, 1 - left / row.quantity)); }
   async function voidGoogle(token, isPartial, at) { const share = isPartial ? await partial(token) : 1; if (share) return revoke('google', googleKey(token), share, at); return 'old'; }
@@ -131,7 +132,7 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
       const good = same(sha(m ? m[2] : ''), row ? Buffer.from(row.secret_hash) : Buffer.alloc(32)); if (!row || !good) throw new Refused('auth'); return m[1];
     },
     create({ profile }) {
-      const id = randomUUID(), key = randomBytes(32).toString('base64url'), t = now(), p = profile ? bring(profile, t) : E.newProfile();
+      const id = randomUUID(), key = randomBytes(32).toString('base64url'), t = now(), p = profile ? bring(profile, t, early) : E.newProfile();
       return db.tx(() => { db.run('INSERT INTO accounts (id, secret_hash, profile, clock, created, seen) VALUES (?,?,?,?,?,?)', id, sha(key), JSON.stringify(p), t, t, t); if (p.lp) entry({ id, version: 0 }, p.lp, p.lp, 0, 'import', ''); const a = load(id); social.update(id, a.profile); return { id, secret: key, ...view(a), ticket: ticket(a, t), link: keep.state(id), me: social.me(id) }; });
     },
     profile: id => { db.run('UPDATE accounts SET seen = ? WHERE id = ?', now(), id); return { ...view(load(id)), link: keep.state(id), me: social.me(id) }; },

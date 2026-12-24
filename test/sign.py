@@ -1,0 +1,32 @@
+# A new player on a real server: guest, playing, registering, a second phone, logging out. python3 test/sign.py
+import asyncio,subprocess,os,tempfile,json
+from playwright.async_api import async_playwright
+bad=[]; W='http://127.0.0.1:8181'; S='http://127.0.0.1:8182'
+def check(ok,what): print('ok  ' if ok else 'FAIL',what,flush=True); None if ok else bad.append(what)
+async def tap(g,q): await g.wait_for_selector(q); await g.evaluate('q=>document.querySelector(q).click()',q)
+RUN="()=>__shuaa.acct.finishMatch({mode:'solo',score:60000,wave:14,kills:160,heads:30,bosses:2,gadgets:5,seconds:600})"
+async def main():
+  d=tempfile.mkdtemp(); env={**os.environ,'TICKET_SECRET':'x'*40,'DB_FILE':d+'/a.db','PORT':'8182','ALLOWED_ORIGINS':W,'IMPORT_EARLY':'1'}
+  s1=subprocess.Popen(['python3','-m','http.server','8181','-d','www'],stdout=-3,stderr=-3); s2=subprocess.Popen(['node','server/index.mjs'],env=env,stdout=-3); await asyncio.sleep(2)
+  try:
+    async with async_playwright() as p:
+      b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); errs=[]
+      async def phone(server=S,w=390,h=800,store={},lang='en'):
+        c=await b.new_context(viewport={'width':w,'height':h},locale='en-US',service_workers='block'); await c.add_init_script("window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),250);const o=%s;for(const k in o)localStorage[k]??=o[k];localStorage.shuaa??=JSON.stringify({lang:'%s',snd:false,trained:true})"%(json.dumps(store),lang)); g=await c.new_page(); g.set_default_timeout(20000); g.on('pageerror',lambda e:errs.append(str(e)))
+        await g.route('**/js/config.js',lambda r:r.fulfill(body=open('www/js/config.js').read().replace("SERVER = ''",f"SERVER = '{server}'"),content_type='text/javascript')); await g.goto(W); await g.wait_for_selector('#welcome:not([hidden])'); return g
+      shot=lambda g,n:g.screenshot(path=f'/tmp/fe/sign_{n}.png')
+      # progress made on a phone before there was any server
+      old={'xp':0}; X=await phone(''); check(await X.locator('#welIn [data-k=new]').count()==0 and 'open soon' in await X.inner_text('#welIn'),'without a server: only a guest, and it says so'); await tap(X,'#welIn [data-k=guest]'); await X.evaluate(RUN); await X.evaluate(RUN); prof=await X.evaluate("()=>localStorage['ararena.profile']"); before=await X.evaluate("()=>[__shuaa.acct.profile.xp,__shuaa.acct.profile.lp]"); check(before[0]>0,f'the guest earned {before}')
+      A=await phone(store={'ararena.profile':prof}); await A.wait_for_function("()=>__shuaa.acct.online"); await A.wait_for_timeout(600); await shot(A,'welcome'); now=await A.evaluate("()=>[__shuaa.acct.profile.xp,__shuaa.acct.profile.lp]"); check(now==before,f'the server took over everything: {now}')
+      await tap(A,'#welIn [data-k=guest]'); check(await A.is_hidden('#welcome') and 'Guest' in await A.inner_text('#meCard'),'plays as a guest'); await A.wait_for_selector('#dlg:not([hidden])'); await A.wait_for_timeout(400); await shot(A,'nag'); check('Do not lose this' in await A.inner_text('#dlg'),'a guest with something to lose is told'); await tap(A,'#dlg [data-k=yes]')
+      await A.fill('#sUser','Mustafa'); await A.fill('#sPass','short'); await tap(A,'[data-k=send]'); check('8 characters' in await A.inner_text('.why'),'a short password is explained'); await A.fill('#sPass','blue river 77'); await A.wait_for_timeout(300); await shot(A,'new'); await tap(A,'[data-k=send]'); await A.wait_for_selector('.gift'); await A.wait_for_timeout(2600); await shot(A,'done')
+      now=await A.evaluate("()=>[__shuaa.acct.profile.xp,__shuaa.acct.profile.lp,__shuaa.acct.link.user]"); check(now==[before[0],before[1]+300,'Mustafa'],f'registered, nothing lost, 300 LP more: {now}')
+      await tap(A,'#welIn [data-k=code]'); await A.wait_for_selector('.codebox'); code=await A.inner_text('.codebox'); await shot(A,'code'); await tap(A,'#dlg [data-k=no]'); await A.wait_for_selector('#welcome',state='hidden'); check(len(code)==29,'recovery code offered at once'); check('Mustafa' in await A.inner_text('#meCard'),'the name stands on the card'); await A.wait_for_timeout(500); await shot(A,'home')
+      B=await phone(w=844,h=390,lang='ar'); await B.wait_for_function("()=>__shuaa.acct.online"); await shot(B,'welcomeL'); await tap(B,'#welIn [data-k=new]'); await B.fill('#sUser','mustafa'); await B.fill('#sPass','other pass 12'); await tap(B,'[data-k=send]'); await B.wait_for_selector('.free .chip'); check(await B.locator('.free .chip').count()==3,'taken name: three free ones'); await B.wait_for_timeout(300); await shot(B,'takenL')
+      await tap(B,'#welIn [data-k=back]'); await tap(B,'#welIn [data-k=in]'); await B.fill('#sUser','Mustafa'); await B.fill('#sPass','wrong one'); await tap(B,'[data-k=send]'); await B.wait_for_selector('.why'); check(True,'wrong password is explained'); await B.fill('#sPass','blue river 77'); await tap(B,'[data-k=send]'); await B.wait_for_selector('#welcome',state='hidden'); now=await B.evaluate("()=>[__shuaa.acct.profile.xp,__shuaa.acct.link.user]"); check(now==[before[0],'Mustafa'],f'the account is on the second phone {now}')
+      await B.evaluate("()=>__shuaa.show('account')"); await B.wait_for_timeout(500); await shot(B,'accountL'); await tap(B,'#accIn [data-k=logout]'); await tap(B,'#dlg [data-k=yes]'); await B.wait_for_function("()=>!__shuaa.acct.link.user&&__shuaa.acct.profile.xp==0"); check(True,'logged out: a new guest'); await B.wait_for_function("()=>__shuaa.acct.online")
+      C=await phone(); await C.wait_for_function("()=>__shuaa.acct.online"); await tap(C,'#welIn [data-k=in]'); await tap(C,'#welIn [data-k=forgot]'); await C.fill('#sCode',code.lower()); await C.fill('#sPass','brand new 55'); await C.wait_for_timeout(300); await shot(C,'forgot'); await tap(C,'[data-k=send]'); await C.wait_for_selector('#welcome',state='hidden'); check(await C.evaluate("()=>__shuaa.acct.link.user")=='Mustafa','forgotten password: back with the code')
+      D=await phone(); await D.wait_for_function("()=>__shuaa.acct.online"); await D.evaluate("async()=>{const r=await __shuaa.acct.link.logIn('Mustafa','brand new 55');window.r=r}"); check(await D.evaluate("()=>r.ok"),'the new password works'); check(not errs,f'no page errors {errs}'); await b.close()
+  finally: s1.kill(); s2.kill()
+  print('failed: '+', '.join(bad) if bad else 'all passed'); raise SystemExit(bool(bad))
+asyncio.run(main())

@@ -2,24 +2,29 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import * as E from '../www/js/economy.js';
 import { Refused } from './jws.mjs';
+import { createLogins } from './logins.mjs';
 import { makeCode, inFours, plainCode, returnTo, donePage } from './links.mjs';
 const sha = s => createHash('sha256').update(s).digest(), hex = s => sha(s).toString('hex'), same = (a, b) => timingSafeEqual(sha(String(a)), sha(String(b))), LIFE = 600000;
 
-export function createKeep({ db, now, load, view, ticket, social, signIn, origins, google, finish, log }) {
+export function createKeep({ db, now, load, view, save, ticket, social, signIn, origins, google, finish, log }) {
   const methods = signIn?.methods || [], linked = id => db.all('SELECT method FROM links WHERE account = ? ORDER BY method', id).map(r => r.method), short = id => { const p = load(id).profile; return { level: E.levelOf(p.xp), lp: p.lp }; };
-  const hasCode = id => !!db.get('SELECT code_hash FROM accounts WHERE id = ?', id)?.code_hash, state = id => ({ methods, linked: linked(id), hasCode: hasCode(id) });
+  const hasCode = id => !!db.get('SELECT code_hash FROM accounts WHERE id = ?', id)?.code_hash, state = id => ({ methods, linked: linked(id), hasCode: hasCode(id), user: logins.user(id) });
   /** Nothing would be lost: never played, never paid, nobody knows it. */
-  const untouched = id => { const p = load(id).profile; return !p.xp && !p.lp && !p.bought.length && !linked(id).length && !hasCode(id) && !db.get('SELECT 1 FROM purchases WHERE account = ?', id) && !db.get('SELECT 1 FROM friends WHERE a = ?1 OR b = ?1', id) && !db.get('SELECT 1 FROM members WHERE account = ?', id); };
+  const untouched = id => { const p = load(id).profile; return !p.xp && !p.lp && !p.bought.length && !linked(id).length && !hasCode(id) && !logins.user(id) && !db.get('SELECT 1 FROM purchases WHERE account = ?', id) && !db.get('SELECT 1 FROM friends WHERE a = ?1 OR b = ?1', id) && !db.get('SELECT 1 FROM members WHERE account = ?', id); };
   /** Gives this phone the account and shuts out the phone that had it before. */
   function moveTo(id, from) { const secret = randomBytes(32).toString('base64url'); db.run('UPDATE accounts SET secret_hash = ?, seen = ? WHERE id = ?', sha(secret), now(), id); if (untouched(from)) wipe(from); const a = load(id); log('moved', {}); return { ok: true, id, secret, ...view(a), ticket: ticket(a, now()), link: state(id), me: social.me(id) }; }
   const conflict = (there, here) => ({ ok: false, code: 'conflict', there: short(there), here: short(here) });
   function wipe(id) {
     // A receipt must stay unusable for ever, so its fingerprint stays, without any trace of who it belonged to.
     db.run(`UPDATE purchases SET account = NULL, order_id = NULL, token = NULL, got = '{}', portion = 1, taken = 0, finished = 1, updated = ? WHERE account = ?`, now(), id);
-    social.forget(id); for (const t of ['tickets', 'ledger', 'ops', 'links', 'flows']) db.run(`DELETE FROM ${t} WHERE account = ?`, id); db.run('DELETE FROM accounts WHERE id = ?', id);
+    social.forget(id); for (const t of ['tickets', 'ledger', 'ops', 'links', 'flows', 'logins']) db.run(`DELETE FROM ${t} WHERE account = ?`, id); db.run('DELETE FROM accounts WHERE id = ?', id);
   }
+  const codeOwner = raw => { const c = plainCode(raw); return c.length === 24 ? db.get('SELECT id FROM accounts WHERE code_hash = ?', hex(c))?.id : undefined; };
+  const logins = createLogins({ db, now, load, view, save, social, state, conflict, untouched, moveTo, codeOwner, log });
   return {
-    state, untouched,
+    state, untouched, register: logins.register, logIn: logins.logIn, setPassword: logins.setPassword,
+    /** This phone lets go of the account. Only when there is a way back in. */
+    logOut: id => db.tx(() => { const s = state(id); if (!s.user && !s.hasCode && !s.linked.length) throw new Refused('bad_request', 'no way back'); db.run('UPDATE accounts SET secret_hash = ? WHERE id = ?', randomBytes(32), id); return { ok: true }; }),
     createCode: id => db.tx(() => { load(id); const c = makeCode(24); db.run('UPDATE accounts SET code_hash = ? WHERE id = ?', hex(c), id); return { ok: true, code: inFours(c) }; }),
     // The code keeps working after it was used; making a new one or signing in elsewhere replaces what an old phone could do.
     useCode: (id, raw, keep) => db.tx(() => { const c = plainCode(raw), r = c.length === 24 && db.get('SELECT id FROM accounts WHERE code_hash = ?', hex(c)); if (!r) throw new Refused('wrong'); if (r.id === id) return { ok: true, link: state(id) }; if (keep === 'here') return { ok: true, link: state(id) }; if (keep !== 'there' && !untouched(id)) return conflict(r.id, id); return moveTo(r.id, id); }),

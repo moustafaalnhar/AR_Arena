@@ -4,9 +4,11 @@
 import * as E from './economy.js';
 const LISTS = ['weapons', 'skins', 'medals'];
 export const IMPORT = { level: 5, lp: E.DAILY_LP_CAP, stats: { kills: 99, heads: 49, wins: 5, matches: 50, waves: 150, bosses: 9, gadgets: 100, bestWave: 9, bestScore: 20000 } };
+/** Before the public launch (IMPORT_EARLY=1 on the server) friends who tested without a server keep everything they have, up to a level and an amount nobody reaches by accident. */
+export const EARLY = { level: 40, lp: 25000 };
 /** Throws when raw cannot be read at all. */
-export function trusted(raw, now) {
-  const x = E.sanitize(raw), p = E.newProfile(); let left = IMPORT.lp; const pay = n => n <= left && (left -= n, true);
+export function trusted(raw, now, early = false) {
+  const x = E.sanitize(raw); if (early) return E.sanitize({ ...x, xp: Math.min(x.xp, E.xpFor(EARLY.level)), lp: Math.min(x.lp, EARLY.lp), bought: [] }); const p = E.newProfile(); let left = IMPORT.lp; const pay = n => n <= left && (left -= n, true);
   p.xp = Math.min(x.xp, E.xpFor(IMPORT.level)); const level = E.levelOf(p.xp), free = new Set();
   for (let n = 2; n <= level; n++) { const r = E.levelReward(n); for (const k of LISTS) for (const i of r[k] || []) free.add(k + i); }
   for (const [k, T] of [['weapons', E.WEAPON_SHOP], ['skins', E.SKINS], ['medals', E.MEDALS]]) for (const i of x[k]) if (!p[k].includes(i) && (free.has(k + i) || (T[i].lp !== undefined && T[i].level <= level && pay(T[i].lp)))) p[k].push(i);

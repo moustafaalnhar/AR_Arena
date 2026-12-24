@@ -2,6 +2,7 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { Refused } from './jws.mjs';
+import { nameKey } from './names.mjs';
 import { createLimiter, addressOf } from './limit.mjs';
 
 const STATUS = { auth: 401, bad_request: 400, ticket: 409, expired: 410, claimed: 409, revoked: 409, pending: 409, sandbox: 409, invalid: 422, unavailable: 503, retry: 503, not_found: 404, origin: 403, method: 405, too_big: 413, type: 415, slow_down: 429, wrong: 404 };
@@ -33,6 +34,9 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, no
   const routes = {
     'GET /v1/links/callback/google': back('google'), 'GET /v1/links/callback/apple': back('apple'),
     'POST /v1/links/code': post(S.none, id => K.createCode(id)), 'POST /v1/links/use': post(S.code, guess((id, b) => K.useCode(id, b.code, b.keep))),
+    'POST /v1/links/register': post(S.register, (id, b, c) => { slow('reg:' + id, 20, 60 * MIN); slow('reg:' + c.ip, 100, 60 * MIN); return K.register(id, b); }), 'POST /v1/links/password': post(S.password, guess((id, b) => K.setPassword(id, b))), 'POST /v1/links/logout': post(S.none, id => K.logOut(id)),
+    // One name can be tried thirty times an hour, from however many phones.
+    'POST /v1/links/login': post(S.login, guess(async (id, b) => { const k = 'name:' + nameKey(b.user); if (limiter.over(k, 30)) slow(k, 30, 60 * MIN); try { return await K.logIn(id, b); } catch (e) { if (e instanceof Refused && e.code === 'wrong') limiter.hit(k, 30, 60 * MIN); throw e; } })),
     'POST /v1/links/begin': post(S.begin, (id, b) => K.begin(id, b.method, b.ret)), 'POST /v1/links/finish': post(S.finishLink, guess((id, b) => K.finish(id, b))), 'POST /v1/links/drop': post(S.none, id => K.signOut(id)),
     'POST /v1/account/delete': post(S.none, id => K.remove(id)),
     'POST /v1/social/name': soc(S.name, (id, b) => G.setName(id, b.name)), 'POST /v1/social/friends': soc(S.none, id => G.friends(id)), 'POST /v1/social/add': soc(S.code, guess((id, b) => G.addFriend(id, b.code))), 'POST /v1/social/answer': soc(S.answer, (id, b) => G.answer(id, b.id, b.yes)),

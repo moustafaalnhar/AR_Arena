@@ -42,6 +42,7 @@ Without our server, your progress stays on your phone. With it, we store:
 | The player name you chose, or the made-up one | Friends, clans, rankings | Same |
 | Friends, blocks, clan, reports about names | So that these work | Same |
 | Fingerprint of your recovery code | To give you the account back | Until you replace it or delete the account |
+| Your username, and your password only as a salted hash that cannot be turned back | To let you log in. Other players see the username as your player name until you change that. | Until you delete the account |
 | If you sign in with Google or Apple: a coded number for that account. For Apple also an encrypted key that lets us end the link. | To give you the account back. We do not receive your contacts and do not store your name or e-mail. | Until you sign out or delete the account |
 | Purchases: product, order number, receipt code, date | To deliver, refund and prevent misuse. Google and Apple handle the payment. We never see card details. | Until you delete the account. A fingerprint of the receipt stays, without any link to you, so that it cannot be used twice. |
 

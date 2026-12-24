@@ -43,6 +43,9 @@ const MIGRATIONS = [`
   CREATE INDEX members_clan ON members(clan);
   CREATE TABLE reports (by_account TEXT NOT NULL REFERENCES accounts(id), about TEXT NOT NULL REFERENCES accounts(id), name TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (by_account, about)) STRICT;
   CREATE INDEX reports_about ON reports(about);
+`, `
+  CREATE TABLE logins (account TEXT PRIMARY KEY REFERENCES accounts(id), user TEXT NOT NULL, key TEXT NOT NULL UNIQUE,      -- key: names that look alike share one
+    salt BLOB NOT NULL, hash BLOB NOT NULL, created INTEGER NOT NULL, changed INTEGER NOT NULL) STRICT;
 `];
 
 export function openDb(file = ':memory:') {

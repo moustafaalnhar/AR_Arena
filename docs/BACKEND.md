@@ -30,11 +30,16 @@ curl http://127.0.0.1:8787/healthz                  # {"ok":true}
 | `PUBLIC_URL` | sign-in | The server's own https address, for example `https://api.example.com`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | An OAuth client of type *Web application*. Its redirect address is `<PUBLIC_URL>/v1/links/callback/google`. |
 | `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_KEY` or `APPLE_KEY_FILE` | Apple sign-in | A Services ID, your team, and a Sign in with Apple key (.p8). Return address `<PUBLIC_URL>/v1/links/callback/apple`. |
+| `IMPORT_EARLY` | before the launch | `1`: a phone's own progress from before there was a server comes along in full (up to level 40 and 25,000 LP). **Set it to `0` before the game is in the stores.** |
 | `ALLOW_SANDBOX` | testing only | `1` also accepts test purchases, which cost nothing. See STORE_SETUP.md. |
 
 Without Google or Apple settings the server refuses that shop's purchases with `unavailable`, and the app keeps its shop closed on that system.
 
 ## Put it online
+
+**The short way:** on a fresh Ubuntu or Debian server, as root, `bash server/setup.sh your.domain` does all of the following, plus the relay and a daily backup, and prints the two lines the game needs. Run it again to update.
+
+By hand:
 
 1. Rent a small Linux server and point a domain at it, for example `api.example.com`. Phones insist on `https`.
 2. Put a web server with automatic certificates in front. With Caddy the whole file is `api.example.com { reverse_proxy 127.0.0.1:8787 }`. Set `TRUST_PROXY=1`.
@@ -65,6 +70,7 @@ JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for th
 | `POST /v1/buy`, `/v1/equip` | Spend LP, change equipment |
 | `POST /v1/purchases` | `{ store: "google", product, token }` or `{ store: "apple", jws }` |
 | `POST /v1/links/code`, `/use` | Make a recovery code, use one |
+| `POST /v1/links/register`, `/login`, `/password`, `/logout` | User name and password |
 | `POST /v1/links/begin`, `/finish`, `/drop`, `GET /v1/links/callback/...` | Sign in with Google or Apple |
 | `POST /v1/account/delete` | Delete the account and its data |
 | `POST /v1/social/...`, `/v1/clan`, `/v1/clan/...` | Name, friends, block, report, rankings, clans |
@@ -81,6 +87,8 @@ JSON over POST unless noted. `Authorization: Bearer <id>.<secret>` except for th
 **Purchases.** One shop transaction pays one account, once, for ever; the row stays in `purchases` even after a refund. Google purchases are looked up in Google's own records and consumed (LP packs) or acknowledged (bundles) only after the player has the goods. Apple receipts are checked by their signature, up to Apple's root certificate, whose fingerprint is fixed in `server/apple.mjs`. A receipt that names another account is refused.
 
 **Refunds.** What the purchase gave is taken back: LP, and items unless the player also earned them by level or bought them in another purchase. If the LP is already spent, the rest is recorded as `debt`. LP never goes below zero. LP earned by playing pays the debt first; newly bought LP is always delivered in full. Every 6 hours the server also reads Google's list of voided purchases, in case a message was lost, and repeats any consume that failed.
+
+**Guests and accounts.** Every phone gets an anonymous account the first time it reaches the server: that is the guest. Registering puts a name and a password on that same account, so nothing is copied or lost; it pays 300 LP once. Passwords are stored as salted scrypt hashes. A wrong name and a wrong password get the same answer. Guessing is limited per phone, per address and per name. There is no e-mail: only the recovery code helps against a forgotten password. An account is on one phone at a time.
 
 **Keeping an account.** A recovery code has 24 characters, is shown once and stored only as a hash. It keeps working until the player makes a new one. Signing in uses the phone's own browser and Google's or Apple's page; we ask for nothing but proof that it is the same person, and store a keyed hash of that. The one-time code that comes back works only on the phone that began, so a link sent to someone else cannot steal an account. Bringing an account to a phone always shuts out the phone that had it before. If both accounts have progress, the player picks one; nothing is mixed.
 

@@ -1,6 +1,6 @@
 import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js';
 import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS, SQUAD } from './rules.js'; import { POWERS, ICONS } from './drones.js'; import { PERKS, LEVELS, HELP, deal, boosted } from './perks.js'; import * as Train from './ui-train.js';
-import { U, el, btn, grip, ico, fill, medal, stage, stageTrooper, toast, dismiss, ask } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
+import * as Sign from './ui-sign.js'; import { U, el, btn, grip, ico, fill, medal, stage, stageTrooper, toast, dismiss, ask } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
 import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, haptics, setVolume, music, unlock, snd, buzz } from './audio.js';
 const $ = id => document.getElementById(id), hooks = window.claude, preview = !!hooks || (window.top !== window && !window.Capacitor);
 const ICON = { shield: 'M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z', ammo: 'M6 12c0-4 1-6 3-8 2 2 3 4 3 8v12H6zM13 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM20 12c0-4 1-6 3-8 2 2 3 4 3 8v12h-6zM5 27h22', flash: 'M18 2L7 18h8l-2 12 12-17h-8z', medkit: 'M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z', rocket: 'M16 2c6 5 7 12 5 19H11C9 14 10 7 16 2zM11 17l-5 7 6-1M21 17l5 7-6-1M14 25l2 5 2-5' };
@@ -9,7 +9,7 @@ const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentC
 const holiday = E.holidayOn(E.dayOf(Date.now() + 108e5));               // hats, snow and carols, 15 December to 7 January; Baghdad time
 
 /* Saved on the phone */
-const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'dm', battle: 'coop', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', vib: true, lefty: false, hints: true, cam: false, near: true, vol: '60%', gfx: 'auto', q2: 1 };
+const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'dm', battle: 'coop', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', vib: true, lefty: false, hints: true, cam: false, near: true, met: false, nagAt: 0, nagN: 0, vol: '60%', gfx: 'auto', q2: 1 };
 try { const o = JSON.parse(localStorage.shuaa || '{}'); for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch { }
 S.gads = S.gads.filter(g => GADGETS[g]).slice(0, 2); if (S.gads.length < 2) S.gads = ['shield', 'rocket']; S.tips = S.tips.filter(x => typeof x === 'string');
 const FFA = ['dm', 'infect'], TEAMS = ['coop', 'tdm', 'siege']; if (!FFA.includes(S.mode)) S.mode = 'dm'; if (!TEAMS.includes(S.battle)) S.battle = 'coop'; if (!LANGS.some(l => l.id === S.lang)) S.lang = detect();
@@ -19,8 +19,8 @@ const save = () => { try { localStorage.shuaa = JSON.stringify(S); } catch { } }
 /* The player's account: what they own, wear and have upgraded. Until it has opened, a new player's profile stands in. */
 let acct = { profile: E.newProfile(), online: false, finishMatch: async () => ({ ok: false, code: 'offline' }), buy: async () => ({ ok: false, code: 'offline' }), equip: async () => ({ ok: false, code: 'offline' }), store: { available: false, reason: 'offline', products: async () => [], purchase: async () => ({ ok: false, code: 'unavailable' }), restore: async () => ({ ok: false, count: 0 }) } };
 const primary = () => acct.profile.eq.weapon, skinOf = k => E.skinOf(acct.profile, k), thumb = k => W.thumb(k, skinOf(k));
-Object.assign(U, { t, W, S, save, go: s => show(s), awake: on => stayAwake(on || !!G || !!room) }); Object.defineProperty(U, 'acct', { get: () => acct }); setGadIcon(icon);
-let due = false, booted = false, told = false; const ready = openAccount({ onChange: () => refresh() }).then(a => { acct = a; refresh(); }).catch(e => console.warn('account', e));
+Object.assign(U, { t, W, S, save, redraw: () => draw(), go: s => show(s), awake: on => stayAwake(on || !!G || !!room) }); Object.defineProperty(U, 'acct', { get: () => acct }); setGadIcon(icon);
+let due = false, booted = false, begun = false, told = false; const ready = openAccount({ onChange: () => refresh() }).then(a => { acct = a; refresh(); }).catch(e => console.warn('account', e));
 function refresh() { if (due || !booted) return; due = true; queueMicrotask(() => { due = false; if (acct.moved && !told) toast(t('acc_moved'), true); told = !!acct.moved; if (screen !== 'hud') draw(); }); }   // one redraw however many changes arrive together
 
 /* Screens */
@@ -32,8 +32,8 @@ function show(s) {
   W.showBlaster(s === 'hud'); W.showDisplay(['home', 'gear', 'friends'].includes(s) || (s === 'over' && earned)); if (s !== 'hud') { $('scope').hidden = true; } draw();
 }
 function draw() {                                                     // fill the open screen from the profile
-  playerBar(); if (holiday && screen === 'home' && !acct.profile.skins.includes('noel') && !draw.told) { draw.told = 1; setTimeout(() => screen === 'home' && toast(t('gift_earn')), 1400); } if (screen === 'home' || screen === 'friends') { stageTrooper(primary(), skinOf(primary())); $('gunTag').replaceChildren(el('b', '', t(primary())), el('span', '', t(primary() + '_d'))); }
-  if (screen === 'gear') { $('barT').textContent = t('armory'); armory(); } if (screen === 'store') { $('barT').textContent = t('store'); store(); } if (screen === 'career') { $('barT').textContent = t('career'); career(); } if (screen === 'marker') { $('barT').textContent = t('marker'); Room.marker($('markIn')); } if (screen === 'account') { $('barT').textContent = t('account'); Account.draw(); } if (screen === 'social') { $('barT').textContent = t('social'); Social.draw(); } $('barLp').hidden = ['marker', 'account', 'social'].includes(screen); $('bSocial').hidden = !acct.social?.available;
+  playerBar(); if (holiday && S.met && screen === 'home' && !acct.profile.skins.includes('noel') && !draw.told) { draw.told = 1; setTimeout(() => screen === 'home' && toast(t('gift_earn')), 1400); } if (screen === 'home' || screen === 'friends') { stageTrooper(primary(), skinOf(primary())); $('gunTag').replaceChildren(el('b', '', t(primary())), el('span', '', t(primary() + '_d'))); }
+  if (screen === 'gear') { $('barT').textContent = t('armory'); armory(); } if (screen === 'store') { $('barT').textContent = t('store'); store(); } if (screen === 'career') { $('barT').textContent = t('career'); career(); } if (screen === 'marker') { $('barT').textContent = t('marker'); Room.marker($('markIn')); } if (screen === 'account') { $('barT').textContent = t('account'); Account.draw(); } if (screen === 'social') { $('barT').textContent = t('social'); Social.draw(); } $('barLp').hidden = ['marker', 'account', 'social'].includes(screen); $('bSocial').hidden = !acct.social?.available; Sign.draw(); if (screen === 'home' && begun) Sign.meet();
 }
 function texts() {
   document.documentElement.lang = langTag(); document.documentElement.dir = rtl() ? 'rtl' : 'ltr'; document.documentElement.dataset.l = S.lang;
@@ -449,7 +449,7 @@ document.addEventListener('visibilitychange', async () => { if (document.hidden)
 const people = { get G() { return G; }, get st() { return st; }, get stAt() { return stAt; }, get room() { return room; }, get now() { return now; }, S, save, mine: () => mine(), spec, target, msg, mark, points, txt, zoom: zoomOf, camOn: () => cam.on, busy: () => !!(G?.done || scan), released: () => { held = false; setZoom(false); },
   teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
 snd.on = S.snd; if (holiday) { W.festive(); document.body.classList.add('xmas'); } music.boot(S.music, holiday); W.setGfx(S.gfx, S.q2); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
-const j = new URLSearchParams(location.search).get('join'); if (j && !preview) { friends('joinroom'); $('code').value = j.slice(0, 4).toUpperCase(); }
-requestAnimationFrame(frame);
+const j = new URLSearchParams(location.search).get('join'); if (j && !preview) { friends('joinroom'); $('code').value = j.slice(0, 6).toUpperCase(); }
+requestAnimationFrame(frame); ready.then(() => { begun = true; if (screen === 'home') draw(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !preview && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => { });
 window.__shuaa = { W, Vis, S, E, ready, get acct() { return acct; }, get screen() { return screen; }, spec, armory: openArmory, openStore, career: openCareer, setLang: pickLang, Battle, Voice, Tips, music, train, get G() { return G; }, get st() { return st; }, get room() { return room; }, get now() { return now; }, tickFrame(dt) { now += dt * 1000; tickFrame(dt); }, trigger, show, cam, swap, reload, setZoom, ...(window.SHUAA_PEER ? { downed, fall: squadFell } : {}) };

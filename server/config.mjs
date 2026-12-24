@@ -12,7 +12,7 @@ export function readConfig(env = process.env) {
   if (wantG && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) throw Error('set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'); if (wantA && !(key && A.every(k => env[k]))) throw Error('Sign in with Apple needs ' + A.join(', ') + ' and APPLE_KEY or APPLE_KEY_FILE');
   const id = env.APP_ID || 'com.ararena.game', allowSandbox = env.ALLOW_SANDBOX === '1';
   return {
-    port: whole(env, 'PORT', 8787), host: env.HOST || '127.0.0.1', file: env.DB_FILE || 'ararena.db', secret: env.TICKET_SECRET, proxies: whole(env, 'TRUST_PROXY', 0), allowSandbox,
+    port: whole(env, 'PORT', 8787), host: env.HOST || '127.0.0.1', file: env.DB_FILE || 'ararena.db', secret: env.TICKET_SECRET, proxies: whole(env, 'TRUST_PROXY', 0), allowSandbox, early: env.IMPORT_EARLY === '1',
     // The two apps, plus any web address listed by the owner. https://localhost and capacitor://localhost are what Capacitor uses on Android and iPhone.
     origins: ['https://localhost', 'capacitor://localhost', ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)],
     signIn: wantG || wantA ? { publicUrl: url, secret: env.TICKET_SECRET, google: wantG ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET, scope: env.GOOGLE_SCOPE } : null, apple: wantA ? { id: env.APPLE_SERVICES_ID, team: env.APPLE_TEAM_ID, keyId: env.APPLE_KEY_ID, key } : null } : null,

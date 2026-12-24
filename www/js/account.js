@@ -154,7 +154,7 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
   const openShop = once(async () => { if (await shop.open()) till.reset(); else till.later(); }), till = retry(() => openShop());
 
   /* ---- keeping the account, and other people ---- */
-  const refused = () => ({ ok: false, code: crowded ? 'limit' : 'offline' }), CODES = ['wrong', 'limit', 'conflict', 'cancelled', 'rude', 'short', 'taken', 'full', 'self'], said = b => !b ? refused() : b.ok || CODES.includes(b.code) ? b : { ok: false, code: ['ticket', 'expired', 'unavailable', 'bad_request'].includes(b.code) ? 'wrong' : 'fail' };
+  const refused = () => ({ ok: false, code: crowded ? 'limit' : 'offline' }), CODES = ['weak', 'wrong', 'limit', 'conflict', 'cancelled', 'rude', 'short', 'taken', 'full', 'self'], said = b => !b ? refused() : b.ok || CODES.includes(b.code) ? b : { ok: false, code: ['ticket', 'expired', 'unavailable', 'bad_request'].includes(b.code) ? 'wrong' : 'fail' };
   /** A request that needs an account. Waits for one if it is just being made. */
   async function send(path, body = {}) { if (!st) await sync(); if (!st || locked) return { ok: false, code: 'offline' }; const b = await call(path, body); if (b?.ok) { know(b); keep(); } return said(b); }
   /** The server gave this phone another account: everything waiting here belonged to the old one, so that was sent first. */
@@ -177,7 +177,13 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
     cap.nativeCallback('Browser', 'addListener', { eventName: 'browserFinished' }, () => { const w = waiting; if (w) setTimeout(() => w.end({ error: 'cancelled' }), 1500); });
   }
   let proof = null; const link = {
-    get available() { return true; }, get linked() { return st?.link?.linked || []; }, get hasCode() { return !!st?.link?.hasCode; },
+    get available() { return true; }, get linked() { return st?.link?.linked || []; }, get hasCode() { return !!st?.link?.hasCode; }, get user() { return st?.link?.user || null; }, get server() { return up; },
+    /** The guest's account gets a name and a password: everything stays where it is */
+    async register(user, pass) { await anew(); if (st?.queue.length) await push(); const b = await send('/v1/links/register', { user, pass }); if (b.ok) { take(b); keep(); show(); } return b; },
+    async logIn(user, pass, choice) { await anew(); if (!choice && st?.queue.length) await push(); return become(await send('/v1/links/login', { user, pass, ...(choice && { keep: choice }) })); },
+    setPassword: (pass, { old, code } = {}) => send('/v1/links/password', { pass, ...(old && { old }), ...(code && { code }) }),
+    /** Leaves the account on the server and begins a new guest here */
+    async logOut() { if (st?.queue.length) { await push(); if (st.queue.length) return { ok: false, code: 'offline' }; } const b = await send('/v1/links/logout'); if (!b.ok) return b; st = null; locked = false; fresh = false; clear(); sync(); return { ok: true }; },
     // Apple asks for its own sign-in wherever another one is offered.
     get methods() { const m = st?.link?.methods || []; return side === 'apple' && !m.includes('apple') ? [] : [...m]; },
     async createCode() { const b = await send('/v1/links/code'); if (b.ok) { st.link = { ...st.link, hasCode: true }; keep(); } return b; },
