@@ -65,8 +65,8 @@ if [ -n "$SHARED" ]; then
   cat > /usr/local/sbin/ararena-cert <<CONF
 #!/bin/sh
 # Gets or renews the certificate of the game, by server/setup.sh
-export DuckDNS_Token=\$(cat $TOK); A="$AC/acme.sh --home /etc/ararena-acme --server letsencrypt"
-\$A --issue --dns dns_duckdns -d $HOST --keylength ec-256; R=\$?; [ \$R = 0 ] || [ \$R = 2 ] || exit \$R
+export DuckDNS_Token=\$(cat $TOK); A="$AC/acme.sh --home /etc/ararena-acme --server ${ACME_SERVER:-letsencrypt}"
+\$A --issue --dns dns_duckdns -d $HOST --keylength ec-384; R=\$?; [ \$R = 0 ] || [ \$R = 2 ] || exit \$R
 \$A --install-cert -d $HOST --ecc --fullchain-file $DATA/tls/cert.new --key-file $DATA/tls/key.new || exit 1
 chown ararena:ararena $DATA/tls/cert.new $DATA/tls/key.new; chmod 600 $DATA/tls/cert.new $DATA/tls/key.new
 if cmp -s $DATA/tls/cert.new $DATA/tls/cert.pem; then rm -f $DATA/tls/cert.new $DATA/tls/key.new; else mv $DATA/tls/key.new $DATA/tls/key.pem; mv $DATA/tls/cert.new $DATA/tls/cert.pem; systemctl try-restart ararena; fi
