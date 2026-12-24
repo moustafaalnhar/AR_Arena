@@ -57,6 +57,7 @@ export async function host({ name, weapon, medal, mode, settings, onState, onEve
     } else if (d.t === 'sig' && m.phase === 'lobby' && m.players[d.of] && validSig(d.sig)) m.players[d.of].sig = d.sig;
     else if (d.t === 'team') { if (!R.setTeam(m, id, d.team ? 1 : 0)) return; }
     else if (d.t === 'loot') { const r = R.loot(m, id, d.of, t, d.aim === true); if (r?.r === 'full') send(id, { t: 'loot', mags: 0, from: m.players[d.of].name }); }
+    else if (d.t === 'down') { if (!R.downedDrones(m, id, Number.isInteger(d.n) ? d.n : 0, d.boss, t)) return; } else if (d.t === 'fell') { if (!R.fell(m, id, t)) return; }
     else if (d.t === 'towerhit') { const r = R.towerHit(m, id, t, d.side); if (!r) return; send(id, { t: 'confirm', ...r }); }
     else if (d.t === 'hold') { const on = !!m.siege?.holds[id]; R.hold(m, id, d.action, d.on === true, t); if (on === !!m.siege?.holds[id]) return; }
     else if (d.t === 'ammo') return R.ammo(m, id, d.f, d.mags);
@@ -103,7 +104,7 @@ export async function host({ name, weapon, medal, mode, settings, onState, onEve
     leave() { beacon?.stop(); clearInterval(timer); h.stop(); conns.forEach(c => c.close()); peer.destroy(); } });
 }
 /** Rooms within about ten metres */
-export async function nearby() { await loadLib(); return Near.search(window.Peer, opts()); }
+export async function nearby(show) { await loadLib(); return Near.search(window.Peer, opts(), show); }
 const PASS = 'ararena.pass';
 export async function join({ code, name, weapon, medal, onState, onEvent, onError, onPin, stop }) {
   await loadLib();

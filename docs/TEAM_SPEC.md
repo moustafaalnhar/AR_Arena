@@ -6,15 +6,15 @@ Everything is judged by the host phone in `rules.js`. Players are real people st
 | id | name | respawn | notes |
 |---|---|---|---|
 | last, dm, infect | unchanged | unchanged | free-for-all group |
-| tdm | Team Deathmatch (replaces `team`) | 30 s | first to the goal, or most kills when time ends |
+| tdm | Team Deathmatch (replaces `team`) | 10 s | first to the goal, or most kills when time ends |
 | siege | Siege: attack or defend a tower | 30 s | rounds, sides swap |
 
 `MODES.tdm.teams` and `MODES.siege.teams` are true. "Team battles" = both.
 
 **Room settings, host only, lobby only:** `teamSize` (1 to 20, or 0 for no limit; default 0), `goal` for tdm (10, 20, 30, 50, or 0 = automatic as today), `minutes` (3, 5, 10, 15). A full team refuses more players; the other team is offered; with both full a new player waits as a spectator. The host can move players between teams. Start needs at least 1 per side; uneven teams are allowed but flagged in the snapshot.
 
-## Down, 30 seconds, and looting (team battles)
-- At 0 HP a player is down for 30 s, then returns with full health and fresh starting ammo, protected for 2 s.
+## Down, 10 or 30 seconds, and looting (team battles)
+- At 0 HP a player is down for 10 s in Team Deathmatch and 30 s in Siege, then returns with full health and fresh starting ammo, protected for 2 s.
 - **Limited ammo:** each life starts with a full magazine in both weapons plus reserve: primary 2 more magazines, pistol 2 more. (Magazine size includes the player's upgrade.) Reloading moves rounds from reserve; the leftover rounds stay in reserve. Free-for-all and solo keep unlimited reserve.
 - **Taking ammo:** a downed enemy can be looted once per down, by anyone on the other team. The killer can always do it within 12 s with one tap; any enemy can do it by aiming at the downed player from close range and holding for 1.2 s. Loot = the victim's remaining rounds, given as magazines for the looter's own primary: `ceil(victimRoundsFraction * 2)`, at least 1, at most 2, reserve never above 4 magazines. The victim's client reports its remaining fraction (0..1) in its regular messages; the host clamps it.
 - The Resupply tactical in team battles gives 1 magazine instead of free ammo.

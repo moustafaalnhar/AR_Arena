@@ -20,7 +20,7 @@ export function shape(o, spec) {
   const out = {}; for (const k of Object.keys(spec)) { const v = own(o, k) ? o[k] : undefined; if (!spec[k](v)) bad('field ' + k); out[k] = v; } return out;
 }
 const opt = f => v => v === undefined || f(v), num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0, name = v => typeof v === 'string' && /^[a-z][a-z0-9_]{0,31}(\.[a-z]{1,16})?$/.test(v), oneOf = (...l) => v => l.includes(v), text = max => v => typeof v === 'string' && v.length > 0 && v.length <= max;
-const RESULT = { mode: oneOf('solo', 'team', ...Object.keys(MODES)), seconds: num, won: opt(v => typeof v === 'boolean'), ...Object.fromEntries(['score', 'wave', 'kills', 'heads', 'bosses', 'gadgets'].map(k => [k, opt(num)])) };
+const RESULT = { mode: oneOf('solo', 'team', 'last', ...Object.keys(MODES)), seconds: num, won: opt(v => typeof v === 'boolean'), ...Object.fromEntries(['score', 'wave', 'kills', 'heads', 'bosses', 'gadgets'].map(k => [k, opt(num)])) };
 export const SHAPES = {
   create: o => shape(o, { profile: opt(v => v === null || (typeof v === 'object' && !Array.isArray(v))) }),
   start: o => shape(o, {}),

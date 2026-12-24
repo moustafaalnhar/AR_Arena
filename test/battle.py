@@ -70,9 +70,9 @@ async def run(p,mode,o,lang):
   for _ in range(9):
     if await ev("()=>!me().alive"): break
     await ev("()=>{for(const b of bots)if(b.team()!=me().team)b.r.send({t:'hit',to:'host',zone:'torso'})}"); await g.wait_for_timeout(900)
-  await g.wait_for_selector('#down:not([hidden])'); await shot('down',900); check(await ev("()=>getComputedStyle(document.getElementById('cam')).filter.includes('grayscale')&&!document.getElementById('cam').hidden"),'the camera stays on, in grey'); n=int(''.join(ch for ch in await g.inner_text('#downN') if ch.isdigit())); check(20<=n<=30,f'down with {n} s left')
+  await g.wait_for_selector('#down:not([hidden])'); await shot('down',900); check(await ev("()=>getComputedStyle(document.getElementById('cam')).filter.includes('grayscale')&&!document.getElementById('cam').hidden"),'the camera stays on, in grey'); n=int(''.join(ch for ch in await g.inner_text('#downN') if ch.isdigit())); check((3<=n<=10) if mode=='tdm' else 20<=n<=30,f'down with {n} s left')
   await g.wait_for_timeout(700); await ev("()=>{for(const b of bots)b.r.send({t:'loot',of:'host',aim:true})}"); await shot('looted',500); check(bool(await g.inner_text('#downL')),'told who took the ammo')
-  await g.wait_for_selector('#down',state='hidden',timeout=45000); check(await ev("()=>me().alive") and (await res())[:2]==[30,60],'back after 30 s with new ammo'); await shot('back',300); check(not errs,f'no page errors {errs}'); await b.close()
+  await g.wait_for_selector('#down',state='hidden',timeout=45000); check(await ev("()=>me().alive") and (await res())[:2]==[30,60],'back in time with new ammo'); await shot('back',300); check(not errs,f'no page errors {errs}'); await b.close()
 async def main():
   d=tempfile.mkdtemp(); shutil.copytree('www',d+'/www'); srv=subprocess.Popen(['python3','-m','http.server',str(PORT),'-d',d+'/www'],stdout=-3,stderr=-3); ps=subprocess.Popen(['node','-e',f"import('peer').then(({{PeerServer}})=>PeerServer({{port:{PEER},host:'127.0.0.1',path:'/'}}))"],stdout=-3,stderr=-3); await asyncio.sleep(3); a=sys.argv[1:] or ['tdm','P','en','siege','L','ar']
   try:

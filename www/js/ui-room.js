@@ -8,7 +8,7 @@ const step = (label, list, now, name, set) => { const i = Math.max(0, list.index
 const SIZES = Array.from({ length: OPTIONS.maxTeam + 1 }, (_, i) => i);
 export function options(X) {
   const o = X.st.options; if (!o) return null; const T = !!MODES[X.st.mode].teams, siege = X.st.mode === 'siege', set = k => v => X.room.setOptions({ [k]: v }), size = v => v ? num(v) : t('no_limit'), goal = v => v ? num(v) : t('auto');
-  if (X.room.isHost) return el('div', 'steps', T && step('team_size', SIZES, o.teamSize, size, set('teamSize')), T && !siege && step('kill_goal', OPTIONS.goal, o.goal, goal, set('goal')), T && !siege && step('minutes', OPTIONS.minutes, o.minutes, num, set('minutes')), siege && o.marker && step('marker_on', Object.keys(MARKS), o.marker, k => t('on_' + k), set('marker')), o.bands && step('bands', ['off', 'on'], o.bands, t, set('bands')), bandCard(X));
+  if (X.room.isHost) return el('div', 'steps', T && step('team_size', SIZES, o.teamSize, size, set('teamSize')), T && !siege && step('kill_goal', OPTIONS.goal, o.goal, goal, set('goal')), T && !siege && step('minutes', OPTIONS.minutes, o.minutes, num, set('minutes')), siege && o.marker && step('marker_on', Object.keys(MARKS), o.marker, k => t('on_' + k), set('marker')), o.bands && !MODES[X.st.mode].squad && step('bands', ['off', 'on'], o.bands, t, set('bands')), bandCard(X));
   const card = bandCard(X), facts = [T && ['team_size', size(o.teamSize)], T && !siege && ['kill_goal', num(X.st.goal)], T && !siege && ['minutes', num(o.minutes)], siege && o.marker && ['marker_on', t('on_' + o.marker)]].filter(Boolean); if (!facts.length) return card;
   return el('div', 'steps', el('dl', 'facts', ...facts.map(([k, v]) => el('div', '', el('dt', '', t(k)), el('dd', '', v)))), card);
 }

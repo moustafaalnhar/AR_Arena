@@ -20,13 +20,14 @@ let snow = null; export function festive() {
 }
 function snowStep(dt) { if (!snow) return; const a = snow.geometry.attributes.position, p = a.array, v = snow.userData.v, t = performance.now() / 1000; for (let i = 0; i < v.length / 2; i++) { const s = v[i * 2]; p[i * 3 + 1] -= s * dt * pace; p[i * 3] += Math.sin(t * .8 + v[i * 2 + 1]) * dt * .22; p[i * 3 + 2] += Math.cos(t * .6 + v[i * 2 + 1] * 2) * dt * .16; if (p[i * 3 + 1] < -3) { p[i * 3 + 1] = 6; p[i * 3] = rand(-7, 7); p[i * 3 + 2] = rand(-7, 7); } if (Math.hypot(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) < .7) p[i * 3 + 1] = -3; } a.needsUpdate = true; }
 
-/* Quality: 0 best .. 3 lightest. 'auto' starts where this phone ended last time, 'smooth' never goes above 2, 'high' stays at 0. */
-const RES = [1.5, 1.15, .9, .7]; let level = 0, mode = 'auto', win = [], locked = false, before = 0, fps = 0;
-export function setGfx(m, start = 0) { mode = m; level = m === 'high' ? 0 : m === 'smooth' ? Math.max(2, start) : start; locked = m === 'high'; win = []; if (renderer) setLevel(level); }
+/* Quality: 0 best .. 4 lightest. 'auto' starts where this phone ended last time and tries to climb again, 'smooth' stays at 3 or below, 'high' stays at 0.
+   The numbers are drawn pixels per point of the screen: under about 1.1 the weapon in the hand shows its pixels, so only a phone that is really struggling gets there. */
+const RES = [2.25, 1.7, 1.35, 1.1, .85]; const tried = new Set(); let good = 0, level = 0, mode = 'auto', win = [], locked = false, before = 0, fps = 0;
+export function setGfx(m, start = 0) { mode = m; level = m === 'high' ? 0 : m === 'smooth' ? Math.max(3, start) : Math.min(4, start); locked = m === 'high'; win = []; good = 0; tried.clear(); if (renderer) setLevel(level); }
 function setLevel(n) { level = n; Fx.lite(n > 1); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, RES[n])); const on = n < 1; sun.shadow.intensity = on ? 1 : 0; renderer.shadowMap.autoUpdate = on; resize(); }      // the shadow is faded, not removed: removing it would rebuild every shader
 export function initRenderer(canvas) {
   if (navigator.deviceMemory <= 3) { ATLAS.size = 512; SIZE.n = 256; Dr.small(); sun.shadow.mapSize.set(512, 512); }             // small phones get smaller textures
-  renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: level < 2, powerPreference: 'high-performance' });
+  renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   {                                                                  // soft studio reflections, so metal looks like metal
     const e = new T.Scene(), put = (c, x, y, z, w, h, k) => { const o = new T.Mesh(G.box, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); o.scale.set(w, h, .2); o.lookAt(0, 0, 0); e.add(o); }; e.background = new T.Color('#565b60'); put('#ffffff', 0, 6, 0, 7, 7, 3.2); put('#ffe2bd', 6, 2, 2, 4, 6, 2.4); put('#bcd3e6', -6, 1, 1, 4, 6, 1.8); put('#fff4e6', -1.5, 2.2, 6, 5, 2.2, 1.7); put('#dbe6ee', 1, 1.5, -6, 8, 1.6, 1.3); put('#4a443c', 0, -5, 0, 12, 12, 1);
@@ -323,7 +324,8 @@ export function shakeStep(dt, els) { if (trauma <= 0) return; trauma = Math.max(
 export function adapt(dt) {
   if (dt > .4) return; win.push(dt); if (win.length < (level ? 40 : 24)) return; fps = win.length / win.reduce((a, b) => a + b, 0); win = []; if (locked) return;
   if (before) { if (fps < before * 1.08 && fps > 26) { locked = true; setLevel(level - 1); before = 0; return; } before = 0; }                 // it did not help: the phone itself caps the rate, so take the better picture back
-  if (level < 3 && fps < 45) { before = fps; setLevel(Math.min(3, level + (fps < 26 ? 2 : 1))); }
+  if (level < 4 && fps < 45) { good = 0; before = fps; tried.add(level); setLevel(Math.min(4, level + (fps < 26 ? 2 : 1))); return; }
+  good = fps > 56 ? good + 1 : 0; if (good > 12 && level > (mode === 'smooth' ? 3 : 0) && !tried.has(level - 1)) { good = 0; setLevel(level - 1); }          // ten smooth seconds: take a sharper picture, but never one that was too much before
 }
 export const quality = () => level;
 /** One line for a screenshot when something is slow */

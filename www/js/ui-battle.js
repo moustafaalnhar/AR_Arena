@@ -123,13 +123,18 @@ const RING = 238.8; let isDown = false;
 function lower(on) { if (on === isDown) return; isDown = on; document.body.classList.toggle('downed', on); $('hud').classList.toggle('downed', on); $('down').hidden = !on; W.setDown(on); }
 function downed(me) {
   const on = !me.alive && isTeams(X.st.mode) && !me.waiting && X.st.phase === 'play', was = isDown; if (on && !was) $('hud').dataset.team = me.team; lower(on); if (!on) return; const left = leftOf(me);
-  if (!was) { X.released(); X.txt('downT', t('down')); X.txt('downBy', X.G.by ? t('down_by', X.G.by) : ''); X.txt('downL', ''); const fresh = !X.S.tips.includes('down'); X.txt('downTip', fresh ? t('tip_down') : ''); if (fresh) { X.S.tips.push('down'); X.save(); } }
+  if (!was) { X.released(); X.txt('downT', t('down')); X.txt('downBy', X.G.by ? t('down_by', X.G.by) : ''); X.txt('downL', ''); const fresh = !X.S.tips.includes('down'); X.txt('downTip', fresh ? t('tip_down', num(MODES[X.st.mode].respawn / 1000)) : ''); if (fresh) { X.S.tips.push('down'); X.save(); } }
   X.txt('downN', num(Math.ceil(left / 1000))); $('downRing').style.strokeDashoffset = RING * (1 - left / MODES[X.st.mode].respawn);
 }
 
 export function step() {
   const G = X.G, me = X.mine(); if (!me) return; if (!X.busy()) { lookout(true); people(me); } if (!isTeams(X.st.mode)) return; if (G.res) { pips(G); if (me.alive && G.live) tell(G); if (G.live && !G.tipped && X.now - (G.startAt || X.now) > 4000) { G.tipped = true; tip('ammo'); } }
   if (X.busy()) return; siege(me); action(me); downed(me);
+}
+/** The same fall in a fight against drones. left: ms until the player is back, 0 = standing */
+export function squadDown(left) {
+  const was = isDown; lower(left > 0); if (!(left > 0)) return; if (!was) { X.released(); $('hud').dataset.team = 1; X.txt('downT', t('down')); X.txt('downBy', ''); X.txt('downL', ''); X.txt('downTip', t('coop_down')); }
+  X.txt('downN', num(Math.ceil(left / 1000))); $('downRing').style.strokeDashoffset = RING * (1 - left / MODES.coop.respawn);
 }
 /** Events that only exist in team battles. Returns true when it was one of them. */
 export function event(e) {

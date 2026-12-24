@@ -52,7 +52,7 @@ function upgrades() {
 function skins() {
   const p = U.acct.profile, t = U.t, now = look || worn(w), lv = E.levelOf(p.xp);
   return [el('div', 'grid sk', ...SKIN_IDS.filter(id => !E.SKINS[id].gift || p.skins.includes(id) || E.holidayOn(E.dayOf(Date.now()))).map(id => {
-    const s = E.SKINS[id], has = p.skins.includes(id), b = btn('skin r-' + s.rarity, id, pick(() => look = id === worn(w) ? null : id), pic(w, id), el('b', '', t('s_' + id)), el('small', '', t('r_' + s.rarity)), has ? el('span', 'pr' + (worn(w) === id ? ' on' : ''), ico('check')) : s.gift ? el('span', 'pr', t('xmas')) : s.season ? el('span', 'pr', t('season_n', seasonOf(id))) : lv < s.level ? el('span', 'pr', ico('lock'), t('lv', s.level)) : el('span', 'pr', lpTag(s.lp))); b.ariaPressed = id === now; return b;
+    const s = E.SKINS[id], has = p.skins.includes(id), b = btn('skin r-' + s.rarity, id, pick(() => look = id === worn(w) ? null : id), pic(w, id), el('b', '', t('s_' + id)), el('small', '', t('r_' + s.rarity)), has ? el('span', 'pr' + (worn(w) === id ? ' on' : ''), ico('check')) : s.gift ? el('span', 'pr', t('a_gift')) : s.season ? el('span', 'pr', t('season_n', seasonOf(id))) : lv < s.level ? el('span', 'pr', ico('lock'), t('lv', s.level)) : el('span', 'pr', lpTag(s.lp))); b.ariaPressed = id === now; return b;
   }))];
 }
 function tacticals() {

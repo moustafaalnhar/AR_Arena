@@ -36,7 +36,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>The camera shows the real world as your arena and finds players on this phone. Pictures are never sent or saved.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Finds a match within about ten metres when you ask for it. Your position goes only to phones close to you and is never saved.</string>
+	<string>Lets friends close to you find your room, and finds theirs. Your position goes only to phones close to you and is never saved.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Lets you talk to your team or the whole room when you turn voice on. Sound goes directly to the other players and is never recorded.</string>
 	<key>NSMotionUsageDescription</key>
