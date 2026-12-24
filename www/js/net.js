@@ -21,6 +21,15 @@ async function pinOf(c) {
   const pc = c.peerConnection, f = d => (d?.sdp.match(/a=fingerprint:\S+ (\S+)/) || [])[1] || '', two = [f(pc.localDescription), f(pc.remoteDescription)].sort().join('|');
   const h = new DataView(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(two))); return String(h.getUint32(0) % 10000).padStart(4, '0');
 }
+/** The delay of a connection in milliseconds and whether it runs through a relay; null while nothing is known */
+export function readLink(stats, sdp = '') {
+  const all = [...stats.values()], by = id => all.find(x => x.id === id), T = all.find(x => x.type === 'transport' && x.selectedCandidatePairId);
+  const pair = T ? by(T.selectedCandidatePairId) : all.find(x => x.type === 'candidate-pair' && (x.selected || (x.nominated && x.state === 'succeeded'))); if (!Number.isFinite(pair?.currentRoundTripTime)) return null;
+  // The other phone's relay address can arrive as an unknown one first; its offer says what it is.
+  const l = by(pair.localCandidateId), r = by(pair.remoteCandidateId), named = r && sdp.split('\n').some(x => x.startsWith('a=candidate') && x.includes(` ${r.address ?? r.ip} ${r.port} typ relay`));
+  return { ms: Math.max(1, Math.round(pair.currentRoundTripTime * 1000)), relay: l?.candidateType === 'relay' || r?.candidateType === 'relay' || !!named };
+}
+const linkOf = async (id, c) => { const pc = c?.open && c.peerConnection, l = pc && readLink(await pc.getStats(), pc.remoteDescription?.sdp); return l ? { id, ...l } : null; };
 const plain = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n);
 export async function host({ name, weapon, medal, mode, settings, onState, onEvent, onError, onAsk = async () => false }) {
   await loadLib();
@@ -100,6 +109,7 @@ export async function host({ name, weapon, medal, mode, settings, onState, onEve
     start: () => { const ok = R.start(m, now()); dirty = true; return ok; }, lobby() { R.toLobby(m); dirty = true; },
     /** Shows a player the door for good */
     kick(id) { const c = conns.get(id); if (!c) return; const n = m.players[id]?.name; for (const [k, v] of passes) if (v === n) out.add(k); no(c, 'refused'); conns.delete(id); R.removePlayer(m, id, now()); dirty = true; },
+    links: async () => (await Promise.all([...conns].map(([id, c]) => linkOf(id, c).catch(() => null)))).filter(Boolean),
     /** Lets phones within about ten metres find this room, or stops it */
     async near(on) { beacon?.stop(); beacon = null; if (on) beacon = await Near.listen(window.Peer, opts(), () => ({ code, name: m.players[me].name, mode: m.mode, n: Object.keys(m.players).length })); return !!beacon?.on; },
     leave() { beacon?.stop(); clearInterval(timer); h.stop(); conns.forEach(c => c.close()); peer.destroy(); } });
@@ -128,7 +138,7 @@ export async function join({ code, name, weapon, medal, onState, onEvent, onErro
   c.on('data', d => { seen = performance.now(); if (d?.t === 'no') return lost('refused'); if (d?.t === 'state') { const s = merge(d.s); room.seen(s); onState(s); } else if (d && !['in', 'wait', 'no'].includes(d.t)) onEvent(d); });
   c.on('close', () => lost('lost'));
   peer.on('disconnected', () => { if (!left && !peer.destroyed) peer.reconnect(); });
-  return Object.assign(room.o, { code, isHost: false, send: h.send, leave() { left = true; clearInterval(w); h.stop(); c.close(); peer.destroy(); } });
+  return Object.assign(room.o, { code, isHost: false, send: h.send, links: async () => [await linkOf(peer.id, c)].filter(Boolean), leave() { left = true; clearInterval(w); h.stop(); c.close(); peer.destroy(); } });
 }
 const open = p => new Promise((ok, no) => {
   const to = setTimeout(() => { p.destroy(); no(Error('timeout')); }, 12000);

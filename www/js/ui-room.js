@@ -1,5 +1,5 @@
 // Rooms: the lobby of a team battle with its two sides and settings, the tower marker, and the language and settings boxes.
-import { OPTIONS, MODES } from './rules.js'; import { MARKS } from './ui-battle.js'; import { sfx } from './audio.js'; import { LANGS, t, num } from './i18n.js'; import * as Voice from './ui-voice.js'; import * as Clips from './ui-clips.js';
+import { OPTIONS, MODES } from './rules.js'; import { MARKS } from './ui-battle.js'; import { sfx } from './audio.js'; import { LANGS, t, num } from './i18n.js'; import * as Voice from './ui-voice.js'; import * as Ping from './ui-ping.js'; import * as Clips from './ui-clips.js';
 import { $, U, el, btn, fill, ico, medal, ask, dismiss, toast } from './ui-core.js';
 const click = f => () => { sfx.click(); f(); }, side = n => t(n ? 'teal' : 'red');
 
@@ -22,7 +22,7 @@ function bandCard(X) {
 }
 export function sides(X) {
   const { st } = X, me = st.players.find(p => p.id === st.me), cap = st.options?.teamSize || 0;
-  const row = p => { const v = Voice.state(p.id), need = X.unscanned(p), b = btn('pp' + (p.id === st.me ? ' me' : ''), 'p' + p.id, click(() => card(X, p.id)), p.sig && (() => { const s = el('span', 'sw'); s.style.background = X.hue(p.sig); return s; })(), bandDot(bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), v.muted ? ico('micoff', 'dimmed') : v.talking ? ico('mic', 'live') : p.voice ? ico('mic', 'dimmed') : null); return el('div', 'ppr', b, need ? btn('chip', 's' + p.id, click(() => X.scan(p)), t('scan')) : null); };
+  const row = p => { const v = Voice.state(p.id), need = X.unscanned(p), b = btn('pp' + (p.id === st.me ? ' me' : ''), 'p' + p.id, click(() => card(X, p.id)), p.sig && (() => { const s = el('span', 'sw'); s.style.background = X.hue(p.sig); return s; })(), bandDot(bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), Ping.tag(p.id), v.muted ? ico('micoff', 'dimmed') : v.talking ? ico('mic', 'live') : p.voice ? ico('mic', 'dimmed') : null); return el('div', 'ppr', b, need ? btn('chip', 's' + p.id, click(() => X.scan(p)), t('scan')) : null); };
   const col = n => { const list = st.players.filter(p => !p.waiting && p.team === n), full = cap && list.length >= cap, mine = me && !me.waiting && me.team === n; return el('div', 'camp t' + n, el('div', 'sh', el('b', '', side(n)), el('span', '', cap ? `${num(list.length)}/${num(cap)}` : num(list.length))), ...list.map(row), mine ? null : full ? el('div', 'state off', t('full')) : btn('btn', 'join' + n, click(() => X.room.send({ t: 'team', team: n })), t('join'))); };
   const wait = st.players.filter(p => p.waiting); return [el('div', 'camps', col(0), col(1)), wait.length ? el('div', 'camp', el('div', 'sh', el('b', '', t('watching'))), ...wait.map(row)) : null];
 }

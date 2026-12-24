@@ -64,6 +64,7 @@ export default {
   // Nearby rooms and the door
   near: '查找附近玩家', near_on: '附近手机可以看到这个房间', near_none: '附近没有找到房间。请在两部手机上打开定位，或使用房间码。', near_by: '就在附近', near_m: '{0} 米', near_wait: '正在查找你周围…', e_link: '手机无法通过移动数据直接连接。请在一部手机上打开热点，让其他手机连上后重试。', e_loc: '请允许定位以查找附近玩家', near_note: '你的位置只发给附近的手机，绝不保存。', ask_join: '{0} 想加入', ask_pin: '两部手机必须显示相同的数字。不同就拒绝。', pin_wait: '等待房主。你的数字：', admit: '允许', refuse: '拒绝', e_refused: '房主没有让你进入', e_locked: '比赛已经开始。请等下一场。',
   kick: '移出房间',
+  net_direct: '直连', net_relay: '经服务器',
   // Guests, registering and logging in
   a_guest: '游客', w_title: '欢迎来到竞技场', w_new: '创建账号', w_in: '登录', w_guest: '以游客身份游玩', w_guest_b: '你可以随时创建账号，获得的一切都会保留。', w_soon: '账号功能即将开放。游客获得的一切都会转入你的账号。', u_name: '用户名', u_pass: '密码', u_show: '显示密码', u_hint: '至少8个字符，无需邮箱。', u_keep: '这些全部保留', u_gift: '欢迎礼物', u_done: '账号已创建，没有丢失任何内容。', u_taken: '该名称已被使用。以下名称可用：', u_weak: '请使用至少8个不易猜到的字符。', u_bad: '用户名或密码错误。', u_forgot: '忘记密码？', u_forgot_b: '在这里输入恢复码，然后设置新密码。', u_code_b: '如果忘记密码，只有这个恢复码能找回账号。', u_change: '修改密码', u_old: '当前密码或恢复码', u_newp: '新密码', u_changed: '密码已修改', u_out: '退出登录', u_out_b: '账号会安全保存在服务器上。这部手机将重新以游客身份开始。', u_as: '已登录：{0}', nag_t: '别弄丢了', nag_b: '你正在以游客身份游玩。手机丢失后，进度也会丢失。', later: '以后再说',
 };

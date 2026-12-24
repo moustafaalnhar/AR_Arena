@@ -29,7 +29,7 @@ Voice chat is off until you turn it on. Then your voice goes, encrypted, directl
 If you turn clips on, the last seconds of a match are kept in the memory of your phone. The microphone and voice chat are never in them. A clip leaves your phone only if you share it. Ask the people in it first.
 
 ## Playing with others
-Phones in a room connect directly. For that, the phones in the room learn each other's internet address, and a connection service [PeerJS public server, or your own] sees the addresses and the room code while the room is open.
+Phones in a room connect directly, or through our own relay when their networks do not allow it. The relay passes on encrypted data and stores nothing of it. For this, the phones in the room learn each other's internet address, and a connection service [PeerJS public server, or your own] sees the addresses and the room code while the room is open.
 
 ## Account and progress
 Without our server, your progress stays on your phone. With it, we store:
@@ -58,4 +58,4 @@ The game asks nobody for a real name or contact details, and new players get a m
 You can see your data in the game and delete it there at once. For anything else, or a copy of your data, write to [e-mail]. [Add the rights that apply in your countries, and the authority people can turn to.]
 
 ## Who gets data
-Nobody buys it. It is processed by [hosting company, country], and by Google or Apple when you sign in or pay there. [Name the TURN service if you use one.]
+Nobody buys it. It is processed by [hosting company, country], and by Google or Apple when you sign in or pay there.
