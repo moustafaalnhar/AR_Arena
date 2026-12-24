@@ -1,3 +1,6 @@
 // Address of the AR Arena server, for example 'https://api.example.com'. Empty: everything stays on this phone and nothing is for sale.
 // This file is public. Never put a key or a password here.
 export const SERVER = '';
+// The relay for matches between mobile networks, set up with server/relay-setup.sh, which prints this line. Its name and word are public on purpose: they only allow passing on game traffic, within limits.
+// For example { urls: ['turn:ararena.duckdns.org:3478?transport=udp', 'turn:ararena.duckdns.org:3478?transport=tcp'], username: 'ararena', credential: '...' }
+export const RELAY = null;

@@ -1,10 +1,11 @@
 // Room-code multiplayer. The host phone judges; phones talk directly to each other (WebRTC).
-import * as R from './rules.js'; import * as Near from './near.js';
+import * as R from './rules.js'; import * as Near from './near.js'; import { RELAY } from './config.js';
 const PREFIX = 'ar-arena-2-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 let lib = null;
 const loadLib = () => lib ||= window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).catch(e => { lib = null; throw e; });
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => ABC[b % ABC.length]).join('');
-const opts = () => window.SHUAA_PEER || {};
+// The public PeerJS relays stay in the list, but nobody promises that they work; our own comes first.
+const opts = () => window.SHUAA_PEER || (RELAY ? { config: { sdpSemantics: 'unified-plan', iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, RELAY, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } } : {});
 const validSig = s => Array.isArray(s) && s.length === 32 && s.every(v => typeof v === 'number' && v >= 0 && v <= 1);
 
 // Voice: how many people may form a full mesh, and how many may speak at once where there are more. The host hands out the floor.
@@ -114,7 +115,7 @@ export async function join({ code, name, weapon, medal, onState, onEvent, onErro
   const merge = s => { const t = performance.now(); if (s.full) roster.clear(); s.gone.forEach(id => roster.delete(id)); s.players.forEach(p => roster.set(p.id, { sig: roster.get(p.id)?.sig ?? null, ...p, medal: R.medalId(p.medal), got: t }));
     return { ...s, players: [...roster.values()].map(p => { const q = { ...p, mags: p.id === s.me ? s.mags : undefined }; TIMES.forEach(k => q[k] = Math.max(0, p[k] - (t - p.got))); return q; }) }; };
   await new Promise((ok, no) => {
-    const to = setTimeout(() => no(Error('timeout')), 15000);
+    const to = setTimeout(() => no(Error('nolink')), 25000);
     c.on('open', () => { clearTimeout(to); ok(); }); peer.on('error', e => { clearTimeout(to); no(e); });
   }).catch(e => { peer.destroy(); throw e; });
   /* Wait to be let in */

@@ -18,7 +18,9 @@
 The game looks for people, clothes colours, armbands and the tower marker in the camera picture. This happens on your phone, and the picture is thrown away at once. In a match your phone sends the other phones in the room a few numbers that describe clothes colours, so that they can tell players apart. These numbers are not a picture, contain no face, and disappear when the room closes. The game does not recognise faces.
 
 ## Motion sensors and location
-The game uses the turning and movement of your phone to aim and to dodge. This stays on your phone. We never ask for your location.
+The game uses the turning and movement of your phone to aim and to dodge. This stays on your phone.
+
+Nearby search uses your location, and only with your permission: when you open a room that nearby phones can find, and when you look for one. Rounded to about ten metres and encrypted, it goes from the phone that searches to the phones that host a room in the area, which only use it to measure the distance. It is not stored and never reaches us. The connection service passes the sealed message on without being able to read it, but it can tell roughly which area it is meant for. You can turn this off in the room.
 
 ## Microphone
 Voice chat is off until you turn it on. Then your voice goes, encrypted, directly to the players who may hear you: your team or the whole room. We do not record, store or listen to it. People you do not know may be in a room, so only share room codes with people you trust.

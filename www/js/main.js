@@ -272,7 +272,7 @@ async function range() {
 
 /* Friends */
 const mine = () => st?.players.find(p => p.id === st.me);
-const netErr = e => { const k = e?.type === 'peer-unavailable' ? 'e_code' : { lost: 'e_lost', refused: 'e_refused', locked: 'e_locked', busy: 'e_locked' }[e?.message] || 'e_timeout'; if (e?.message === 'stopped') return; if (room || screen === 'lobby') { if (G?.kind === 'tag' && G.live && !G.done) report(false, false, mine()?.kills || 0); if (G?.coop && G.live && !G.done) report(true); quit(); friends('joinroom'); } $('netMsg').textContent = t(k); };
+const netErr = e => { const k = e?.type === 'peer-unavailable' ? 'e_code' : { lost: 'e_lost', refused: 'e_refused', locked: 'e_locked', busy: 'e_locked', nolink: 'e_link' }[e?.message] || 'e_timeout'; if (e?.message === 'stopped') return; if (room || screen === 'lobby') { if (G?.kind === 'tag' && G.live && !G.done) report(false, false, mine()?.kills || 0); if (G?.coop && G.live && !G.done) report(true); quit(); friends('joinroom'); } $('netMsg').textContent = t(k); };
 /* The host decides who comes in. Both phones show the same number; when they differ, somebody else is on the line. */
 async function askIn({ name, pin, gone }) { sfx.join(); buzz(60); const w = setInterval(() => { if (gone()) { clearInterval(w); dismiss(); } }, 500); try { return await ask({ title: t('ask_join', name), body: [el('div', 'pin', pin), el('p', '', t('ask_pin'))], yes: t('admit'), no: t('refuse') }); } finally { clearInterval(w); } }
 let halt = null, showing = false;

@@ -29,7 +29,7 @@ On a computer with Android Studio: `npm install`, `npx cap sync`, `npx cap open 
 
 There is no player limit in the game. Every phone connects to the host phone, so the real ceiling is the host's phone and Wi-Fi: use the strongest phone as host. For very large events, move `net.js` hosting to a small server; `rules.js` already runs in Node unchanged.
 
-Rooms are introduced through the free public PeerJS server, so starting a match needs internet. For a public release, run your own (`npm i peer`) and a TURN server for players on different mobile networks, and set `window.SHUAA_PEER` in `index.html`.
+Rooms are introduced through the free public PeerJS server, so starting a match needs internet. For a public release, run your own (`npm i peer`) and set `window.SHUAA_PEER` in `index.html`. Players on different mobile networks need a relay: run `server/relay-setup.sh` on your server and put the line it prints into `RELAY` in `www/js/config.js` (`python3 test/relay.py HOST WORD` tests it).
 
 ## Tests
 

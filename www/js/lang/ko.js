@@ -62,6 +62,6 @@ export default {
   // More weapons and playful finishes
   blaster: '나이자크', zap: '사이카', crossbow: '사흠', minigun: '자우바', blaster_d: '광선총', zap_d: '번개총', crossbow_d: '석궁', minigun_d: '개틀링', s_candy: '사탕', s_comic: '만화', s_slime: '슬라임', s_graffiti: '그래피티', s_monster: '괴물', s_ocean: '바다', s_dragon: '드래곤', s_holo: '홀로그램',
   // Nearby rooms and the door
-  near: '내 주변 플레이어 찾기', near_on: '가까운 휴대폰에 이 방 표시', near_none: '근처에서 방을 찾지 못했어요. 두 휴대폰 모두 위치를 켜거나 방 코드를 사용하세요.', near_by: '바로 근처', near_m: '{0} m', near_wait: '주변을 찾는 중…', e_loc: '주변 플레이어를 찾으려면 위치를 허용하세요', near_note: '위치는 가까운 휴대폰에만 전달되고 저장되지 않아요.', ask_join: '{0} 님이 들어오려고 해요', ask_pin: '두 휴대폰의 번호가 같아야 해요. 다르면 거절하세요.', pin_wait: '방장을 기다리는 중. 내 번호:', admit: '들여보내기', refuse: '거절', e_refused: '방장이 들여보내지 않았어요', e_locked: '이미 시작한 경기예요. 다음을 기다리세요.',
+  near: '내 주변 플레이어 찾기', near_on: '가까운 휴대폰에 이 방 표시', near_none: '근처에서 방을 찾지 못했어요. 두 휴대폰 모두 위치를 켜거나 방 코드를 사용하세요.', near_by: '바로 근처', near_m: '{0} m', near_wait: '주변을 찾는 중…', e_link: '모바일 데이터로 휴대폰을 연결하지 못했어요. 한 대에서 핫스팟을 켜고 나머지를 연결한 뒤 다시 시도하세요.', e_loc: '주변 플레이어를 찾으려면 위치를 허용하세요', near_note: '위치는 가까운 휴대폰에만 전달되고 저장되지 않아요.', ask_join: '{0} 님이 들어오려고 해요', ask_pin: '두 휴대폰의 번호가 같아야 해요. 다르면 거절하세요.', pin_wait: '방장을 기다리는 중. 내 번호:', admit: '들여보내기', refuse: '거절', e_refused: '방장이 들여보내지 않았어요', e_locked: '이미 시작한 경기예요. 다음을 기다리세요.',
   kick: '방에서 내보내기',
 };

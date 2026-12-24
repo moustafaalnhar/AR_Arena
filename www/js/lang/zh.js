@@ -62,6 +62,6 @@ export default {
   // More weapons and playful finishes
   blaster: '奈扎克', zap: '赛伊卡', crossbow: '萨赫姆', minigun: '佐巴', blaster_d: '激光手枪', zap_d: '闪电枪', crossbow_d: '弩', minigun_d: '转轮机枪', s_candy: '糖果', s_comic: '漫画', s_slime: '史莱姆', s_graffiti: '涂鸦', s_monster: '怪兽', s_ocean: '海洋', s_dragon: '巨龙', s_holo: '全息',
   // Nearby rooms and the door
-  near: '查找附近玩家', near_on: '附近手机可以看到这个房间', near_none: '附近没有找到房间。请在两部手机上打开定位，或使用房间码。', near_by: '就在附近', near_m: '{0} 米', near_wait: '正在查找你周围…', e_loc: '请允许定位以查找附近玩家', near_note: '你的位置只发给附近的手机，绝不保存。', ask_join: '{0} 想加入', ask_pin: '两部手机必须显示相同的数字。不同就拒绝。', pin_wait: '等待房主。你的数字：', admit: '允许', refuse: '拒绝', e_refused: '房主没有让你进入', e_locked: '比赛已经开始。请等下一场。',
+  near: '查找附近玩家', near_on: '附近手机可以看到这个房间', near_none: '附近没有找到房间。请在两部手机上打开定位，或使用房间码。', near_by: '就在附近', near_m: '{0} 米', near_wait: '正在查找你周围…', e_link: '手机无法通过移动数据直接连接。请在一部手机上打开热点，让其他手机连上后重试。', e_loc: '请允许定位以查找附近玩家', near_note: '你的位置只发给附近的手机，绝不保存。', ask_join: '{0} 想加入', ask_pin: '两部手机必须显示相同的数字。不同就拒绝。', pin_wait: '等待房主。你的数字：', admit: '允许', refuse: '拒绝', e_refused: '房主没有让你进入', e_locked: '比赛已经开始。请等下一场。',
   kick: '移出房间',
 };
