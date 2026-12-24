@@ -1,12 +1,12 @@
 export default {
   // General
-  name: 'AR Arena', done: '完了', back: '戻る', menu: 'メニュー', cancel: 'キャンセル', close: '閉じる', retry: 'もう一度', loading: '読み込み中…', comma: '、', settings: '設定', language: '言語', music: '音楽', sound: 'サウンド', on: 'オン', off: 'オフ', tips_again: 'ヒントをもう一度表示', tips_reset: 'ヒントがまた表示されます', got_it: '了解',
+  name: 'AR Arenas', done: '完了', back: '戻る', menu: 'メニュー', cancel: 'キャンセル', close: '閉じる', retry: 'もう一度', loading: '読み込み中…', comma: '、', settings: '設定', language: '言語', music: '音楽', sound: 'サウンド', on: 'オン', off: 'オフ', tips_again: 'ヒントをもう一度表示', tips_reset: 'ヒントがまた表示されます', got_it: '了解',
   // Weapons and gadgets
   rifle: 'ラアド', smg: 'バルク', lmg: 'ジャバル', shotgun: 'アサド', sniper: 'サクル', pistol: 'シハーブ', rifle_d: 'アサルトライフル', smg_d: 'サブマシンガン', lmg_d: 'マシンガン', shotgun_d: 'ショットガン', sniper_d: 'スナイパーライフル', pistol_d: 'ピストル',
   dmg: 'ダメージ', rate: '連射速度', magz: 'マガジン', shield: 'アーマー', ammo: '弾薬補給', flash: '閃光弾', medkit: '回復注射', rocket: 'ロケット', shield_d: '3秒間ガード', ammo_d: '5秒間弾薬無限', flash_d: '敵をスタン', medkit_d: '体力 +40', rocket_d: '範囲爆発', reloading: 'リロード中',
   // Home
   solo: 'ソロ', solo_d: 'ドローンの波とボス', ffa: 'フリーフォーオール', ffa_d: '全員が敵', teams: 'チーム', teams_d: '赤対青', joinroom: 'コードで参加', range: '検出テスト', safety: '足元に注意し、道路や階段から離れて遊んでください。参加していない人には絶対に向けないでください。',
-  camT: 'カメラが必要です', camB: 'AR Arenaは現実の風景の中で遊ぶため、カメラが必要です。許可してからもう一度お試しください。', camP: 'Claudeアプリはページにカメラを渡せません。ChromeかSafariでこのページを開き、カメラを許可して遊んでください。',
+  camT: 'カメラが必要です', camB: 'AR Arenasは現実の風景の中で遊ぶため、カメラが必要です。許可してからもう一度お試しください。', camP: 'Claudeアプリはページにカメラを渡せません。ChromeかSafariでこのページを開き、カメラを許可して遊んでください。',
   armory: '武器庫', store: 'ストア', career: 'キャリア', level: 'レベル', lv: 'レベル {0}', lp: 'LP', n_lp: '{0} LP', xp: 'XP', top_level: '最高レベル', to_next: 'レベル {1} まで {0} XP',
   // Rooms
   mode: 'マッチの種類', coop: 'チーム対ドローン', dm: '先に10キル', infect: '感染', coop_d: '協力して10ウェーブに挑む', coop_down: '仲間は戦い続けています。まもなく復帰します。', coop_clear: 'ウェーブ{0}クリア', squadW: 'チームの勝利！', dronesW: 'ドローンの勝利', dm_d: '復活あり', infect_d: '3人以上', tdm: 'チームデスマッチ', tdm_d: 'キルが多い方の勝ち', siege: '攻城戦', siege_d: '本物の場所に立つタワーを攻める、守る', battle: 'バトルを選ぶ',
@@ -15,7 +15,7 @@ export default {
   nonet: '友達とのマッチにはアプリかWeb版が必要です。プレビューではスマホ同士をつなげません。ソロはここで遊べます。', connecting: '接続中…', e_timeout: '応答がありません。通信とコードを確認してください。', e_code: 'そのコードのルームはありません。', late: 'マッチ中です。次から参加できます。', e_lost: 'ルームとの接続が切れました。', e_cam: 'マッチにはカメラが必要です。許可してからもう一度お試しください。', e_ai: 'このスマホではプレイヤー検出を開始できませんでした。',
   team_size: '1チームの人数', no_limit: '制限なし', kill_goal: '勝利キル数', auto: '自動', minutes: '分', full: '満員', uneven: '人数が {0} 対 {1} で違います。このままでも始められます。', both_full: '両チームとも満員です。空きが出るまで観戦します。', team_full: 'そのチームは満員です。もう一方に入ってください。', watching: '観戦中', move_to: '{0}に移す', less: '減らす', more: '増やす', red: '赤', teal: '青',
   // Voice
-  voice: 'ボイスチャット', mic_off: 'マイクオフ', mic_on: 'マイクをオンにする', ptt: '押して話す', open_mic: '常時オン', ch_team: 'チーム', ch_all: '全員', mute: 'ミュート', unmute: 'ミュート解除', earphones: 'マイクがゲーム音を拾わないように、イヤホンを使ってください。', mic_denied: 'マイクが使えません。スマホの設定でAR Arenaに許可してから、もう一度お試しください。', mic_none: 'このスマホにマイクが見つかりません。', talk_busy: '話している人が多すぎます。少し待ってからお試しください。', mic_preview: 'ボイスチャットにはアプリかWeb版が必要です。',
+  voice: 'ボイスチャット', mic_off: 'マイクオフ', mic_on: 'マイクをオンにする', ptt: '押して話す', open_mic: '常時オン', ch_team: 'チーム', ch_all: '全員', mute: 'ミュート', unmute: 'ミュート解除', earphones: 'マイクがゲーム音を拾わないように、イヤホンを使ってください。', mic_denied: 'マイクが使えません。スマホの設定でAR Arenasに許可してから、もう一度お試しください。', mic_none: 'このスマホにマイクが見つかりません。', talk_busy: '話している人が多すぎます。少し待ってからお試しください。', mic_preview: 'ボイスチャットにはアプリかWeb版が必要です。',
   // Match
   wave: 'ウェーブ {0}', boss: '攻撃ヘリ接近。まずシールドを壊せ', cleared: '体力 +30', over: 'ゲームオーバー', runover: 'プレイ終了', endrun: 'プレイを終える', newbest: 'ベストスコア更新', score: 'スコア', waves: 'ウェーブ', acc: '命中率', again: 'もう一度遊ぶ', paused: '一時停止', resume: '再開', dodged: '回避', head: 'ヘッドショット', blocked: 'ガード', multi: '{0|=2:ダブルキル|=3:トリプルキル|=4:クアッドキル|other:連続キル}',
   loadingAI: 'プレイヤー検出を読み込み中…', rangeTip: '友達を狙って検出をテスト', rangeNo: '照準に誰もいません', torso: '胴体', limb: '腕か脚', go: 'スタート！', out: 'やられた', back_in: 'あと{0}で復活', watch: '残りのマッチを観戦', who: '命中、でも誰？ロビーでスキャンしてください',

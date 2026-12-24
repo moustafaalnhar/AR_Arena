@@ -4,7 +4,7 @@
 
 ---
 
-# AR Arena privacy policy
+# AR Arenas privacy policy
 
 [Company or your name, address, e-mail]. Last changed: [date].
 

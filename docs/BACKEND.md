@@ -1,4 +1,4 @@
-# AR Arena server
+# AR Arenas server
 
 A small Node 22 program (22.16 or newer) that owns player accounts, LP, items and purchases. It needs no packages: only Node itself. Prices, levels and rewards come from the game's own `www/js/economy.js`, which the server loads unchanged, so there is one set of numbers.
 

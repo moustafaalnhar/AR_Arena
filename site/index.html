@@ -2,9 +2,9 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AR Arena</title>
-<meta name="claude:search" content="Website of AR Arena, a free augmented reality laser tag shooter for phones. One page with a phone you drag across a street to reveal drones, gameplay videos, game modes, weapons, prices of in-game items, store links, and the terms, privacy and refund pages. English and Arabic.">
-<meta name="description" content="AR Arena is a free augmented reality laser tag shooter for Android, iPhone and Huawei phones. Your camera is the battlefield.">
+<title>AR Arenas</title>
+<meta name="claude:search" content="Website of AR Arenas, a free augmented reality laser tag shooter for phones. One page with a phone you drag across a street to reveal drones, gameplay videos, game modes, weapons, prices of in-game items, store links, and the terms, privacy and refund pages. English and Arabic.">
+<meta name="description" content="AR Arenas is a free augmented reality laser tag shooter for Android, iPhone and Huawei phones. Your camera is the battlefield.">
 <meta name="theme-color" content="#15181a"><link rel="icon" href="img/icon.png">
 <script>
 // ===== FILL THIS IN. An empty value is simply not shown on the page. =====
@@ -67,9 +67,9 @@ footer{background:var(--deep);padding:36px max(5vw,16px);font-size:15px}footer .
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b dir="ltr">AR Arena</b><a href="#watch" data-t="n1">Watch</a><a href="#modes" data-t="n2">Modes</a><a href="#prices" data-t="n3">Prices</a><a href="#contact" data-t="n4">Contact</a><button id="lang" lang="ar">العربية</button></div></nav>
+<nav><div class="wrap"><b dir="ltr">AR Arenas</b><a href="#watch" data-t="n1">Watch</a><a href="#modes" data-t="n2">Modes</a><a href="#prices" data-t="n3">Prices</a><a href="#contact" data-t="n4">Contact</a><button id="lang" lang="ar">العربية</button></div></nav>
 <header id="hero"><div class="scene"><img class="world" src="img/world-dim.webp" alt=""></div>
-<div class="wrap"><div class="txt"><h1 dir="ltr">AR Arena</h1><p class="lead" data-t="lead">A free laser tag shooter that you play through your phone’s camera. Fight drones over your own street, or face your friends for real.</p><div class="stores"></div></div>
+<div class="wrap"><div class="txt"><h1 dir="ltr">AR Arenas</h1><p class="lead" data-t="lead">A free laser tag shooter that you play through your phone’s camera. Fight drones over your own street, or face your friends for real.</p><div class="stores"></div></div>
 <div class="dev"><div id="phone"><img class="world" src="img/world.webp" alt=""><img class="world" src="img/drones.webp" alt=""><img id="hud" src="img/hud-en.webp" alt="The game on a phone: a pistol, a crosshair, the ammunition count and drones over a real street"></div><p class="hint" data-t="hint">Drag to look around</p></div></div></header>
 <main>
 <section id="watch" class="band"><div class="wrap"><h2 data-t="w">See it played</h2>
@@ -113,7 +113,7 @@ function show(l){lang=l;const a=l==='ar',D=a?AR:EN;document.documentElement.lang
  $('plans').innerHTML=PLANS.map(p=>`<tr><td>${a&&/LP$/.test(p[1])?`<bdi>${p[1]}</bdi>`:p[a?1:0]}${p[2]?`<small>${p[a?3:2]}</small>`:''}</td><td dir="ltr">$${p[4].toFixed(2)}</td></tr>`).join('');
  const rows=[[a?'الجهة المالكة':'Business',SITE.owner],[a?'رقم التسجيل':'Registration',SITE.register],[a?'العنوان':'Address',SITE.address],[a?'الهاتف':'Phone',SITE.phone,'tel:'],[a?'البريد':'Email',SITE.email,'mailto:']].filter(r=>r[1]);
  $('legal').innerHTML=LEGAL.map(([id,e,r,x,y])=>`<div class="legal" id="${id}"><h2>${a?r:e}</h2><ul>${(a?y:x).map(t=>`<li>${t}</li>`).join('')}</ul></div>`).join('')+`<div class="legal" id="contact"><h2>${D.n4}</h2>${rows.length?`<dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[2]?`<a dir="ltr" href="${r[2]}${esc(r[1]).replace(/\s/g,'')}">${esc(r[1])}</a>`:esc(r[1])}</dd>`).join('')}</dl>`:`<p>${a?'ستُنشر هنا بيانات الشركة والعنوان والهاتف والبريد الإلكتروني قبل إطلاق اللعبة.':'The business name, address, phone and email will be published here before the game is released.'}</p>`}</div>`;
- $('own').textContent=SITE.owner?`© ${new Date().getFullYear()} ${SITE.owner}`:'AR Arena';
+ $('own').textContent=SITE.owner?`© ${new Date().getFullYear()} ${SITE.owner}`:'AR Arenas';
  const P=SITE.players.filter(p=>web(p.url));$('players').hidden=!P.length;$('plist').innerHTML=P.map(p=>{const y=p.url.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/);return `<a href="${esc(p.url)}" target="_blank" rel="noopener">${y?`<img src="https://i.ytimg.com/vi/${y[1]}/hqdefault.jpg" loading="lazy" alt="">`:''}<span><strong>${esc(p.name||'')}</strong> ${esc(p.text||'')}</span></a>`}).join('');lay()}
 $('lang').onclick=()=>{const l=lang==='ar'?'en':'ar';show(l);try{localStorage.setItem('ararena.site',l)}catch{}};
 // The dim street behind and the bright street in the phone are the same picture at the same place; dragging turns both.

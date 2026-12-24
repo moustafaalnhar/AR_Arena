@@ -1,5 +1,5 @@
 # The logo, app icon and loading pictures, all from one drawing: python3 tools/logo.py (needs rsvg-convert and Pillow)
-# AR ARENA as trooper armour: chamfered plates, visor strips, cyan edge light. Cap height 100.
+# AR ARENAS as trooper armour: chamfered plates, visor strips, cyan edge light. Cap height 100.
 import io, os, subprocess
 from PIL import Image, ImageDraw
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -7,6 +7,7 @@ A=('M0 100 L27 10 L37 0 H57 L67 10 L94 100 H67 L47 31 L27 100z','M38 66 H56 L62 
 R=('M0 0 H68 L82 14 V45 L70 57 L86 100 H58 L44 62 H26 V100 H0z M26 21 H50 L56 27 V36 L50 42 H26z','',86)
 E=('M10 0 H74 L67 22 H26 V39 H60 L54 61 H26 V78 H74 L67 100 H10 L0 90 V10z','M7 44 H19 V56 H7z',74)
 N=('M0 0 H24 L56 50 V0 H82 V100 H58 L26 50 V100 H0z','M6 80 H20 V92 H6z',82)
+S=('M12 0 H78 L71 22 H28 V39 H66 L78 50 V86 L66 100 H0 L7 78 H52 V61 H12 L0 50 V12z','M22 44 H56 V56 H22z',78)
 def word(ls,x,cls,gap=11):
     o=[];
     for l in ls: o.append((l,x,cls)); x+=l[2]+gap-(8 if l is A else 0)
@@ -20,7 +21,7 @@ DEF='''<defs><linearGradient id="st" x2=".35" y2="1"><stop stop-color="#f4fbff"/
 def doc(vb,body): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}">{DEF}{body}</svg>'
 def plate(d,w=5,extra=''): return f'<path d="{d}" fill="url(#gm)" stroke="#2fe3f5" stroke-width="{w}" stroke-linejoin="miter" {extra}/>'
 # armour letters over a sleek carbine
-LEFT,x=word([A,R],0,'or'); RIGHT,W=word([A,R,E,N,A],x+34,'st')
+LEFT,x=word([A,R],0,'or'); RIGHT,W=word([A,R,E,N,A,S],x+34,'st')
 GUN='M6 128 L74 122 L86 130 H128 L136 122 H300 L308 128 H470 L476 123 H560 V128 H640 V124 H676 V142 H640 V138 H476 L470 146 H318 L300 152 H284 L298 186 H262 L246 152 H214 L206 164 H184 L176 190 H146 L156 152 H110 L88 146 L30 164 L6 160z'
 def one(): return doc('-34 -16 %d 218'%(W+58),f'<g transform="translate(16 0) scale({(W-20)/690:.3f} 1)">{plate(GUN)}<path d="M330 134h120v4H330zM150 134h110v4H150z" fill="#39ecff"/><path d="M682 128l34 5-34 5z" fill="#ff8a1f"/></g>{draw(LEFT+RIGHT)}')
 

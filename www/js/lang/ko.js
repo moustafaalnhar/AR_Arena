@@ -1,12 +1,12 @@
 export default {
   // General
-  name: 'AR Arena', done: '완료', back: '뒤로', menu: '메뉴', cancel: '취소', close: '닫기', retry: '다시 시도', loading: '불러오는 중…', comma: ', ', settings: '설정', language: '언어', music: '음악', sound: '소리', on: '켜짐', off: '꺼짐', tips_again: '도움말 다시 보기', tips_reset: '도움말이 다시 나타납니다', got_it: '알겠어요',
+  name: 'AR Arenas', done: '완료', back: '뒤로', menu: '메뉴', cancel: '취소', close: '닫기', retry: '다시 시도', loading: '불러오는 중…', comma: ', ', settings: '설정', language: '언어', music: '음악', sound: '소리', on: '켜짐', off: '꺼짐', tips_again: '도움말 다시 보기', tips_reset: '도움말이 다시 나타납니다', got_it: '알겠어요',
   // Weapons and gadgets
   rifle: '라드', smg: '바르크', lmg: '자발', shotgun: '아사드', sniper: '사크르', pistol: '시하브', rifle_d: '돌격소총', smg_d: '기관단총', lmg_d: '기관총', shotgun_d: '산탄총', sniper_d: '저격소총', pistol_d: '권총',
   dmg: '피해량', rate: '연사 속도', magz: '탄창', shield: '방탄', ammo: '보급', flash: '섬광탄', medkit: '주사기', rocket: '로켓', shield_d: '3초 보호', ammo_d: '5초 탄약 무한', flash_d: '적을 기절시킴', medkit_d: '체력 +40', rocket_d: '범위 폭발', reloading: '장전 중',
   // Home
   solo: '솔로', solo_d: '드론 웨이브와 보스', ffa: '개인전', ffa_d: '모두가 적', teams: '팀전', teams_d: '레드 대 블루', joinroom: '코드로 참가', range: '인식 테스트', safety: '발밑을 살피고, 도로와 계단에서 떨어져서 플레이하세요. 게임에 참여하지 않은 사람은 절대 겨누지 마세요.',
-  camT: '카메라가 필요합니다', camB: 'AR Arena는 실제 주변 공간에서 플레이하므로 카메라가 필요합니다. 허용한 뒤 다시 시도하세요.', camP: 'Claude 앱은 페이지에 카메라를 넘겨주지 않습니다. Chrome이나 Safari에서 이 페이지를 열고 카메라를 허용한 뒤 플레이하세요.',
+  camT: '카메라가 필요합니다', camB: 'AR Arenas는 실제 주변 공간에서 플레이하므로 카메라가 필요합니다. 허용한 뒤 다시 시도하세요.', camP: 'Claude 앱은 페이지에 카메라를 넘겨주지 않습니다. Chrome이나 Safari에서 이 페이지를 열고 카메라를 허용한 뒤 플레이하세요.',
   armory: '무기고', store: '상점', career: '커리어', level: '레벨', lv: '레벨 {0}', lp: 'LP', n_lp: '{0} LP', xp: 'XP', top_level: '최고 레벨', to_next: '레벨 {1}까지 {0} XP',
   // Rooms
   mode: '경기 방식', coop: '팀 대 드론', dm: '먼저 10킬', infect: '감염', coop_d: '함께 10개 웨이브에 맞서기', coop_down: '팀이 계속 싸우고 있어요. 곧 복귀합니다.', coop_clear: '웨이브 {0} 클리어', squadW: '팀 승리!', dronesW: '드론 승리', dm_d: '다시 부활', infect_d: '3명 이상', tdm: '팀 데스매치', tdm_d: '킬이 많은 팀이 승리', siege: '공성전', siege_d: '실제 장소에 선 타워를 공격하거나 방어', battle: '전투 선택',
@@ -15,7 +15,7 @@ export default {
   nonet: '친구와 하려면 앱이나 웹 버전이 필요합니다. 미리보기에서는 휴대폰을 연결할 수 없어요. 솔로는 여기서 됩니다.', connecting: '연결 중…', e_timeout: '응답이 없습니다. 인터넷과 코드를 확인하세요.', e_code: '그 코드의 방이 없습니다.', late: '경기가 진행 중입니다. 다음 경기부터 참가합니다.', e_lost: '방과의 연결이 끊겼습니다.', e_cam: '경기에는 카메라가 필요합니다. 허용한 뒤 다시 시도하세요.', e_ai: '이 휴대폰에서 플레이어 인식을 시작하지 못했습니다.',
   team_size: '팀당 인원', no_limit: '제한 없음', kill_goal: '승리 킬 수', auto: '자동', minutes: '분', full: '가득 참', uneven: '인원이 {0} 대 {1}로 다릅니다. 그래도 시작할 수 있어요.', both_full: '두 팀 모두 가득 찼습니다. 자리가 날 때까지 관전합니다.', team_full: '그 팀은 가득 찼습니다. 다른 팀으로 가세요.', watching: '관전 중', move_to: '{0} 팀으로 이동', less: '줄이기', more: '늘리기', red: '레드', teal: '블루',
   // Voice
-  voice: '음성 채팅', mic_off: '마이크 꺼짐', mic_on: '마이크 켜기', ptt: '누르고 말하기', open_mic: '항상 켜기', ch_team: '팀', ch_all: '전체', mute: '음소거', unmute: '음소거 해제', earphones: '마이크에 게임 소리가 들어가지 않게 이어폰을 쓰세요.', mic_denied: '마이크가 차단되었습니다. 휴대폰 설정에서 AR Arena에 허용한 뒤 다시 시도하세요.', mic_none: '이 휴대폰에서 마이크를 찾지 못했습니다.', talk_busy: '말하는 사람이 너무 많습니다. 잠시 후 다시 해 보세요.', mic_preview: '음성 채팅에는 앱이나 웹 버전이 필요합니다.',
+  voice: '음성 채팅', mic_off: '마이크 꺼짐', mic_on: '마이크 켜기', ptt: '누르고 말하기', open_mic: '항상 켜기', ch_team: '팀', ch_all: '전체', mute: '음소거', unmute: '음소거 해제', earphones: '마이크에 게임 소리가 들어가지 않게 이어폰을 쓰세요.', mic_denied: '마이크가 차단되었습니다. 휴대폰 설정에서 AR Arenas에 허용한 뒤 다시 시도하세요.', mic_none: '이 휴대폰에서 마이크를 찾지 못했습니다.', talk_busy: '말하는 사람이 너무 많습니다. 잠시 후 다시 해 보세요.', mic_preview: '음성 채팅에는 앱이나 웹 버전이 필요합니다.',
   // Match
   wave: '웨이브 {0}', boss: '공격 헬기 접근 중. 보호막부터 부수세요', cleared: '체력 +30', over: '게임 오버', runover: '플레이 종료', endrun: '플레이 끝내기', newbest: '최고 점수 경신', score: '점수', waves: '웨이브', acc: '명중률', again: '다시 하기', paused: '일시정지', resume: '계속', dodged: '회피', head: '헤드샷', blocked: '보호됨', multi: '{0|=2:더블 킬|=3:트리플 킬|=4:쿼드 킬|other:연속 킬}',
   loadingAI: '플레이어 인식 불러오는 중…', rangeTip: '친구를 겨눠 인식을 테스트하세요', rangeNo: '조준선에 아무도 없음', torso: '몸통', limb: '팔 또는 다리', go: '시작!', out: '아웃', back_in: '{0}초 후 복귀', watch: '남은 경기를 관전하세요', who: '명중, 그런데 누구죠? 로비에서 플레이어를 스캔하세요',

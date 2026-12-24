@@ -1,4 +1,4 @@
-# AR Arena: AR laser tag
+# AR Arenas: AR laser tag
 
 One game, three outputs: Android app, iPhone app, and a web build that runs in Safari and Chrome.
 
@@ -6,7 +6,7 @@ One game, three outputs: Android app, iPhone app, and a web build that runs in S
 
 1. Create a GitHub repository and push this folder to its `main` branch.
 2. In the repository: Settings > Pages > Source: **GitHub Actions**.
-3. Open Actions > Build AR Arena. When it finishes:
+3. Open Actions > Build AR Arenas. When it finishes:
    - `AR-Arena-android` contains the APK. Install it over the old one (builds before number 11 had other keys and must be removed once).
    - The `web` job shows a link. Open it on any phone, allow camera and motion, and play, matches included.
    - The Android test builds share one public test key (`android/app/test.keystore`) and count upwards, so a new one installs over the old one and progress stays. Never sign a store release with that key.

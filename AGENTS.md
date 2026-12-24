@@ -1,4 +1,4 @@
-# AR Arena: working notes
+# AR Arenas: working notes
 AR shooter for Android, iPhone (Capacitor) and web. Plain ES modules in `www/js`, no bundler, no framework; everything ships inside the app. Code style: dense, small modules, short comments that explain why. No em dashes in text.
 - `economy.js` is the single source of truth for prices, levels and rewards, shared by game and server. Don't duplicate its numbers.
 - `account.js` header is the contract between game and backend.

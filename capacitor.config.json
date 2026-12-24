@@ -1,1 +1,1 @@
-{"appId":"com.ararena.game","appName":"AR Arena","webDir":"www","backgroundColor":"#121415","android":{"allowMixedContent":false},"ios":{"contentInset":"never"},"plugins":{"NativePurchases":{"autoFinishTransactions":false},"App":{"disableBackButtonHandler":true}}}
+{"appId":"com.ararena.game","appName":"AR Arenas","webDir":"www","backgroundColor":"#121415","android":{"allowMixedContent":false},"ios":{"contentInset":"never"},"plugins":{"NativePurchases":{"autoFinishTransactions":false},"App":{"disableBackButtonHandler":true}}}

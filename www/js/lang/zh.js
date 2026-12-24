@@ -1,12 +1,12 @@
 export default {
   // General
-  name: 'AR Arena', done: '完成', back: '返回', menu: '菜单', cancel: '取消', close: '关闭', retry: '重试', loading: '加载中…', comma: '，', settings: '设置', language: '语言', music: '音乐', sound: '声音', on: '开', off: '关', tips_again: '重新显示提示', tips_reset: '提示会再次出现', got_it: '知道了',
+  name: 'AR Arenas', done: '完成', back: '返回', menu: '菜单', cancel: '取消', close: '关闭', retry: '重试', loading: '加载中…', comma: '，', settings: '设置', language: '语言', music: '音乐', sound: '声音', on: '开', off: '关', tips_again: '重新显示提示', tips_reset: '提示会再次出现', got_it: '知道了',
   // Weapons and gadgets
   rifle: 'Raad', smg: 'Barq', lmg: 'Jabal', shotgun: 'Asad', sniper: 'Saqr', pistol: 'Shihab', rifle_d: '突击步枪', smg_d: '冲锋枪', lmg_d: '机枪', shotgun_d: '霰弹枪', sniper_d: '狙击步枪', pistol_d: '手枪',
   dmg: '伤害', rate: '射速', magz: '弹匣', shield: '护甲', ammo: '补给', flash: '闪光弹', medkit: '强化针', rocket: '火箭弹', shield_d: '保护 3 秒', ammo_d: '5 秒无限弹药', flash_d: '使敌人眩晕', medkit_d: '+40 生命', rocket_d: '范围爆炸', reloading: '换弹中',
   // Home
   solo: '单人', solo_d: '无人机潮与首领', ffa: '自由混战', ffa_d: '各自为战', teams: '团队', teams_d: '红队对蓝队', joinroom: '输入房间码', range: '测试识别', safety: '注意脚下，远离马路和楼梯，切勿瞄准没有参与游戏的人。',
-  camT: '需要使用相机', camB: 'AR Arena 在你身边的真实环境中进行，因此需要相机。请允许使用相机后重试。', camP: 'Claude 应用不会把相机提供给网页。请在 Chrome 或 Safari 中打开此页面，允许使用相机后再玩。',
+  camT: '需要使用相机', camB: 'AR Arenas 在你身边的真实环境中进行，因此需要相机。请允许使用相机后重试。', camP: 'Claude 应用不会把相机提供给网页。请在 Chrome 或 Safari 中打开此页面，允许使用相机后再玩。',
   armory: '军械库', store: '商店', career: '生涯', level: '等级', lv: '{0} 级', lp: '点数', n_lp: '{0} 点数', xp: '经验', top_level: '最高等级', to_next: '距 {1} 级还差 {0} 经验',
   // Rooms
   mode: '比赛类型', coop: '团队对战无人机', dm: '先得 10 分', infect: '感染', coop_d: '一起抵挡10波攻势', coop_down: '队友仍在战斗，你很快就会回来。', coop_clear: '第 {0} 波已清除', squadW: '团队获胜！', dronesW: '无人机获胜', dm_d: '可以重生', infect_d: '至少 3 名玩家', tdm: '团队死斗', tdm_d: '击杀多的一队获胜', siege: '攻防战', siege_d: '进攻或守护一座真实位置上的塔', battle: '选择战斗',
@@ -15,7 +15,7 @@ export default {
   nonet: '和朋友对战需要安装应用或使用网页版：预览页面无法连接手机。单人模式可在这里玩。', connecting: '连接中…', e_timeout: '没有响应。请检查网络和房间码。', e_code: '没有这个房间码的房间。', late: '比赛正在进行，你将加入下一场。', e_lost: '与房间的连接已断开。', e_cam: '比赛需要相机。请允许后重试。', e_ai: '此手机无法启动玩家识别。',
   team_size: '每队人数', no_limit: '不限', kill_goal: '获胜击杀数', auto: '自动', minutes: '分钟', full: '已满', uneven: '两队人数不等：{0} 对 {1}。仍然可以开始。', both_full: '两队都满了。有空位之前你先观战。', team_full: '这一队已满，请加入另一队。', watching: '观战', move_to: '移到{0}', less: '减少', more: '增加', red: '红队', teal: '蓝队',
   // Voice
-  voice: '语音聊天', mic_off: '麦克风关', mic_on: '打开麦克风', ptt: '按住说话', open_mic: '自由麦', ch_team: '队伍', ch_all: '所有人', mute: '静音', unmute: '取消静音', earphones: '请戴上耳机，以免麦克风录到游戏声音。', mic_denied: '麦克风被禁用。请在手机设置中允许 AR Arena 使用后重试。', mic_none: '此手机没有找到麦克风。', talk_busy: '说话的人太多了，请稍后再试。', mic_preview: '语音聊天需要应用或网页版。',
+  voice: '语音聊天', mic_off: '麦克风关', mic_on: '打开麦克风', ptt: '按住说话', open_mic: '自由麦', ch_team: '队伍', ch_all: '所有人', mute: '静音', unmute: '取消静音', earphones: '请戴上耳机，以免麦克风录到游戏声音。', mic_denied: '麦克风被禁用。请在手机设置中允许 AR Arenas 使用后重试。', mic_none: '此手机没有找到麦克风。', talk_busy: '说话的人太多了，请稍后再试。', mic_preview: '语音聊天需要应用或网页版。',
   // Match
   wave: '第 {0} 波', boss: '武装直升机来袭，先打碎护盾', cleared: '+30 生命', over: '游戏结束', runover: '本局结束', endrun: '结束本局', newbest: '新纪录', score: '得分', waves: '波数', acc: '命中率', again: '再来一局', paused: '已暂停', resume: '继续', dodged: '闪避', head: '爆头', blocked: '护盾挡下', multi: '{0|=2:双杀|=3:三杀|=4:四杀|other:连续击杀}',
   loadingAI: '正在加载玩家识别…', rangeTip: '瞄准一位朋友来测试识别', rangeNo: '准星内没有人', torso: '身体', limb: '手臂或腿', go: '开始！', out: '你已出局', back_in: '{0} 秒后返回', watch: '观看剩余比赛', who: '打中了，但是谁？请在房间里扫描玩家',

@@ -29,7 +29,7 @@ function frame() {
   if (!stream) return; const now = performance.now(); if (now - last < 1000 / FPS - 4) return; last = now; const W = cv.width, H = cv.height, v = S.video, vw = v.videoWidth, vh = v.videoHeight, z = zoomed; if (frames % 6 === 0) { zoomed = S.zoom?.() || 1; said = said; }
   const cover = (src, w, h, k) => { const s = Math.max(W / w, H / h) * k; x.drawImage(src, (W - w * s) / 2, (H - h * s) / 2, w * s, h * s); };                     // the same cut as on the screen
   if (vw) cover(v, vw, vh, z); else { x.fillStyle = '#121415'; x.fillRect(0, 0, W, H); } if (S.layer.width) cover(S.layer, S.layer.width, S.layer.height, 1);
-  const u = Math.min(W, H) / 480; x.fillStyle = 'rgba(12,14,15,.55)'; x.fillRect(0, H - 34 * u, W, 34 * u); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.font = `700 ${15 * u}px Changa, sans-serif`; x.textAlign = 'right'; x.fillText('AR ARENA', W - 12 * u, H - 16 * u); x.textAlign = 'left'; x.font = `500 ${15 * u}px Changa, sans-serif`; x.fillText(said, 12 * u, H - 16 * u, W - 120 * u);
+  const u = Math.min(W, H) / 480; x.fillStyle = 'rgba(12,14,15,.55)'; x.fillRect(0, H - 34 * u, W, 34 * u); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.font = `700 ${15 * u}px Changa, sans-serif`; x.textAlign = 'right'; x.fillText('AR ARENAS', W - 12 * u, H - 16 * u); x.textAlign = 'left'; x.font = `500 ${15 * u}px Changa, sans-serif`; x.fillText(said, 12 * u, H - 16 * u, W - 120 * u);
   // Drawing must stay cheap, otherwise the game stutters for the sake of a film nobody may want.
   cost = cost * .95 + (performance.now() - now) * .05; if (++frames > 90 && cost > S.slow) halt('slow');
 }
