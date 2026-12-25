@@ -46,6 +46,8 @@ Without our server, your progress stays on your phone. With it, we store:
 | If you sign in with Google or Apple: a coded number for that account. For Apple also an encrypted key that lets us end the link. | To give you the account back. We do not receive your contacts and do not store your name or e-mail. | Until you sign out or delete the account |
 | Purchases: product, order number, receipt code, date | To deliver, refund and prevent misuse. Google and Apple handle the payment. We never see card details. | Until you delete the account. A fingerprint of the receipt stays, without any link to you, so that it cannot be used twice. |
 
+When something in the game breaks, it sends our server a short report: the error message, the place in the code, the version of the game, and the kind of phone and browser engine. It holds no name, account number, picture, sound or location, and is deleted 60 days after the error was last seen.
+
 Your internet address is used for a moment to limit abuse and is not stored by the game server. [Say what your hosting company keeps.] Backups are deleted after [30] days.
 
 ## What other players see

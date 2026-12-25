@@ -40,6 +40,7 @@ Collects data: yes. Encrypted on the way: yes. Users can ask for deletion: yes. 
 | Personal info: user IDs (account number, username) | yes | App functionality, account management | yes |
 | App activity: other actions (match results, progress) | yes | App functionality, fraud prevention | yes |
 | App activity: other user-generated content (player and clan names) | yes | App functionality | optional |
+| App info and performance: crash logs, diagnostics | yes | Analytics (finding and repairing faults), kept 60 days, not tied to a person | yes |
 | Financial info: purchase history | only once something is sold | App functionality, fraud prevention | optional |
 
 Not collected, in Google's sense of the word: camera pictures (never leave the phone); voice, clothes colours and location (go encrypted from phone to phone, and nobody in between can read them).

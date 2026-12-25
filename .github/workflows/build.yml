@@ -26,6 +26,7 @@ jobs:
           export PLAY_KEY_FILE=$RUNNER_TEMP/upload.p12
           if [ -n "$PLAY_KEY" ]; then echo "$PLAY_KEY" | base64 -d > $PLAY_KEY_FILE; echo real=1 >> $GITHUB_OUTPUT
           else bash tools/upload-key.sh $RUNNER_TEMP/try > /dev/null; PLAY_KEY_FILE=$RUNNER_TEMP/try/upload.p12; export PLAY_KEY_PASSWORD=$(cat $RUNNER_TEMP/try/password.txt); echo "No PLAY_KEY secret yet: this is only a trial"; fi
+          sed -i "s/CHANNEL = 'apk'/CHANNEL = 'play'/" android/app/src/main/assets/public/js/config.js; grep -q "CHANNEL = 'play'" android/app/src/main/assets/public/js/config.js
           (cd android && bash ./gradlew bundleRelease --no-daemon); rm -f $RUNNER_TEMP/upload.p12
           mv android/app/build/outputs/bundle/release/app-release.aab AR-Arenas-google-play.aab; jarsigner -verify AR-Arenas-google-play.aab | grep "jar verified"; ls -l AR-Arenas-google-play.aab
       - if: steps.play.outputs.real
@@ -44,12 +45,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: AR-Arena-ios-unsigned, path: AR-Arena-unsigned.ipa }
   web:
-    needs: test
+    needs: [test, android]
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - run: mkdir _site && cp -R site/. _site/ && cp -R www _site/play      # the website, with the browser version of the game under /play/
+      - uses: actions/download-artifact@v4      # and the Android version, for people without Google Play and for the update message
+        with: { name: AR-Arena-android, path: _site/get }
+      - run: mv _site/get/AR-Arena.apk _site/get/AR-Arenas.apk
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
       - id: d

@@ -8,10 +8,10 @@ const BONES = [[5, 11, .13, .12], [6, 12, .13, .12], [5, 6, .115, .115], [11, 12
 // Alive is a border and nothing else; out is a body filled with colour. Team battles use the person's own team colour, free for all white and violet.
 const TEAMS = ['#ff3b2f', '#2f8bff'], colour = d => TEAMS[d.team] || (d.out ? '#c22bff' : '#ffffff');
 const VERT = 'varying vec2 vP; uniform vec4 uBox; uniform vec2 uRes; uniform float uZ; void main() { vP = mix( uBox.xy, uBox.zw, uv ); gl_Position = vec4( vP.x / uRes.x * 2. - 1., 1. - vP.y / uRes.y * 2., uZ, 1. ); }';
-const SDF = `varying vec2 vP; uniform vec4 uA[${N}]; uniform vec2 uR[${N}]; uniform float uK, uVis;
+const SDF = `varying vec2 vP; uniform vec4 uA[${N}]; uniform vec2 uR[${N}]; uniform float uK;
 float shape() { float d = 1e5; for ( int i = 0; i < ${N}; i ++ ) { vec2 r = uR[ i ]; if ( r.x <= 0. ) continue; vec2 pa = vP - uA[ i ].xy, ba = uA[ i ].zw - uA[ i ].xy; float h = clamp( dot( pa, ba ) / max( dot( ba, ba ), 1e-3 ), 0., 1. ), q = length( pa - ba * h ) - mix( r.x, r.y, h ), m = max( uK - abs( d - q ), 0. ) / uK; d = min( d, q ) - m * m * uK * .25; } return d; }`;
 /* The shape is smooth, so it is worked out on a small map and only looked up at full size: a person who fills the screen costs one look-up per pixel instead of sixteen capsules. */
-const MW = 144, MH = 208, LOOK = 'varying vec2 vP; uniform vec4 uBox; uniform sampler2D uMap; float body() { return texture2D( uMap, ( vP - uBox.xy ) / ( uBox.zw - uBox.xy ) ).r; }\n';
+const MW = 144, MH = 208, LOOK = 'varying vec2 vP; uniform vec4 uBox; uniform sampler2D uMap; uniform float uVis; float body() { return texture2D( uMap, ( vP - uBox.xy ) / ( uBox.zw - uBox.xy ) ).r; }\n';
 const FRAG = LOOK + `uniform float uT, uLine, uOut, uBig, uGlow, uTop, uH; uniform vec3 uCol;
 void main() {
   float d = body(), y = ( vP.y - uTop ) / uH, beat = .5 + .5 * sin( uT * 5.2 ), w = uLine * ( 1. + uOut * beat * .35 ), edge = abs( d - w * .55 ), line = 1. - smoothstep( w * .5, w * .5 + 1.2, edge ), dark = ( 1. - smoothstep( w * .5 + .6, w * .5 + 1. + 2.2 * uBig, edge ) ) * mix( step( 0., d ), 1., uBig ) * .7;

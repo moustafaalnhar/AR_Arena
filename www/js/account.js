@@ -57,7 +57,7 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
   let st = read(ACC); if (!(st && typeof st.id === 'string' && typeof st.secret === 'string' && st.base)) st = null; else { st.base = heal(st.base); st.queue = Array.isArray(st.queue) ? st.queue : []; st.eq ||= {}; }
   let up = false, fresh = false, locked = false, crowded = false; const answers = new WeakMap(), ops = {};
   const keep = () => write(ACC, st), show = () => {
-    if (st) { let q = st.base; for (const e of st.queue) q = E.applyMatch(q, e.result, e.at).profile; for (const e of Object.values(st.eq)) { const r = E.equip(q, e.slot, e.id, e.weapon); if (r.ok) q = r.profile; } p = q; } onChange(p);
+    if (st) { let q = st.base; for (const e of st.queue) q = E.applyMatch(q, e.result, e.at).profile; for (const e of Object.values(st.eq)) { const r = E.equip(q, e.slot, e.id, e.weapon); if (r.ok) q = r.profile; } p = q; } p = E.settle(p, Date.now()); onChange(p);
   };
   // Answers can overtake each other, so an older version is ignored unless we are sure.
   const take = (b, sure) => { if (!b?.profile || (b.version < st.version && !sure)) return; st.base = E.sanitize(b.profile); st.version = b.version; st.debt = b.debt || 0; if (b.stores) st.stores = b.stores; know(b); };

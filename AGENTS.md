@@ -4,5 +4,7 @@ AR shooter for Android, iPhone (Capacitor) and web. Plain ES modules in `www/js`
 - `account.js` header is the contract between game and backend.
 - Art is original. Never copy Call of Duty (or any brand's) weapons, names, logos, camos or characters. Weapon names: Raad, Barq, Jabal, Asad, Saqr, Shihab.
 - The live camera is always the scene. Never add an artificial background world.
+- With every release raise `APP` in `www/js/config.js` by one. Raise `OLDEST` too when older copies can no longer play with this one: they are then asked to update.
+- `test/outline.py` draws players' borders on the real graphics path. Run it after any change to `www/lib/body.js`.
 - `npm test` must pass. `test/shots.py` and `test/match.py` drive the real game in Chrome with fake cameras (/tmp/camL.mjpeg, /tmp/camP.mjpeg, camA/B/C).
 - Text lives in `i18n.js` in English and Arabic (RTL). Every new string needs both.

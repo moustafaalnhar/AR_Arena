@@ -42,6 +42,7 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tl
     'POST /v1/social/name': soc(S.name, (id, b) => G.setName(id, b.name)), 'POST /v1/social/friends': soc(S.none, id => G.friends(id)), 'POST /v1/social/add': soc(S.code, guess((id, b) => G.addFriend(id, b.code))), 'POST /v1/social/answer': soc(S.answer, (id, b) => G.answer(id, b.id, b.yes)),
     'POST /v1/social/unfriend': soc(S.id, (id, b) => G.removeFriend(id, b.id)), 'POST /v1/social/block': soc(S.id, (id, b) => G.block(id, b.id)), 'POST /v1/social/report': soc(S.id, (id, b) => G.report(id, b.id)), 'POST /v1/social/board': soc(S.board, (id, b) => G.board(id, b.kind, b.scope, b.page)),
     'POST /v1/clan': soc(S.none, id => G.clan(id)), 'POST /v1/clan/create': soc(S.clan, (id, b) => G.createClan(id, b.name, b.tag)), 'POST /v1/clan/join': soc(S.code, guess((id, b) => G.joinClan(id, b.code))), 'POST /v1/clan/leave': soc(S.none, id => G.leaveClan(id)), 'POST /v1/clan/kick': soc(S.id, (id, b) => G.kick(id, b.id)),
+    'GET /v1/app': () => game.app(), 'POST /v1/oops': async c => { slow('oops:' + c.ip, 30, 60 * MIN); return game.oops(S.oops(await c.json(8192))); },
     'GET /healthz': () => { db.get('SELECT 1'); return { ok: true }; },
     'POST /v1/accounts': async c => { slow('new:' + c.ip, L.create, 60 * MIN); c.status = 201; return { ok: true, ...game.create(S.create(await c.json(65536))) }; },
     'GET /v1/profile': user(id => ({ ok: true, ...game.profile(id) })),

@@ -119,6 +119,7 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 CONF
+printf '#!/bin/sh\nexec %s/bin/node %s/server/errors.mjs %s/ararena.db\n' "$NODE" "$APP" "$DATA" > /usr/local/bin/ararena-errors; chmod 755 /usr/local/bin/ararena-errors
 systemctl daemon-reload; systemctl enable -q ararena ararena-backup.timer; systemctl restart ararena; systemctl start ararena-backup.timer
 [ -z "$SHARED" ] || { systemctl enable -q ararena-cert.timer; systemctl start ararena-cert.timer; }
 LOCAL=(http://127.0.0.1:8787/healthz); [ -z "$SHARED" ] || LOCAL=(--resolve "$HOST:$PORT:127.0.0.1" "$URL/healthz")

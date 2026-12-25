@@ -11,4 +11,7 @@ export const PERKS = {
 export function deal(have, mate, rnd = Math.random) { const l = Object.keys(PERKS).filter(k => (have[k] || 0) < PERKS[k].max && (k !== 'bond' || mate)); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l.slice(0, 3); }
 /** Weapon numbers with the boosts of this run on top */
 export const boosted = (s, h) => ({ ...s, dmg: s.dmg * (1 + .2 * (h.dmg || 0)), cd: s.cd / (1 + .12 * (h.rate || 0)), mag: Math.round(s.mag * (1 + .35 * (h.mag || 0))), reload: Math.round(s.reload * .8 ** (h.quick || 0)) });
+/* The pace of a Solo run. It begins calmly, one drone after the other, and every wave closes the gap and raises the pressure.
+   gap: ms between two drones. field: how many at once. size: the budget of the wave. dmg and hp: how hard they hit and how much they take. heal: health back after a wave. */
+export const pace = n => ({ gap: Math.max(300, Math.round(2800 * .84 ** (n - 1))), field: Math.min(10, 2.5 + n * .55), size: Math.min(60, 9 + n * 3), dmg: Math.min(1.7, .42 + n * .09), hp: 1 + Math.max(0, n - 4) * .06, heal: Math.max(10, 40 - n * 3) });
 export const LEVELS = { easy: { dmg: .55, hp: .8, heat: .8, score: .8 }, normal: { dmg: 1, hp: 1, heat: 1, score: 1 }, hard: { dmg: 1.45, hp: 1.25, heat: 1.3, score: 1.3 } }, HELP = { off: .3, normal: 1, strong: 2 };

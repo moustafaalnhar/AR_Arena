@@ -12,7 +12,7 @@ export const SKINS = {
   digital: { rarity: 'rare',      lp: 500,  level: 3 }, carbon: { rarity: 'rare', lp: 600, level: 4 }, tiger: { rarity: 'rare', lp: 700, level: 5 }, crimson: { rarity: 'rare', lp: 700, level: 6 },
   mosaic:  { rarity: 'epic',      lp: 1400, level: 8 }, babil: { rarity: 'epic', lp: 1600, level: 10 }, damascus: { rarity: 'epic', lp: 1600, level: 12 },
   // Season skins have no price: they are only earned on the season track.
-  dunes: { rarity: 'rare', season: 1 }, monsoon: { rarity: 'epic', season: 1 }, ember: { rarity: 'legendary', season: 1 }, glacier: { rarity: 'rare', season: 2 }, nightfall: { rarity: 'epic', season: 2 }, sunstone: { rarity: 'legendary', season: 2 },
+  dunes: { rarity: 'rare', season: 1 }, monsoon: { rarity: 'epic', season: 1 }, ember: { rarity: 'legendary', season: 1 }, lapis: { rarity: 'epic', season: 1, pass: true }, aurora: { rarity: 'legendary', season: 1, pass: true }, jade: { rarity: 'epic', season: 2, pass: true }, comet: { rarity: 'legendary', season: 2, pass: true }, glacier: { rarity: 'rare', season: 2 }, nightfall: { rarity: 'epic', season: 2 }, sunstone: { rarity: 'legendary', season: 2 },
   // Holiday gift: comes free with the first match played between 15 December and 7 January, and is never sold.
   noel: { rarity: 'epic', gift: true },
   candy: { rarity: 'rare', lp: 600, level: 3 }, comic: { rarity: 'rare', lp: 700, level: 4 }, slime: { rarity: 'epic', lp: 1500, level: 7 }, graffiti: { rarity: 'epic', lp: 1500, level: 9 }, monster: { rarity: 'epic', lp: 1700, level: 11 }, ocean: { rarity: 'epic', lp: 1800, level: 13 }, dragon: { rarity: 'legendary', lp: 3200, level: 16 }, holo: { rarity: 'legendary', lp: 3800, level: 20 },
@@ -36,25 +36,34 @@ export const PRODUCTS = {
   bundle_smg:    { type: 'once', give: { weapons: ['smg'], skins: ['arctic'], lp: 1500 }, usd: 3 },
   bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 1000 }, usd: 10 },
   bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 1000 }, usd: 8 },
+  season_pass:   { type: 'consumable', give: { pass: 1 }, usd: 5 },          // for the season that runs when it is bought
   skins_epic:    { type: 'once', give: { skins: ['mosaic', 'babil', 'damascus'] }, usd: 5 },
 };
-export const MAX_LEVEL = 60, DAILY_LP_CAP = 200, DAILY_XP_CAP = 6000;                 // the XP cap also limits the LP that level rewards can pay in a day
+export const MAX_LEVEL = 60, DAILY_LP_CAP = 120, DAILY_XP_CAP = 6000;                 // the XP cap also limits the LP that level rewards can pay in a day
 // Level n needs 250·(n-1)·n XP in total: 500, 1500, 3000, 5000 ...
 export const xpFor = n => 250 * (n - 1) * n;
 export const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xp >= xpFor(n + 1)) n++; return n; };
 export const levelProgress = xp => { const n = levelOf(xp); return n >= MAX_LEVEL ? 1 : (xp - xpFor(n)) / (xpFor(n + 1) - xpFor(n)); };
 // What reaching a level gives. Only the first steps up from the pistol are free; the strong weapons cost LP. Playing pays little on purpose:
-// half an hour a day is roughly 400 LP with missions and levels, so every weapon can be earned, but the good ones take weeks.
-export function levelReward(n) { const r = { lp: n % 5 ? 40 : 120 }; const s = { 3: 'desert', 6: 'urban', 12: 'tiger', 20: 'babil', 30: 'circuit' }[n]; if (s) r.skins = [s]; const w = { 6: 'smg', 14: 'blaster', 25: 'rifle' }[n]; if (w) r.weapons = [w]; return r; }
+// half an hour a day is roughly 200 LP with missions and levels, so every weapon can be earned, but the good ones take weeks.
+export function levelReward(n) { const r = { lp: n % 5 ? 20 : 60 }; const s = { 3: 'desert', 6: 'urban', 12: 'tiger', 20: 'babil', 30: 'circuit' }[n]; if (s) r.skins = [s]; const w = { 6: 'smg', 14: 'blaster', 25: 'rifle' }[n]; if (w) r.weapons = [w]; return r; }
 export const MISSIONS = {                                              // three are active each day, the same for everyone
-  kills30: { stat: 'kills', goal: 30, lp: 25 }, kills80: { stat: 'kills', goal: 80, lp: 45 }, heads10: { stat: 'heads', goal: 10, lp: 30 }, play5: { stat: 'matches', goal: 5, lp: 25 }, waves15: { stat: 'waves', goal: 15, lp: 30 }, boss2: { stat: 'bosses', goal: 2, lp: 40 }, win1: { stat: 'wins', goal: 1, lp: 30 }, medkits: { stat: 'gadgets', goal: 8, lp: 20 },
+  kills30: { stat: 'kills', goal: 30, lp: 12 }, kills80: { stat: 'kills', goal: 80, lp: 22 }, heads10: { stat: 'heads', goal: 10, lp: 15 }, play5: { stat: 'matches', goal: 5, lp: 12 }, waves15: { stat: 'waves', goal: 15, lp: 15 }, boss2: { stat: 'bosses', goal: 2, lp: 20 }, win1: { stat: 'wins', goal: 1, lp: 15 }, medkits: { stat: 'gadgets', goal: 8, lp: 10 },
 };
 // Seasons last eight weeks and roll over by themselves. Season points are the XP earned while the season runs. The track is free.
 export const SEASON_DAYS = 56, SEASON_START = 20808, SEASON_TIERS = 30, TIER_XP = 1500;
 export const seasonOn = day => { const i = Math.max(0, Math.floor((day - SEASON_START) / SEASON_DAYS)); return { n: i + 1, ends: SEASON_START + (i + 1) * SEASON_DAYS, skins: i % 2 ? ['glacier', 'nightfall', 'sunstone'] : ['dunes', 'monsoon', 'ember'] }; };
-export function tierReward(n, tier) { const s = seasonOn(SEASON_START + (n - 1) * SEASON_DAYS).skins, k = { 5: 0, 15: 1, 30: 2 }[tier]; return k === undefined ? { lp: tier % 5 ? 15 : 50 } : { skins: [s[k]], lp: 15 }; }
+export function tierReward(n, tier) { const s = seasonOn(SEASON_START + (n - 1) * SEASON_DAYS).skins, k = { 5: 0, 15: 1, 30: 2 }[tier]; return k === undefined ? { lp: tier % 5 ? 8 : 25 } : { skins: [s[k]], lp: 8 }; }
+// The season pass adds a second row to the same track. Step 0 comes with the purchase; a second pass in one season pays LP instead.
+export const PASS_AGAIN = 3300, passSkins = n => n % 2 ? ['lapis', 'aurora'] : ['jade', 'comet'];
+export const passReward = (n, tier) => tier === 0 ? { skins: [passSkins(n)[0]], lp: 0 } : tier === SEASON_TIERS ? { skins: [passSkins(n)[1]], lp: 200 } : { lp: tier % 5 ? 60 : 200 };
+// One weapon a day may be tried for one match, or for twenty minutes, whichever ends first.
+export const TRIAL_MS = 12e5, trying = (p, now) => p.trial && p.trial.until > now && !p.weapons.includes(p.trial.w) ? p.trial.w : null, canTry = (p, w, now) => own(WEAPON_SHOP, w) && !p.weapons.includes(w) && p.trial?.day !== dayOf(now);
+function handBack(p) { const x = p.trial; if (!x) return p; x.until = 0; if (p.eq.weapon === x.w && !p.weapons.includes(x.w)) p.eq.weapon = p.weapons.includes(x.back) ? x.back : START_WEAPON; return p; }
+/** The profile as it is at this moment: a trial that has run out is over. */
+export const settle = (p, now) => p.trial?.until && p.trial.until <= now ? handBack(clone(p)) : p;
 export const tierOf = xp => Math.min(SEASON_TIERS, Math.floor(xp / TIER_XP));
-export const WEEKLY = { wkills: { stat: 'kills', goal: 200, lp: 80 }, wwins: { stat: 'wins', goal: 5, lp: 80 }, wmatches: { stat: 'matches', goal: 20, lp: 80 }, wwaves: { stat: 'waves', goal: 60, lp: 80 }, wheads: { stat: 'heads', goal: 50, lp: 80 }, wbosses: { stat: 'bosses', goal: 6, lp: 80 } };
+export const WEEKLY = { wkills: { stat: 'kills', goal: 200, lp: 40 }, wwins: { stat: 'wins', goal: 5, lp: 40 }, wmatches: { stat: 'matches', goal: 20, lp: 40 }, wwaves: { stat: 'waves', goal: 60, lp: 40 }, wheads: { stat: 'heads', goal: 50, lp: 40 }, wbosses: { stat: 'bosses', goal: 6, lp: 40 } };
 export const weekOf = day => Math.floor((day + 3) / 7);                  // weeks start on Monday
 export function weeklyOn(week) { const k = Object.keys(WEEKLY), a = week % k.length; return [k[a], k[(a + 2) % k.length], k[(a + 3) % k.length]]; }
 export const dayOf = now => Math.floor(now / 864e5);
@@ -63,7 +72,7 @@ export function missionsOn(day) { const k = Object.keys(MISSIONS), a = day * 7 %
 
 const STATS = ['kills', 'heads', 'wins', 'matches', 'waves', 'bosses', 'gadgets', 'bestWave', 'bestScore'], own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), int = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
 export function newProfile() {
-  return { v: VERSION, xp: 0, lp: 0, weapons: [START_WEAPON], skins: [START_SKIN], medals: [], up: {}, eq: { weapon: START_WEAPON, skins: {}, medal: null }, stats: Object.fromEntries(STATS.map(s => [s, 0])), mate: { lv: 0, role: 'attack', paint: 'snow', paints: ['snow'] }, bought: [], daily: { day: 0, lp: 0, xp: 0, prog: {}, done: [] }, weekly: { week: 0, prog: {}, done: [] }, season: { n: 0, xp: 0 } };
+  return { v: VERSION, xp: 0, lp: 0, weapons: [START_WEAPON], skins: [START_SKIN], medals: [], up: {}, eq: { weapon: START_WEAPON, skins: {}, medal: null }, stats: Object.fromEntries(STATS.map(s => [s, 0])), mate: { lv: 0, role: 'attack', paint: 'snow', paints: ['snow'] }, bought: [], daily: { day: 0, lp: 0, xp: 0, prog: {}, done: [] }, weekly: { week: 0, prog: {}, done: [] }, season: { n: 0, xp: 0 }, trial: null };
 }
 const clone = p => JSON.parse(JSON.stringify(p)), fail = code => ({ ok: false, code });
 function give(p, g) { const got = { lp: 0, weapons: [], skins: [], medals: [] }; if (g.lp) { p.lp += g.lp; got.lp += g.lp; } for (const k of ['weapons', 'skins', 'medals']) for (const x of g[k] || []) if (!p[k].includes(x)) { p[k].push(x); got[k].push(x); } return got; }
@@ -73,15 +82,15 @@ function today(p, now) { const d = dayOf(now); if (p.daily.day !== d) p.daily = 
 /** result: { mode, score, wave, kills, heads, bosses, gadgets, won, seconds }. Never mutates p. Returns { ok, profile, xp, lp, levels:[n], tiers:[n], got, missions:[id] (daily and weekly) } */
 export function applyMatch(prev, result, now) {
   const p = clone(prev), sec = int(result?.seconds, 3600); today(p, now);
-  if (sec < 10) return { ok: true, profile: p, xp: 0, lp: 0, levels: [], tiers: [], got: give(p, {}), missions: [] };
+  if (sec < 10) return { ok: true, profile: p, xp: 0, lp: 0, levels: [], tiers: [], got: give(p, {}), missions: [] }; handBack(p);
   const solo = result.mode === 'solo', squad = result.mode === 'coop', waves = solo || squad, r = { kills: int(result.kills, Math.min(400, sec * 2)), heads: 0, bosses: int(result.bosses, waves ? Math.floor(int(result.wave, 200) / 5) : 0), gadgets: int(result.gadgets, Math.ceil(sec / 8)), waves: waves ? int(result.wave, Math.ceil(sec / 4)) : 0, wins: !solo && result.won === true ? 1 : 0, matches: 1 };
   r.heads = int(result.heads, r.kills); const score = waves ? int(result.score, r.kills * 700 + r.bosses * 4000 + sec * 40) : 0;
   for (const k of ['kills', 'heads', 'wins', 'matches', 'waves', 'bosses', 'gadgets']) p.stats[k] += r[k]; if (solo) { p.stats.bestWave = Math.max(p.stats.bestWave, r.waves); p.stats.bestScore = Math.max(p.stats.bestScore, score); }
-  const xp = Math.min(DAILY_XP_CAP - p.daily.xp, Math.round(waves ? score / 24 + r.waves * 8 + (r.wins ? 110 : 0) : r.kills * 22 + r.heads * 8 + (r.wins ? 110 : 40))), want = Math.round(waves ? r.waves * 2 + r.kills * .2 + r.bosses * 6 + (r.wins ? 15 : 0) : r.kills * 2 + (r.wins ? 15 : 5)), lp = Math.min(want, Math.max(0, DAILY_LP_CAP - p.daily.lp));
+  const xp = Math.min(DAILY_XP_CAP - p.daily.xp, Math.round(waves ? score / 24 + r.waves * 8 + (r.wins ? 110 : 0) : r.kills * 22 + r.heads * 8 + (r.wins ? 110 : 40))), want = Math.round(waves ? r.waves + r.kills * .1 + r.bosses * 3 + (r.wins ? 8 : 0) : r.kills + (r.wins ? 8 : 3)), lp = Math.min(want, Math.max(0, DAILY_LP_CAP - p.daily.lp));
   const l0 = levelOf(p.xp), got = give(p, {}), missions = []; p.xp += xp; p.daily.xp += xp; p.lp += lp; p.daily.lp += lp;
   for (const id of missionsOn(p.daily.day)) { const m = MISSIONS[id]; p.daily.prog[id] = Math.min(m.goal, (p.daily.prog[id] || 0) + r[m.stat]); if (p.daily.prog[id] >= m.goal && !p.daily.done.includes(id)) { p.daily.done.push(id); missions.push(id); add(got, give(p, { lp: m.lp })); } }
   for (const id of weeklyOn(p.weekly.week)) { const m = WEEKLY[id]; p.weekly.prog[id] = Math.min(m.goal, (p.weekly.prog[id] || 0) + r[m.stat]); if (p.weekly.prog[id] >= m.goal && !p.weekly.done.includes(id)) { p.weekly.done.push(id); missions.push(id); add(got, give(p, { lp: m.lp })); } }
-  const t0 = tierOf(p.season.xp), tiers = []; p.season.xp += xp; for (let t = t0 + 1; t <= tierOf(p.season.xp); t++) { tiers.push(t); add(got, give(p, tierReward(p.season.n, t))); }
+  const t0 = tierOf(p.season.xp), tiers = []; p.season.xp += xp; for (let t = t0 + 1; t <= tierOf(p.season.xp); t++) { tiers.push(t); add(got, give(p, tierReward(p.season.n, t))); if (p.season.pass) add(got, give(p, passReward(p.season.n, t))); }
   const levels = []; for (let n = l0 + 1; n <= levelOf(p.xp); n++) { levels.push(n); add(got, give(p, levelReward(n))); }
   if (!p.mate.lv && levelOf(p.xp) >= MATE.from) { p.mate.lv = 1; got.mate = true; }
   if (holidayOn(p.daily.day)) add(got, give(p, { skins: ['noel'] }));
@@ -95,18 +104,19 @@ export function priceOf(p, kind, id) {
   if (kind === 'paint') return !own(MATE.paint, id) ? fail('unknown') : p.mate.paints.includes(id) ? fail('owned') : !p.mate.lv ? fail('locked') : { ok: true, ...MATE.paint[id] };
   const K = { weapon: [WEAPON_SHOP, 'weapons'], skin: [SKINS, 'skins'], medal: [MEDALS, 'medals'] }, [T, list] = own(K, kind) ? K[kind] : []; if (!T || !own(T, id)) return fail('unknown'); if (p[list].includes(id)) return fail('owned'); return T[id].lp === undefined ? fail('locked') : { ok: true, lp: T[id].lp, level: T[id].level };
 }
-export function buy(prev, kind, id) {
+export function buy(prev, kind, id, now = Date.now()) {
+  if (kind === 'trial') { if (!own(WEAPON_SHOP, id)) return fail('unknown'); if (prev.weapons.includes(id)) return fail('owned'); if (!canTry(prev, id, now)) return fail('max'); const p = clone(prev); p.trial = { day: dayOf(now), w: id, until: now + TRIAL_MS, back: p.eq.weapon }; p.eq.weapon = id; return { ok: true, profile: p }; }
   const c = priceOf(prev, kind, id); if (!c.ok) return c; if (levelOf(prev.xp) < c.level) return fail('level'); if (prev.lp < c.lp) return fail('poor'); const p = clone(prev); p.lp -= c.lp;
   if (kind === 'upgrade') { const [w, u] = id.split('.'); (p.up[w] ||= {})[u] = (p.up[w][u] || 0) + 1; } else if (kind === 'mate') p.mate.lv++; else if (kind === 'paint') p.mate.paints.push(id); else p[{ weapon: 'weapons', skin: 'skins', medal: 'medals' }[kind]].push(id); return { ok: true, profile: p };
 }
 /** slot: 'role' and 'paint' (companion), 'weapon' (id), 'skin' (id, weapon), 'medal' (id or null) */
-export function equip(prev, slot, id, weapon) {
-  const p = clone(prev); if (slot === 'weapon' && MAINS.includes(id) && p.weapons.includes(id)) p.eq.weapon = id; else if (slot === 'skin' && p.skins.includes(id) && p.weapons.includes(weapon)) p.eq.skins[weapon] = id; else if (slot === 'medal' && (id === null || p.medals.includes(id))) p.eq.medal = id; else if (slot === 'role' && MATE.roles.includes(id)) p.mate.role = id; else if (slot === 'paint' && p.mate.paints.includes(id)) p.mate.paint = id; else return fail('locked'); return { ok: true, profile: p };
+export function equip(prev, slot, id, weapon, now = Date.now()) {
+  const p = clone(prev); if (slot === 'weapon' && MAINS.includes(id) && (p.weapons.includes(id) || trying(p, now) === id)) p.eq.weapon = id; else if (slot === 'skin' && p.skins.includes(id) && p.weapons.includes(weapon)) p.eq.skins[weapon] = id; else if (slot === 'medal' && (id === null || p.medals.includes(id))) p.eq.medal = id; else if (slot === 'role' && MATE.roles.includes(id)) p.mate.role = id; else if (slot === 'paint' && p.mate.paints.includes(id)) p.mate.paint = id; else return fail('locked'); return { ok: true, profile: p };
 }
 /** Only call after the store has confirmed the payment. txn makes it safe to call twice. */
-export function grantProduct(prev, product, txn) {
+export function grantProduct(prev, product, txn, now = Date.now()) {
   if (!own(PRODUCTS, product) || typeof txn !== 'string' || !txn) return fail('unknown'); if (prev.bought.some(b => b.txn === txn)) return { ok: true, profile: prev, got: give(clone(prev), {}), repeat: true };
-  const p = clone(prev), got = give(p, PRODUCTS[product].give); p.bought.push({ id: product, txn }); return { ok: true, profile: p, got };
+  const p = clone(prev), got = give(p, PRODUCTS[product].give); if (PRODUCTS[product].give.pass) { today(p, now); if (p.season.pass) add(got, give(p, { lp: PASS_AGAIN })); else { p.season.pass = true; got.pass = p.season.n; for (let t = 0; t <= tierOf(p.season.xp); t++) add(got, give(p, passReward(p.season.n, t))); } } p.bought.push({ id: product, txn }); return { ok: true, profile: p, got };
 }
 export const skinOf = (p, w) => p.eq.skins[w] || START_SKIN;
 /** Weapon numbers after upgrades. steady scales spread and recoil. */
@@ -120,5 +130,6 @@ export function sanitize(x) {
   const m = x.mate || {}; p.mate.lv = Math.max(int(m.lv, MATE.max), levelOf(p.xp) >= MATE.from ? 1 : 0); if (MATE.roles.includes(m.role)) p.mate.role = m.role; if (Array.isArray(m.paints)) for (const k of m.paints) if (own(MATE.paint, k) && !p.mate.paints.includes(k)) p.mate.paints.push(k); if (p.mate.paints.includes(m.paint)) p.mate.paint = m.paint;
   if (x.daily && Number.isInteger(x.daily.day) && x.daily.day >= 0) { p.daily = { day: x.daily.day, lp: int(x.daily.lp, DAILY_LP_CAP), xp: int(x.daily.xp, DAILY_XP_CAP), prog: {}, done: [] }; for (const m of missionsOn(x.daily.day)) { if (own(x.daily.prog || {}, m)) p.daily.prog[m] = int(x.daily.prog[m], MISSIONS[m].goal); if (x.daily.done?.includes?.(m)) p.daily.done.push(m); } }
   if (Number.isInteger(x.weekly?.week) && x.weekly.week >= 0) { p.weekly.week = x.weekly.week; for (const m of weeklyOn(x.weekly.week)) { if (own(x.weekly.prog || {}, m)) p.weekly.prog[m] = int(x.weekly.prog[m], WEEKLY[m].goal); if (x.weekly.done?.includes?.(m)) p.weekly.done.push(m); } }
-  if (Number.isInteger(x.season?.n) && x.season.n > 0) p.season = { n: x.season.n, xp: int(x.season.xp, 1e8) }; return p;
+  if (Number.isInteger(x.season?.n) && x.season.n > 0) p.season = { n: x.season.n, xp: int(x.season.xp, 1e8), ...(x.season.pass === true && { pass: true }) };
+  const y = x.trial; if (y && own(WEAPON_SHOP, y.w) && own(WEAPON_SHOP, y.back) && Number.isInteger(y.day) && Number.isFinite(y.until)) { p.trial = { day: y.day, w: y.w, until: y.until, back: y.back }; if (y.until > 0 && x.eq?.weapon === y.w) p.eq.weapon = y.w; } return p;
 }

@@ -1,7 +1,7 @@
 // Accounts, matches, buying and purchases. The rules and prices come from the same economy.js the game ships with.
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import * as E from '../www/js/economy.js';
-import { MODES } from '../www/js/rules.js';
+import { MODES } from '../www/js/rules.js'; import { APP, OLDEST } from '../www/js/config.js';
 import { Refused } from './jws.mjs';
 import { googleKey } from './google.mjs';
 import { trusted } from '../www/js/import.js';
@@ -25,8 +25,9 @@ export const SHAPES = {
   create: o => shape(o, { profile: opt(v => v === null || (typeof v === 'object' && !Array.isArray(v))) }),
   start: o => shape(o, {}),
   finish: o => { const r = shape(o, { ticket: text(300), result: v => !!v }); r.result = shape(r.result, RESULT); return r; },
-  buy: o => shape(o, { kind: oneOf('weapon', 'skin', 'medal', 'upgrade', 'mate', 'paint'), id: name, op: opt(v => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v)) }),
+  buy: o => shape(o, { kind: oneOf('weapon', 'skin', 'medal', 'upgrade', 'mate', 'paint', 'trial'), id: name, op: opt(v => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v)) }),
   equip: o => shape(o, { slot: oneOf('weapon', 'skin', 'medal', 'role', 'paint'), id: v => v === null || name(v), weapon: opt(name) }),
+  oops: o => shape(o, { app: v => Number.isInteger(v) && v >= 0 && v < 1e6, place: v => typeof v === 'string' && /^[a-z]{1,12}$/.test(v), text: text(300), stack: v => typeof v === 'string' && v.length <= 1500, phone: v => typeof v === 'string' && v.length <= 200 }),
   none: o => shape(o, {}), proof: o => shape(o, { room: v => typeof v === 'string' && /^[A-Z2-9]{4,8}$/.test(v) }), vouch: o => shape(o, { room: v => typeof v === 'string' && /^[A-Z2-9]{4,8}$/.test(v), proof: text(64) }),
   register: o => shape(o, { user: text(80), pass: text(400) }), login: o => shape(o, { user: text(80), pass: text(400), keep: opt(oneOf('here', 'there')) }), password: o => shape(o, { old: opt(text(400)), code: opt(text(60)), pass: text(400) }),
   code: o => shape(o, { code: text(60), keep: opt(oneOf('here', 'there')) }),
@@ -42,7 +43,7 @@ const bring = (profile, t, early) => { try { return trusted(profile, t, early); 
 export function createGame({ db, secret, apple = null, google = null, signIn = null, early = false, origins = [], now = Date.now, log = () => { } }) {
   if (typeof secret !== 'string' || secret.length < 32) throw Error('the ticket secret must have at least 32 characters');
   const proofs = new Map(), stores = { apple: !!apple, google: !!google }, social = createSocial({ db, now, log });
-  const load = id => { const a = db.get('SELECT id, profile, version, debt, clock FROM accounts WHERE id = ?', id); if (!a) throw new Refused('auth'); return { ...a, profile: E.sanitize(JSON.parse(a.profile)) }; };
+  const load = id => { const a = db.get('SELECT id, profile, version, debt, clock FROM accounts WHERE id = ?', id); if (!a) throw new Refused('auth'); return { ...a, profile: E.settle(E.sanitize(JSON.parse(a.profile)), now()) }; };
   const view = a => ({ profile: a.profile, version: a.version, debt: a.debt, stores });
   const entry = (a, delta, balance, debt, kind, ref) => db.run('INSERT INTO ledger (account, at, delta, balance, debt, kind, ref, version) VALUES (?,?,?,?,?,?,?,?)', a.id, now(), delta, balance, debt, kind, ref, a.version + 1);
   // The only way a profile changes. Runs inside a transaction, writes the ledger, and fails if someone else changed the row first.
@@ -72,7 +73,7 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
       if (t.consumed) throw new Refused('claimed', 'already used');                             // used up, yet unknown to us: never paid out twice
       if (!own(E.PRODUCTS, t.product)) throw new Refused('invalid', 'product');
       let p = a.profile; const got = { lp: 0, weapons: [], skins: [], medals: [] };
-      for (let i = 0, n = units(t.product, t.quantity); i < n; i++) { const r = E.grantProduct(p, t.product, `${t.key}#${i}`); if (!r.ok || r.repeat) throw new Refused('invalid', 'grant'); p = r.profile; got.lp += r.got.lp; for (const k of LISTS) got[k].push(...r.got[k]); }
+      for (let i = 0, n = units(t.product, t.quantity); i < n; i++) { const r = E.grantProduct(p, t.product, `${t.key}#${i}`, now()); if (!r.ok || r.repeat) throw new Refused('invalid', 'grant'); p = r.profile; got.lp += r.got.lp; if (r.got.pass) got.pass = r.got.pass; for (const k of LISTS) got[k].push(...r.got[k]); }
       db.run('INSERT INTO purchases (key, store, order_id, account, product, quantity, env, token, got, finished, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', t.key, t.store, t.order, a.id, t.product, t.quantity, t.env, t.token ?? null, JSON.stringify(got), t.store === 'apple' ? 1 : 0, now(), now());
       return { ...view(save(a, p, 'purchase', t.key)), got, key: t.key };
     });
@@ -91,7 +92,8 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
       if (!row) { if (portion >= 1) db.run(`INSERT INTO purchases (key, store, env, got, portion, finished, event_at, created, updated) VALUES (?,?,?,'{}',1,1,?,?,?)`, key, store, env, at, t, t); return 'unknown'; }   // refunded before we ever saw it: remembered, so it can never be claimed
       if (at < row.event_at || portion <= row.portion) return 'old';
       if (!row.account) return 'old';
-      const a = load(row.account), p = structuredClone(a.profile), got = JSON.parse(row.got), want = Math.round(got.lp * portion) - row.taken, take = Math.min(p.lp, want);
+      const a = load(row.account), p = structuredClone(a.profile), got = JSON.parse(row.got), live = got.pass && p.season.n === got.pass && p.season.pass; if (live && portion >= 1) { got.lp = 0; for (let i = 0; i <= E.tierOf(p.season.xp); i++) { const g = E.passReward(got.pass, i); got.lp += g.lp; for (const x of g.skins || []) if (!got.skins.includes(x)) got.skins.push(x); } delete p.season.pass; }      // what the pass has paid since
+      const want = Math.round(got.lp * portion) - row.taken, take = Math.min(p.lp, want);
       p.lp -= take;
       if (portion >= 1) {
         p.bought = p.bought.filter(b => !b.txn.startsWith(key + '#'));
@@ -112,7 +114,7 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
       const row = db.get('SELECT * FROM purchases WHERE key = ?', key); if (!row || at < row.event_at || !row.portion) return 'old';
       if (!row.account) { db.run('DELETE FROM purchases WHERE key = ?', key); return 'open'; }
       const a = load(row.account), p = structuredClone(a.profile), got = JSON.parse(row.got), pay = Math.min(a.debt, row.taken);
-      p.lp += row.taken - pay; for (const k of LISTS) for (const x of got[k]) if (!p[k].includes(x)) p[k].push(x);
+      p.lp += row.taken - pay; if (got.pass && got.pass === p.season.n) p.season.pass = true; for (const k of LISTS) for (const x of got[k]) if (!p[k].includes(x)) p[k].push(x);
       if (row.portion >= 1) for (let i = 0; i < units(row.product, row.quantity); i++) p.bought.push({ id: row.product, txn: `${key}#${i}` });
       db.run('UPDATE purchases SET portion = 0, taken = 0, event_at = ?, updated = ? WHERE key = ?', at, now(), key); save(a, p, 'refund_reversed', key, { debt: a.debt - pay }); return 'granted';
     });
@@ -126,6 +128,9 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
 
   return {
     stores, SHAPES, social, keep,
+    app: () => ({ ok: true, latest: APP, oldest: OLDEST }),
+    /* An error in the game on somebody's phone. The same one is counted, not stored again. No account, no address. Read them with server/errors.mjs */
+    oops({ app, place, text, stack, phone }) { const key = sha([app, text, stack.split('\n').slice(0, 3).join()].join('|')).toString('base64url').slice(0, 16), t = now(); if (!db.run('UPDATE oops SET n = n + 1, last = ?, phone = ? WHERE key = ?', t, phone, key).changes && db.get('SELECT count(*) n FROM oops').n < 2000) db.run('INSERT INTO oops (key, app, place, text, stack, phone, first, last) VALUES (?,?,?,?,?,?,?,?)', key, app, place, text, stack, phone, t, t); return { ok: true }; },
     /** Bearer "<id>.<secret>". Only a hash of the secret is stored; it is 32 random bytes, so a plain SHA-256 cannot be guessed back. */
     auth(header) {
       const m = /^Bearer ([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/.exec(header || ''), row = m && db.get('SELECT secret_hash FROM accounts WHERE id = ?', m[1]);
@@ -139,7 +144,7 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
     /* What a player owns, for the phone that hosts a room. A changed app can claim any weapon; this one asks the server. The proof is a random word that works
        for one room and ten minutes, and says nothing about the account to the players who see it. Kept in memory only. */
     proof(id, room) { const t = now(); load(id); for (const [k, v] of proofs) { if (v.until > t && proofs.size < 50000) break; proofs.delete(k); } const w = randomBytes(24).toString('base64url'); proofs.set(w, { id, room, until: t + 600000 }); return { ok: true, proof: w }; },
-    vouch(room, word) { const v = proofs.get(word); if (!v || v.room !== room || v.until <= now()) return { ok: true, valid: false }; let p; try { p = load(v.id).profile; } catch { return { ok: true, valid: false }; } return { ok: true, valid: true, weapons: p.weapons, medals: p.medals }; },
+    vouch(room, word) { const v = proofs.get(word); if (!v || v.room !== room || v.until <= now()) return { ok: true, valid: false }; let p; try { p = load(v.id).profile; } catch { return { ok: true, valid: false }; } return { ok: true, valid: true, weapons: [...p.weapons, E.trying(p, now())].filter(Boolean), medals: p.medals }; },
     start: id => db.tx(() => ({ ticket: ticket(load(id), now()) })),
     finish(id, { ticket: tk, result }) {
       const [tid, start, sig, rest] = tk.split('.');
@@ -159,12 +164,12 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
     buy(id, { kind, id: item, op }) {
       return db.tx(() => {
         const a = load(id), tag = `${op}|${kind}:${item}`; if (op && db.get('SELECT 1 FROM ops WHERE account = ? AND op = ?', id, tag)) return { ok: true, ...view(a), repeat: true };
-        const r = E.buy(a.profile, kind, item); if (!r.ok) return { ok: false, code: r.code, ...view(a) };
+        const r = E.buy(a.profile, kind, item, now()); if (!r.ok) return { ok: false, code: r.code, ...view(a) };
         if (op) db.run('INSERT INTO ops (account, op, at) VALUES (?,?,?)', id, tag, now());
         return { ok: true, ...view(save(a, r.profile, 'buy', `${kind}:${item}`)) };
       });
     },
-    equip: (id, { slot, id: item, weapon }) => db.tx(() => { const a = load(id), r = E.equip(a.profile, slot, item, weapon); return r.ok ? { ok: true, ...view(save(a, r.profile, 'equip')) } : { ok: false, code: r.code, ...view(a) }; }),
+    equip: (id, { slot, id: item, weapon }) => db.tx(() => { const a = load(id), r = E.equip(a.profile, slot, item, weapon, now()); return r.ok ? { ok: true, ...view(save(a, r.profile, 'equip')) } : { ok: false, code: r.code, ...view(a) }; }),
     async purchase(id, body) {
       const side = body.store === 'apple' ? apple : google; if (!side) throw new Refused('unavailable');
       let t; if (body.store === 'apple') t = apple.transaction(body.jws);
@@ -189,7 +194,7 @@ export function createGame({ db, secret, apple = null, google = null, signIn = n
     },
     /** Every few hours: finish what Google still thinks is open, catch refunds whose message never arrived, and drop old rows. */
     async sweep() {
-      const t = now(); db.run('DELETE FROM tickets WHERE issued < ?', t - TICKET_LIFE - 24 * HOUR); db.run('DELETE FROM ops WHERE at < ?', t - 30 * 24 * HOUR); db.run('DELETE FROM notices WHERE at < ?', t - 60 * 24 * HOUR);
+      const t = now(); db.run('DELETE FROM tickets WHERE issued < ?', t - TICKET_LIFE - 24 * HOUR); db.run('DELETE FROM ops WHERE at < ?', t - 30 * 24 * HOUR); db.run('DELETE FROM oops WHERE last < ?', t - 60 * 24 * HOUR); db.run('DELETE FROM notices WHERE at < ?', t - 60 * 24 * HOUR);
       keep.tidy(); if (!google) return;
       for (const r of db.all(`SELECT key FROM purchases WHERE store = 'google' AND finished = 0 AND portion < 1 LIMIT 500`)) await finish(r.key);
       for (const v of await google.voided()) await voidGoogle(v.token, v.partial, v.at || t);

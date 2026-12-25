@@ -46,6 +46,8 @@ const MIGRATIONS = [`
 `, `
   CREATE TABLE logins (account TEXT PRIMARY KEY REFERENCES accounts(id), user TEXT NOT NULL, key TEXT NOT NULL UNIQUE,      -- key: names that look alike share one
     salt BLOB NOT NULL, hash BLOB NOT NULL, created INTEGER NOT NULL, changed INTEGER NOT NULL) STRICT;
+`, `
+  CREATE TABLE oops (key TEXT PRIMARY KEY, app INTEGER NOT NULL, place TEXT NOT NULL, text TEXT NOT NULL, stack TEXT NOT NULL, phone TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, first INTEGER NOT NULL, last INTEGER NOT NULL) STRICT;   -- errors in the game, without any account
 `];
 
 export function openDb(file = ':memory:') {

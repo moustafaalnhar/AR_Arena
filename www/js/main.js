@@ -1,5 +1,5 @@
 import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js';
-import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS, SQUAD } from './rules.js'; import { POWERS, ICONS } from './drones.js'; import { PERKS, LEVELS, HELP, deal, boosted } from './perks.js'; import * as Train from './ui-train.js';
+import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS, SQUAD } from './rules.js'; import { POWERS, ICONS } from './drones.js'; import { PERKS, LEVELS, HELP, deal, boosted, pace } from './perks.js'; import * as Train from './ui-train.js'; import * as Health from './health.js'; Health.listen();
 import * as Sign from './ui-sign.js'; import { U, el, btn, grip, ico, fill, medal, stage, stageTrooper, toast, dismiss, ask } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
 import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Ping from './ui-ping.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, haptics, setVolume, music, unlock, snd, buzz } from './audio.js';
 const $ = id => document.getElementById(id), hooks = window.claude, preview = !!hooks || (window.top !== window && !window.Capacitor);
@@ -18,8 +18,8 @@ const save = () => { try { localStorage.shuaa = JSON.stringify(S); } catch { } }
 
 /* The player's account: what they own, wear and have upgraded. Until it has opened, a new player's profile stands in. */
 let acct = { profile: E.newProfile(), online: false, finishMatch: async () => ({ ok: false, code: 'offline' }), buy: async () => ({ ok: false, code: 'offline' }), equip: async () => ({ ok: false, code: 'offline' }), store: { available: false, reason: 'offline', products: async () => [], purchase: async () => ({ ok: false, code: 'unavailable' }), restore: async () => ({ ok: false, count: 0 }) } };
-const primary = () => acct.profile.eq.weapon, skinOf = k => E.skinOf(acct.profile, k), thumb = k => W.thumb(k, skinOf(k));
-Object.assign(U, { t, W, S, save, redraw: () => draw(), go: s => show(s), awake: on => stayAwake(on || !!G || !!room) }); Object.defineProperty(U, 'acct', { get: () => acct }); setGadIcon(icon);
+const primary = () => E.settle(acct.profile, Date.now()).eq.weapon, skinOf = k => E.skinOf(acct.profile, k), thumb = k => W.thumb(k, skinOf(k));
+Object.assign(U, { t, W, S, save, store: () => openStore(), redraw: () => draw(), go: s => show(s), awake: on => stayAwake(on || !!G || !!room) }); Object.defineProperty(U, 'acct', { get: () => acct }); setGadIcon(icon);
 let due = false, booted = false, begun = false, told = false; const ready = openAccount({ onChange: () => refresh() }).then(a => { acct = a; refresh(); }).catch(e => console.warn('account', e));
 function refresh() { if (due || !booted) return; due = true; queueMicrotask(() => { due = false; if (acct.moved && !told) toast(t('acc_moved'), true); told = !!acct.moved; if (screen !== 'hud') draw(); }); }   // one redraw however many changes arrive together
 
@@ -206,7 +206,7 @@ function tendMate() {
   if (m.role === 'heal' && now > G.tend) { G.tend = now + 5000; if (G.hp < HP) { G.hp = Math.min(HP, G.hp + Math.round((1.5 + m.lv) * k)); W.matePulse(); } } if (m.role === 'shield' && !G.ward && now > G.wardAt) { G.ward = 1; W.matePulse(); }
 }
 function nextWave() {
-  const n = ++G.wave, K = W.KINDS, open = ['scout', 'striker', 'gunner', 'guardian', 'phantom', 'stomper'].filter(k => K[k].from <= G.threat), cap = { guardian: 1 + n / 7, stomper: 1 + n / 8, phantom: 1 + n / 7, striker: 2 + n / 4 }, had = {}; G.queue = []; let left = Math.min(34, 13 + n * 2);                  // wave 1: 15 scouts
+  const n = ++G.wave, K = W.KINDS, open = ['scout', 'striker', 'gunner', 'guardian', 'phantom', 'stomper'].filter(k => K[k].from <= G.threat), cap = { guardian: 1 + n / 7, stomper: 1 + n / 8, phantom: 1 + n / 7, striker: 2 + n / 4 }, had = {}; G.queue = []; let left = G.coop ? Math.min(34, 13 + n * 2) : pace(n).size; if (!G.coop) W.rules.hp = G.lv.hp * pace(n).hp;
   if (n % 5 === 0) { const ship = n % 10 ? 'boss' : 'carrier'; G.queue.push({ k: ship, mk: Math.min(4, Math.max(1, Math.floor(n / 5) - 1 + Math.floor(G.threat / 4))) }); left *= .45; sfx.boss(); msg(t('wave', n), t(ship), 2600); } else { sfx.wave(); msg(t('wave', n), n > 1 ? t('cleared') : '', 1800); }
   while (left >= 1) { const can = open.filter(k => K[k].cost <= left && (had[k] || 0) < (cap[k] || 99)), w = can.map(k => .55 + K[k].from * .3); let r = Math.random() * w.reduce((a, b) => a + b, 0), k = can.find((_, i) => (r -= w[i]) <= 0) || 'scout'; had[k] = (had[k] || 0) + 1; left -= K[k].cost; G.queue.push({ k }); }
   for (let i = 0, c = n % 2 ? 0 : 1 + (G.perk.luck || 0); i < c; i++) G.queue.splice(1 + Math.floor(Math.random() * G.queue.length), 0, { k: 'courier' });
@@ -216,8 +216,8 @@ function nextWave() {
 const soloLeft = () => G.coop ? st.coop.left : Math.min(G.size, G.queue.filter(q => q.k !== 'courier').length + W.drones.reduce((n, d) => n + !d.power, 0));
 function soloStep(dt) {
   const foes = W.drones.reduce((n, d) => n + !d.power, 0);
-  if (G.queue.length && now > G.next && (G.coop ? !G.down && foes < squadShare() : foes < Math.min(8, 3.5 + G.wave * .5))) {
-    const q = G.queue.shift(), k = q.k, arc = Math.min(Math.PI, .6 + G.wave * .2), side = Math.random() * 2 - 1; G.next = now + (k === 'courier' ? 300 : 550);
+  if (G.queue.length && now > G.next && (G.coop ? !G.down && foes < squadShare() : foes < pace(G.wave).field)) {
+    const q = G.queue.shift(), k = q.k, arc = Math.min(Math.PI, .6 + G.wave * .2), side = Math.random() * 2 - 1; G.next = now + (k === 'courier' ? 300 : G.coop ? 550 : pace(G.wave).gap * (.8 + Math.random() * .4));
     if (k === 'courier') { W.spawn(k, G.wave, W.heading() + side * .55, 1, pickPower()); Tips.tip('courier'); }
     else { const big = W.KINDS[k].boss; W.spawn(k, G.wave, big ? 0 : side * arc, q.mk || mkOf(k)); if (!G.met[k] && !big) { G.met[k] = 1; msg('', t('new_d', t('d_' + k)), 2200); if (k === 'striker' || k === 'guardian') Tips.tip(k); } }
   }
@@ -227,11 +227,11 @@ function soloStep(dt) {
     if (now < G.shield) { sfx.dodge(); return; } if (G.ward) { G.ward = 0; G.wardAt = now + wardMs(); W.matePulse(); sfx.clang(); return; }
     if (performance.now() - dodgeAt < 450 && now - dodgeUsed > 1400) { dodgeUsed = now; G.score += 50; sfx.dodge(); msg(t('dodged'), '+50', 700); if (G.train) Train.step(0, 'dodge'); return; }
     if (G.train) { G.hurt = .5; sfx.hurt(); Train.step(0, 'strike'); return; }
-    const dmg = b.dmg * G.lv.dmg * Math.min(1, .36 + G.wave * .06) * .86 ** (G.perk.plate || 0); G.hp = Math.max(0, G.hp - dmg); G.hurt = Math.min(1, .45 + b.dmg / 30); G.combo = 0; sfx.hurt(); buzz(90); W.shake(Math.min(.8, .2 + b.dmg / 30)); if (!G.hp) G.coop ? squadFell() : soloEnd();
+    const dmg = b.dmg * G.lv.dmg * (G.coop ? Math.min(1, .36 + G.wave * .06) : pace(G.wave).dmg) * .86 ** (G.perk.plate || 0); G.hp = Math.max(0, G.hp - dmg); G.hurt = Math.min(1, .45 + b.dmg / 30); G.combo = 0; sfx.hurt(); buzz(90); W.shake(Math.min(.8, .2 + b.dmg / 30)); if (!G.hp) G.coop ? squadFell() : soloEnd();
   }, a => { sfx.allyShot(a.x); if (a.kill && !G.done) downed(a.kill, false, false); });
   sfx.air(W.sounds()); if (G.train) { Train.step(dt); drawPowers(); arrows(); return; }
   if (G.pick) { $('cardsB').style.transform = `scaleX(${Math.max(0, (G.pick.end - now) / 11000)})`; if (now > G.pick.end) take(G.pick.list[0]); drawPowers(); return; } if (G.coop) { arrows(); drawPowers(); return; }
-  if (!G.queue.length && !foes && !G.done) { if (!G.rest) G.rest = now + 1500; else if (now > G.rest) { G.rest = 0; G.hp = Math.min(HP, G.hp + 40); G.wave % CARDS ? nextWave() : offerCards(); } } else G.rest = 0;
+  if (!G.queue.length && !foes && !G.done) { if (!G.rest) G.rest = now + 1500; else if (now > G.rest) { G.rest = 0; G.hp = Math.min(HP, G.hp + pace(G.wave).heal); G.wave % CARDS ? nextWave() : offerCards(); } } else G.rest = 0;
   arrows(); drawPowers();
 }
 function arrows() {
@@ -259,7 +259,7 @@ function results(title, sub, cells, label, fn, rows = [], pay = null) {
   $('ovT').textContent = title + (sub ? ' · ' + sub : ''); $('ovR').replaceChildren(...cells.map(([k, v]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v; d.append(b, k); return d; }));
   $('ovL').replaceChildren(...rows); $('ovA').textContent = label; $('ovA').hidden = !label; $('ovA').onclick = () => { sfx.click(); fn(); }; show('over'); $('over').scrollTop = 0; setZoom(false); if (pay) Clips.panel();
 }
-function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); sharp(false); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
+function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle.stop(); Voice.close(); Tips.clear(); room?.leave(); window.ArenaPhone?.wifi(false); sharp(false); room = null; st = null; scan = null; G = null; aiOn = false; W.clearField(); stayAwake(false); setZoom(false); held = false; W.look.sensor || (W.look.yaw = 0, W.look.pitch = .06, W.applyDrag()); $('arrows').replaceChildren(); show('home'); }
 
 /* Range and matches share the player detector */
 Vis.setStamp(W.facing);
@@ -291,8 +291,8 @@ async function connect(isHost) {
   try {
     await sensors(); await ready; if (!cam.on) { $('netMsg').textContent = t('e_cam'); return; }
     const o = { code, name: S.name, weapon: primary(), medal: acct.profile.eq.medal, mode: chosen(), onState, onEvent, onError: netErr, onAsk: askIn, prove: async c => acct.proof(c), vouch: async (p, c) => acct.vouch(p, c), onPin: p => { $('netMsg').replaceChildren(t('pin_wait'), el('div', 'pin', p)); }, stop: f => { halt = f; } };
-    room = await (isHost ? Net.host(o) : Net.join(o)); $('netMsg').textContent = ''; stayAwake(true); startAI(); showing = false; drawShow(); lobby(); if (isHost && S.near) showNear(true);
-  } catch (e) { console.warn(e); room = null; netErr(e); } finally { halt = null; $('bHost').disabled = $('bJoin').disabled = false; }
+    window.ArenaPhone?.wifi(true); room = await (isHost ? Net.host(o) : Net.join(o)); $('netMsg').textContent = ''; stayAwake(true); startAI(); showing = false; drawShow(); lobby(); if (isHost && S.near) showNear(true);
+  } catch (e) { console.warn(e); window.ArenaPhone?.wifi(false); room = null; netErr(e); } finally { halt = null; $('bHost').disabled = $('bJoin').disabled = false; }
 }
 function onState(s) {
   const was = st?.phase; st = s; stAt = performance.now(); if (!room) return;
@@ -308,6 +308,8 @@ function onState(s) {
   if (m && G.kind === 'tag') { if (m.alive && G.dead && !G.res) { Battle.refill(G); sfx.gadget(); } G.dead = !m.alive; G.hp = m.hp; G.shield = now + m.shieldIn; }
 }
 function onEvent(e) {
+  if (e.t === 'moving') { sfx.alarm(); if (screen === 'hud') msg(t('mv_wait'), '', 60000); else toast(t('mv_wait'), true); return; }
+  if (e.t === 'moved') { msg('', '', 0); if (e.me) { showing = false; drawShow(); lobKey = ''; } const s = e.me ? t('mv_me') : t('mv_ok'); if (screen === 'hud') msg(s, '', 2200); else toast(s); return; }
   if (e.t === 'busy') { Voice.busy(); return; } if (e.t === 'up') { squadUp(); return; } if (!G || Battle.event(e)) return;
   if (e.t === 'confirm') { if (e.r === 'shield') { msg('', t('blocked'), 700); return; } G.hits++; mark(e.zone === 'head' ? '#ffd23f' : undefined); if (e.r === 'kill') { G.kills++; if (e.zone === 'head') G.heads++; sfx.kill(); buzz(60); msg('✓ ' + e.to, e.zone === 'head' ? t('head') : '', 1200); } else sfx.hit(); }
   if (e.t === 'hurt') { if (e.r === 'shield') { sfx.dodge(); return; } G.hurt = 1; W.shake(.55); sfx.hurt(); buzz(e.r === 'kill' ? 400 : 110); }
@@ -316,18 +318,18 @@ function onEvent(e) {
 const hueCol = s => { if (!s) return 'transparent'; s = s.slice(0, 16); const i = s.indexOf(Math.max(...s)); return i < 12 ? `hsl(${i * 30} 80% 50%)` : ['#161616', '#666', '#b5b5b5', '#fff'][i - 12]; };
 Ping.watch(() => room); let lobKey = ''; const startScan = p => { scan = { id: p.id, name: p.name, n: 0 }; G = reset('scan'); show('hud'); msg(t('scanAim', p.name), '', 60000); };
 function lobby() {
-  if (!st || !room) return; Voice.panel($('vox')); const key = JSON.stringify([S.lang, st.mode, st.phase, st.canStart, st.mustScan, st.code, st.options, st.goal, st.players.map(p => [p.id, p.name, p.team, p.waiting, p.sig, p.medal, p.band, p.voice, Voice.state(p.id)])]); if (key === lobKey && screen === 'lobby') return; lobKey = key;   // redraw only on change, so taps and scrolling are not lost
+  if (!st || !room) return; Voice.panel($('vox')); const key = JSON.stringify([S.lang, room.isHost, room.dated, st.mode, st.phase, st.canStart, st.mustScan, st.code, st.options, st.goal, st.players.map(p => [p.id, p.name, p.team, p.waiting, p.sig, p.medal, p.band, p.old, p.voice, Voice.state(p.id)])]); if (key === lobKey && screen === 'lobby') return; lobKey = key;   // redraw only on change, so taps and scrolling are not lost
   const R = MODES[st.mode], many = !R.squad && st.players.length > 2, must = st.mustScan ?? many, unscanned = p => must && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
   $('bigCode').textContent = st.code; $('lobMode').textContent = R.teams ? t(st.mode) : `${t('count', st.players.length)} · ${t(st.mode)} · ${t(st.mode + '_d')}`; $('lobMark').hidden = st.mode !== 'siege'; fill($('lobOpts'), Room.options(X)); $('plist').classList.toggle('teams', !!R.teams);
   fill($('plist'), ...(R.teams ? Room.sides(X) : st.players.map(p => {
     const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, Room.bandDot(Room.bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), Ping.tag(p.id)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }
     if (many && p.id !== st.me) r.append(btn('chip', 's' + p.id, () => { sfx.click(); startScan(p); }, t(p.sig ? 'rescan' : 'scan')));
-    if (room?.isHost && p.id !== 'host') { const k = btn('chip sq', 'x' + p.id, async () => { sfx.click(); if (await ask({ title: p.name, yes: t('kick'), no: t('cancel') })) room?.kick(p.id); }, ico('close')); k.ariaLabel = t('kick'); r.append(k); }
+    if (room?.isHost && p.id !== st.me) { const k = btn('chip sq', 'x' + p.id, async () => { sfx.click(); if (await ask({ title: p.name, yes: t('kick'), no: t('cancel') })) room?.kick(p.id); }, ico('close')); k.ariaLabel = t('kick'); r.append(k); }
     return r;
   })));
   let note = R.teams ? Room.roomNote(X) : st.players.length < R.min ? t('need', R.min) : ''; const full = st.canStart; if (full && must && st.players.some(p => !p.sig)) { note = t('scanWhy'); }
   else if (full) { let two = ''; outer: for (const a of st.players) for (const b of st.players) if (many && a.id < b.id && (!R.teams || a.team !== b.team) && Vis.similarity(a.sig, b.sig) > .72) { two = t('alike', a.name, b.name); break outer; } note = two || note || (room.isHost ? '' : t('waitHost')); }
-  if (st.phase !== 'lobby') note = t('late');
+  if (st.phase !== 'lobby') note = t('late'); { const old = st.players.filter(p => p.old && p.id !== st.me).map(p => p.name); if (old.length) note = t('old_app', old.join(', ')); else if (room.dated) note = t('old_host'); }
   $('lobNote').textContent = note; $('bStart').hidden = !room.isHost; $('bStart').disabled = !st.canStart || (must && st.players.some(p => !p.sig));
 }
 function scanStep() {                                                 // average five good looks at the shirt
@@ -446,10 +448,15 @@ addEventListener('keydown', e => { if (e.code === 'Space' && screen === 'hud' &&
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', async () => { if (document.hidden) pause(true); else if (cam.stream) { await camera(); if (G) stayAwake(true); } });
 
+/* A newer version: said once a day, or every time when this one is too old to play with others */
+async function checkAge() {
+  const a = preview ? null : await Health.age(), today = String(E.dayOf(Date.now())); if (!a || screen !== 'home' || !$('dlg').hidden || (a === 'can' && localStorage.ararenaNew === today)) return; try { localStorage.ararenaNew = today; } catch { }
+  if (await ask({ title: t('up_t'), body: [el('p', '', t(a === 'must' ? 'up_must' : 'up_b'))], yes: t('up_go'), no: t('later') })) { const u = Health.source(); u ? window.open(u, '_blank') : location.reload(); }
+}
 const people = { get G() { return G; }, get st() { return st; }, get stAt() { return stAt; }, get room() { return room; }, get now() { return now; }, S, save, mine: () => mine(), spec, target, msg, mark, points, txt, zoom: zoomOf, camOn: () => cam.on, busy: () => !!(G?.done || scan), released: () => { held = false; setZoom(false); },
   teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
 snd.on = S.snd; if (holiday) { W.festive(); document.body.classList.add('xmas'); } music.boot(S.music, holiday); W.setGfx(S.gfx, S.q2); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
 const j = new URLSearchParams(location.search).get('join'); if (j && !preview) { friends('joinroom'); $('code').value = j.slice(0, 6).toUpperCase(); }
-requestAnimationFrame(frame); ready.then(() => { begun = true; if (screen === 'home') draw(); });
+requestAnimationFrame(frame); ready.then(() => { begun = true; if (screen === 'home') draw(); }); checkAge();
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !preview && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => { });
 window.__shuaa = { W, Vis, S, E, ready, get acct() { return acct; }, get screen() { return screen; }, spec, armory: openArmory, openStore, career: openCareer, setLang: pickLang, Battle, Voice, Tips, music, train, get G() { return G; }, get st() { return st; }, get room() { return room; }, get now() { return now; }, tickFrame(dt) { now += dt * 1000; tickFrame(dt); }, trigger, show, cam, swap, reload, setZoom, ...(window.SHUAA_PEER ? { downed, fall: squadFell } : {}) };

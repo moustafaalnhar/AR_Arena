@@ -7,7 +7,7 @@ def check(ok,t):
 async def main():
   d=tempfile.mkdtemp(); shutil.copytree('www',d+'/www'); W='http://127.0.0.1:8127'; S='http://127.0.0.1:8183'
   f=d+'/www/js/config.js'; c=open(f).read(); open(f,'w').write(re.sub(r"SERVER = '[^']*'",f"SERVER = '{S}'",c))
-  n=d+'/www/js/net.js'; c=open(n).read(); assert 'const me = \'host\';' in c; open(n,'w').write(c.replace("const me = 'host';","const me = 'host'; window.__m = m;"))   # weapons are the host's secret, so the test looks inside
+  n=d+'/www/js/net.js'; c=open(n).read(); assert 'const conns = new Map(), able' in c; open(n,'w').write(c.replace('const conns = new Map(), able','window.__m = m; const conns = new Map(), able'))   # weapons are the host's secret, so the test looks inside
   run=lambda a,**k:subprocess.Popen(a,stdout=-3,stderr=-3,**k); ps=[run(['python3','-m','http.server','8127','-d',d+'/www']),run(['node','test/peer-server.js']),run(['node','server/index.mjs'],env={**os.environ,'TICKET_SECRET':'x'*40,'DB_FILE':d+'/a.db','PORT':'8183','ALLOWED_ORIGINS':W})]
   for p in ps: atexit.register(p.kill)
   await asyncio.sleep(3)

@@ -258,5 +258,16 @@ export function snapshot(m, now) {
     canStart: canStart(m), mustScan: mustScan(m), options: { ...m.options }, uneven: isTeams(m) && n[0] !== n[1],
     coop: m.coop && { wave: m.coop.wave, left: m.coop.left, size: m.coop.size, bosses: [...m.coop.bosses], next: m.coop.next && Math.max(1, left(m.coop.next)) },
     siege: g && { round: g.round, score: [...g.score], attackers: g.attackers, tower: { hp: Math.ceil(g.tower.hp), max: g.tower.max }, charge: g.charge && { in: left(g.charge.at) }, holds: Object.entries(g.holds).map(([id, h]) => ({ id, action: h.action, done: +Math.min(1, h.action === 'repair' ? g.tower.hp / (g.tower.max * SIEGE.repairTo) : (now - h.since) / NEED[h.action]).toFixed(2) })) },
-    players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, medal: p.medal, band: bandOf(m, p), team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, voice: p.voice, floor: !!p.floor, lootable: down(m, p, now) && !p.looted, mags: +p.mags.toFixed(2), respawnIn: left(p.respawnAt), downIn: p.alive ? 0 : left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
+    players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, old: p.old || undefined, medal: p.medal, band: bandOf(m, p), team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, voice: p.voice, floor: !!p.floor, lootable: down(m, p, now) && !p.looted, mags: +p.mags.toFixed(2), respawnIn: left(p.respawnAt), downIn: p.alive ? 0 : left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
+}
+
+/* Handing a match over. The phone that hosts sends pack() to its deputies; if it disappears, one of them goes on from unpack().
+   Every phone has its own clock, so all times move by the difference, and the match stands still for as long as the change took. */
+export function pack(m, now) { const { events, ...x } = m; return JSON.parse(JSON.stringify({ ...x, coop: m.coop && { ...m.coop, bosses: [...m.coop.bosses] }, at: now })); }
+export function unpack(x, now) {
+  if (!x || !modeId(x.mode) || !['lobby', 'count', 'play', 'over'].includes(x.phase) || !Number.isFinite(x.at) || !x.players || typeof x.players !== 'object') throw Error('match');
+  const d = now - x.at, sh = (o, ...ks) => { for (const k of ks) if (o[k]) o[k] += d; }, bare = o => Object.assign(Object.create(null), o), m = { ...createMatch(x.mode), ...x, players: bare(x.players), events: [] }; delete m.at;
+  sh(m, 'startAt', 'endsAt'); for (const l of m.log) sh(l, 't'); for (const p of Object.values(m.players)) { sh(p, 'respawnAt', 'downAt', 'shieldUntil', 'blindUntil', 'lastShot'); sh(p.used, ...Object.keys(p.used)); p.floor = 0; }
+  if (m.coop) { sh(m.coop, 'next'); m.coop.bosses = new Set(m.coop.bosses); m.coop.fed = bare(m.coop.fed); for (const f of Object.values(m.coop.fed)) sh(f, 't'); }
+  if (m.siege) { sh(m.siege, 'fed'); if (m.siege.charge) sh(m.siege.charge, 'at'); m.siege.holds = Object.create(null); } return m;
 }

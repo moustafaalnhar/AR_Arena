@@ -44,6 +44,7 @@ Create exactly these ids in both shops. The game always shows the price the shop
 | `bundle_smg` | 3.00 | One-time product | Non-Consumable | SMG, Arctic skin, 1,500 LP |
 | `bundle_heavy` | 10.00 | One-time product | Non-Consumable | Shotgun, LMG, Crimson skin, 1,000 LP |
 | `bundle_sniper` | 8.00 | One-time product | Non-Consumable | Sniper, Carbon skin, 1,000 LP |
+| `season_pass` | 5.00 | One-time product | Consumable | Second row of rewards for the season that is running: 2 skins, up to 2,640 LP |
 | `skins_epic` | 5.00 | One-time product | Non-Consumable | Mosaic, Babil and Damascus skins |
 
 Google has one type for all of them; the server consumes the LP packs so they can be bought again. Check the Apple type twice before saving: a wrong one breaks buying again or restoring. Leave multi-quantity (Google) and Family Sharing (Apple) off. There are no random boxes, so no odds have to be published.

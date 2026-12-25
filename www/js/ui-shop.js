@@ -18,12 +18,13 @@ export function armory() {
 }
 const state = text => el('div', 'state', ico('check'), text);
 function weaponAct() {
-  const p = U.acct.profile, t = U.t; if (p.eq.weapon === w) return state(t('equipped_n', t(w)));
-  if (owned(w)) return btn('btn go', 'equip', async () => { await wear('weapon', w); armory(); }, t('equip_n', t(w)));
-  const id = w; return offerBtn('weapon', id, async () => { await purchase('weapon', id, { art: pic(id, worn(id), 'big'), after: () => U.acct.equip('weapon', id) }); armory(); });
+  const p = U.acct.profile, t = U.t; if (p.eq.weapon === w) return state(owned(w) ? t('equipped_n', t(w)) : t('try_on'));
+  if (owned(w) || E.trying(p, Date.now()) === w) return btn('btn go', 'equip', async () => { await wear('weapon', w); armory(); }, t('equip_n', t(w)));
+  const id = w, buy = offerBtn('weapon', id, async () => { await purchase('weapon', id, { art: pic(id, worn(id), 'big'), after: () => U.acct.equip('weapon', id) }); armory(); }); if (!E.canTry(p, id, Date.now())) return buy;
+  return el('div', 'duo', btn('btn alt', 'try', async () => { sfx.click(); if (!await ask({ title: t('try_q', t(id)), body: [pic(id, worn(id), 'big'), el('p', '', t('try_note'))], yes: t('try_b') })) return; const r = await U.acct.buy('trial', id); if (r.ok) sfx.equip(); else { sfx.deny(); toast(r.code === 'max' ? t('try_used') : refusal(r.code), true); } armory(); }, t('try_b')), buy);
 }
 function skinAct(id) {
-  const t = U.t, k = w; if (E.SKINS[id].gift && !U.acct.profile.skins.includes(id)) return el('div', 'state off', ico('lock'), t('gift_earn')); if (E.SKINS[id].season && !U.acct.profile.skins.includes(id)) return el('div', 'state off', ico('lock'), t('season_earn', seasonOf(id)));
+  const t = U.t, k = w; if (E.SKINS[id].gift && !U.acct.profile.skins.includes(id)) return el('div', 'state off', ico('lock'), t('gift_earn')); if (E.SKINS[id].season && !U.acct.profile.skins.includes(id)) return el('div', 'state off', ico('lock'), E.SKINS[id].pass ? t('pass_earn', E.SKINS[id].season) : t('season_earn', seasonOf(id)));
   if (!U.acct.profile.skins.includes(id)) return offerBtn('skin', id, async () => { const mine = owned(k); if (await purchase('skin', id, { art: pic(k, id, 'big'), note: t('skin_all'), after: mine && (() => U.acct.equip('skin', id, k)) })) look = mine ? null : id; armory(); });
   if (!owned(k)) return el('div', 'state off', ico('lock'), t('need_weapon', t(k))); if (worn(k) === id) return state(t('equipped_n', t('s_' + id)));
   return btn('btn go', 'equip', async () => { if (await wear('skin', id, k)) look = null; armory(); }, t('equip_n', t('s_' + id)));
@@ -52,7 +53,7 @@ function upgrades() {
 function skins() {
   const p = U.acct.profile, t = U.t, now = look || worn(w), lv = E.levelOf(p.xp);
   return [el('div', 'grid sk', ...SKIN_IDS.filter(id => !E.SKINS[id].gift || p.skins.includes(id) || E.holidayOn(E.dayOf(Date.now()))).map(id => {
-    const s = E.SKINS[id], has = p.skins.includes(id), b = btn('skin r-' + s.rarity, id, pick(() => look = id === worn(w) ? null : id), pic(w, id), el('b', '', t('s_' + id)), el('small', '', t('r_' + s.rarity)), has ? el('span', 'pr' + (worn(w) === id ? ' on' : ''), ico('check')) : s.gift ? el('span', 'pr', t('a_gift')) : s.season ? el('span', 'pr', t('season_n', seasonOf(id))) : lv < s.level ? el('span', 'pr', ico('lock'), t('lv', s.level)) : el('span', 'pr', lpTag(s.lp))); b.ariaPressed = id === now; return b;
+    const s = E.SKINS[id], has = p.skins.includes(id), b = btn('skin r-' + s.rarity, id, pick(() => look = id === worn(w) ? null : id), pic(w, id), el('b', '', t('s_' + id)), el('small', '', t('r_' + s.rarity)), has ? el('span', 'pr' + (worn(w) === id ? ' on' : ''), ico('check')) : s.gift ? el('span', 'pr', t('a_gift')) : s.season ? el('span', 'pr', s.pass ? t('season_pass') : t('season_n', seasonOf(id))) : lv < s.level ? el('span', 'pr', ico('lock'), t('lv', s.level)) : el('span', 'pr', lpTag(s.lp))); b.ariaPressed = id === now; return b;
   }))];
 }
 function tacticals() {
@@ -77,13 +78,13 @@ let prices = null, asking = false, paying = '', ask4 = 0; const once = (p, id) =
 export async function openStore() { U.go('store'); $('store').scrollTop = 0; ask4++; prices = null; asking = false; store(); }
 async function load() { const s = U.acct.store, n = ++ask4; asking = true; let got = []; try { got = await s.products(); } catch (e) { console.warn(e); } if (n !== ask4) return; asking = false; prices = new Map(got.filter(x => x && Object.hasOwn(E.PRODUCTS, x.id) && x.price).map(x => [x.id, String(x.price)])); store(); }
 export function store() {
-  const t = U.t, p = U.acct.profile, s = U.acct.store, ids = Object.keys(E.PRODUCTS), packs = ids.filter(i => E.PRODUCTS[i].type === 'consumable'), sets = ids.filter(i => !packs.includes(i));
+  const t = U.t, p = U.acct.profile, s = U.acct.store, ids = Object.keys(E.PRODUCTS), packs = ids.filter(i => E.PRODUCTS[i].type === 'consumable' && !E.PRODUCTS[i].give.pass), sets = ids.filter(i => !packs.includes(i));
   if (s.available && !prices && !asking) load();                          // the store can also open later, while this screen is showing
   const foot = (id, all) => {
-    if (once(p, id) || all) return el('div', 'state', ico('check'), t(once(p, id) ? 'bought_once' : 'own_all')); if (!s.available) return null; if (!prices) return el('div', 'state off', t('loading')); const price = prices.get(id); if (!price) return el('div', 'state off', t('not_sold'));
+    if (E.PRODUCTS[id].give.pass && p.season.pass && p.season.n === E.seasonOn(E.dayOf(Date.now())).n) return el('div', 'state', ico('check'), t('pass_on')); if (once(p, id) || all) return el('div', 'state', ico('check'), t(once(p, id) ? 'bought_once' : 'own_all')); if (!s.available) return null; if (!prices) return el('div', 'state off', t('loading')); const price = prices.get(id); if (!price) return el('div', 'state off', t('not_sold'));
     const b = btn('btn go', id, () => pay(id), paying === id ? t('paying') : price); b.disabled = !!paying; b.ariaLabel = `${t('buy')} ${titleOf(id)}: ${price}`; return b;
   };
-  const set = id => {
+  const set = id => { if (E.PRODUCTS[id].give.pass) { const n = E.seasonOn(E.dayOf(Date.now())).n, sk = E.passSkins(n), lp = Array.from({ length: E.SEASON_TIERS + 1 }, (_, i) => E.passReward(n, i).lp).reduce((a, b) => a + b, 0), li = x => el('li', '', ico('plus'), x); return el('article', 'set', el('div', 'art n2', ...sk.map(x => pic('rifle', x))), el('h3', '', `${t('season_pass')} ${num(n)}`), el('ul', '', ...sk.map(x => li(t('skin_n', t('s_' + x)))), li(t('pass_lp', lp)), li(t('pass_b'))), foot(id)); }
     const g = E.PRODUCTS[id].give, ws = g.weapons || [], sk = g.skins || [], all = ws.every(x => p.weapons.includes(x)) && sk.every(x => p.skins.includes(x)), it = (txt, has) => el('li', has ? 'has' : '', ico(has ? 'check' : 'plus'), txt, has ? el('small', '', t('owned')) : null);
     return el('article', 'set', el('div', 'art n' + (ws.length || sk.length), ...(ws.length ? ws.map(x => pic(x, sk[0] || 'black')) : sk.map(x => pic('rifle', x)))), el('h3', '', titleOf(id)), el('ul', '', ...ws.map(x => it(t(x) + t('comma') + t(x + '_d'), p.weapons.includes(x))), ...sk.map(x => it(t('skin_n', t('s_' + x)), p.skins.includes(x))), g.lp ? it(t('n_lp', g.lp)) : null), foot(id, all));
   };
@@ -91,7 +92,7 @@ export function store() {
   const debt = U.acct.debt > 0 && el('div', 'why', t('debt', U.acct.debt));
   fill($('storeIn'), why, debt, el('p', 'note', t('store_note')), el('h2', '', t('sets')), el('div', 'sets', ...sets.map(set)), el('h2', '', t('packs')), el('div', 'packs', ...packs.map(id => el('article', 'pack', ico('lp'), el('b', '', num(E.PRODUCTS[id].give.lp)), el('small', '', t('lp')), foot(id)))), s.available && (() => { const b = btn('btn alt', 'restore', restore, t('restore')); b.disabled = !!paying; return b; })());
 }
-const titleOf = id => E.PRODUCTS[id].type === 'consumable' ? U.t('n_lp', E.PRODUCTS[id].give.lp) : U.t(id);
+const titleOf = id => E.PRODUCTS[id].type === 'consumable' && !E.PRODUCTS[id].give.pass ? U.t('n_lp', E.PRODUCTS[id].give.lp) : U.t(id);
 async function pay(id) {
   if (paying) return; sfx.click(); paying = id; store(); let r; try { r = await U.acct.store.purchase(id); } catch (e) { console.warn(e); r = { ok: false, code: 'failed' }; } paying = ''; store();
   if (r.ok) { sfx.buy(); await ask({ title: U.t('bought', titleOf(id)), body: [el('p', '', U.t('thanks_b'))], no: U.t('done') }); return; }
