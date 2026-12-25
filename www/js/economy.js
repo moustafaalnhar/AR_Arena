@@ -5,8 +5,8 @@
 import { WEAPONS, MAINS } from './rules.js';
 
 export const VERSION = 2, START_WEAPON = 'pistol', START_SKIN = 'black';
-export const WEAPON_SHOP = { smg: { lp: 400, level: 2 }, rifle: { lp: 900, level: 4 }, shotgun: { lp: 1400, level: 6 }, lmg: { lp: 2500, level: 9 }, sniper: { lp: 4000, level: 12 }, blaster: { lp: 700, level: 3 }, zap: { lp: 1900, level: 7 }, crossbow: { lp: 3000, level: 10 }, minigun: { lp: 5000, level: 14 }, pistol: { lp: 0, level: 1 } };
-// Reaching `level` is needed to buy with LP. Real-money bundles skip the level gate.
+export const WEAPON_SHOP = { smg: { lp: 1000, level: 1 }, rifle: { lp: 3000, level: 1 }, shotgun: { lp: 4000, level: 1 }, lmg: { lp: 6500, level: 1 }, sniper: { lp: 9000, level: 1 }, blaster: { lp: 1800, level: 1 }, zap: { lp: 5000, level: 1 }, crossbow: { lp: 7500, level: 1 }, minigun: { lp: 12000, level: 1 }, pistol: { lp: 0, level: 1 } };
+// Weapons need no level: whoever has the LP, earned or bought, can have them at once. For skins and medals `level` must be reached first; real-money sets skip that.
 export const SKINS = {
   black:   { rarity: 'common',    lp: 0,    level: 1 }, desert: { rarity: 'common', lp: 200, level: 1 }, wood: { rarity: 'common', lp: 200, level: 1 }, urban: { rarity: 'common', lp: 250, level: 2 }, arctic: { rarity: 'common', lp: 250, level: 2 },
   digital: { rarity: 'rare',      lp: 500,  level: 3 }, carbon: { rarity: 'rare', lp: 600, level: 4 }, tiger: { rarity: 'rare', lp: 700, level: 5 }, crimson: { rarity: 'rare', lp: 700, level: 6 },
@@ -32,28 +32,29 @@ export const MATE = { roles: ['attack', 'heal', 'shield'], from: 2, max: 5, lp: 
 export const PRODUCTS = {
   // Nothing costs less than 3 dollars. The more LP a pack has, the more a dollar buys, and a set is always worth more than the LP pack of the same price.
   lp_1800:  { type: 'consumable', give: { lp: 1800 }, usd: 3 }, lp_3300: { type: 'consumable', give: { lp: 3300 }, usd: 5 }, lp_7500: { type: 'consumable', give: { lp: 7500 }, usd: 10 }, lp_16000: { type: 'consumable', give: { lp: 16000 }, usd: 20 }, lp_45000: { type: 'consumable', give: { lp: 45000 }, usd: 50 },
-  bundle_rifle:  { type: 'once', give: { weapons: ['rifle'], skins: ['desert'], lp: 1800 }, usd: 4 },
+  bundle_rifle:  { type: 'once', give: { weapons: ['rifle'], skins: ['desert'], lp: 500 }, usd: 4 },
   bundle_smg:    { type: 'once', give: { weapons: ['smg'], skins: ['arctic'], lp: 1500 }, usd: 3 },
-  bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 1000 }, usd: 6 },
-  bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 1000 }, usd: 6 },
+  bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 1000 }, usd: 10 },
+  bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 1000 }, usd: 8 },
   skins_epic:    { type: 'once', give: { skins: ['mosaic', 'babil', 'damascus'] }, usd: 5 },
 };
-export const MAX_LEVEL = 60, DAILY_LP_CAP = 1000, DAILY_XP_CAP = 12000;                 // the XP cap also limits the LP that level rewards can pay in a day
+export const MAX_LEVEL = 60, DAILY_LP_CAP = 200, DAILY_XP_CAP = 6000;                 // the XP cap also limits the LP that level rewards can pay in a day
 // Level n needs 250·(n-1)·n XP in total: 500, 1500, 3000, 5000 ...
 export const xpFor = n => 250 * (n - 1) * n;
 export const levelOf = xp => { let n = 1; while (n < MAX_LEVEL && xp >= xpFor(n + 1)) n++; return n; };
 export const levelProgress = xp => { const n = levelOf(xp); return n >= MAX_LEVEL ? 1 : (xp - xpFor(n)) / (xpFor(n + 1) - xpFor(n)); };
-// What reaching a level gives. Every weapon comes free sooner or later; LP or a pack only brings it earlier.
-export function levelReward(n) { const r = { lp: n % 5 ? 100 : 300 }; const s = { 3: 'desert', 6: 'urban', 12: 'tiger', 20: 'babil', 30: 'circuit' }[n]; if (s) r.skins = [s]; const w = { 3: 'smg', 6: 'rifle', 10: 'shotgun', 15: 'lmg', 20: 'sniper', 8: 'blaster', 13: 'zap', 18: 'crossbow', 25: 'minigun' }[n]; if (w) r.weapons = [w]; return r; }
+// What reaching a level gives. Only the first steps up from the pistol are free; the strong weapons cost LP. Playing pays little on purpose:
+// half an hour a day is roughly 400 LP with missions and levels, so every weapon can be earned, but the good ones take weeks.
+export function levelReward(n) { const r = { lp: n % 5 ? 40 : 120 }; const s = { 3: 'desert', 6: 'urban', 12: 'tiger', 20: 'babil', 30: 'circuit' }[n]; if (s) r.skins = [s]; const w = { 6: 'smg', 14: 'blaster', 25: 'rifle' }[n]; if (w) r.weapons = [w]; return r; }
 export const MISSIONS = {                                              // three are active each day, the same for everyone
-  kills30: { stat: 'kills', goal: 30, lp: 80 }, kills80: { stat: 'kills', goal: 80, lp: 150 }, heads10: { stat: 'heads', goal: 10, lp: 90 }, play5: { stat: 'matches', goal: 5, lp: 80 }, waves15: { stat: 'waves', goal: 15, lp: 100 }, boss2: { stat: 'bosses', goal: 2, lp: 120 }, win1: { stat: 'wins', goal: 1, lp: 100 }, medkits: { stat: 'gadgets', goal: 8, lp: 60 },
+  kills30: { stat: 'kills', goal: 30, lp: 25 }, kills80: { stat: 'kills', goal: 80, lp: 45 }, heads10: { stat: 'heads', goal: 10, lp: 30 }, play5: { stat: 'matches', goal: 5, lp: 25 }, waves15: { stat: 'waves', goal: 15, lp: 30 }, boss2: { stat: 'bosses', goal: 2, lp: 40 }, win1: { stat: 'wins', goal: 1, lp: 30 }, medkits: { stat: 'gadgets', goal: 8, lp: 20 },
 };
 // Seasons last eight weeks and roll over by themselves. Season points are the XP earned while the season runs. The track is free.
-export const SEASON_DAYS = 56, SEASON_START = 20808, SEASON_TIERS = 30, TIER_XP = 1200;
+export const SEASON_DAYS = 56, SEASON_START = 20808, SEASON_TIERS = 30, TIER_XP = 1500;
 export const seasonOn = day => { const i = Math.max(0, Math.floor((day - SEASON_START) / SEASON_DAYS)); return { n: i + 1, ends: SEASON_START + (i + 1) * SEASON_DAYS, skins: i % 2 ? ['glacier', 'nightfall', 'sunstone'] : ['dunes', 'monsoon', 'ember'] }; };
-export function tierReward(n, tier) { const s = seasonOn(SEASON_START + (n - 1) * SEASON_DAYS).skins, k = { 5: 0, 15: 1, 30: 2 }[tier]; return k === undefined ? { lp: tier % 5 ? 40 : 120 } : { skins: [s[k]], lp: 40 }; }
+export function tierReward(n, tier) { const s = seasonOn(SEASON_START + (n - 1) * SEASON_DAYS).skins, k = { 5: 0, 15: 1, 30: 2 }[tier]; return k === undefined ? { lp: tier % 5 ? 15 : 50 } : { skins: [s[k]], lp: 15 }; }
 export const tierOf = xp => Math.min(SEASON_TIERS, Math.floor(xp / TIER_XP));
-export const WEEKLY = { wkills: { stat: 'kills', goal: 200, lp: 300 }, wwins: { stat: 'wins', goal: 5, lp: 300 }, wmatches: { stat: 'matches', goal: 20, lp: 250 }, wwaves: { stat: 'waves', goal: 60, lp: 300 }, wheads: { stat: 'heads', goal: 50, lp: 300 }, wbosses: { stat: 'bosses', goal: 6, lp: 300 } };
+export const WEEKLY = { wkills: { stat: 'kills', goal: 200, lp: 80 }, wwins: { stat: 'wins', goal: 5, lp: 80 }, wmatches: { stat: 'matches', goal: 20, lp: 80 }, wwaves: { stat: 'waves', goal: 60, lp: 80 }, wheads: { stat: 'heads', goal: 50, lp: 80 }, wbosses: { stat: 'bosses', goal: 6, lp: 80 } };
 export const weekOf = day => Math.floor((day + 3) / 7);                  // weeks start on Monday
 export function weeklyOn(week) { const k = Object.keys(WEEKLY), a = week % k.length; return [k[a], k[(a + 2) % k.length], k[(a + 3) % k.length]]; }
 export const dayOf = now => Math.floor(now / 864e5);
@@ -76,7 +77,7 @@ export function applyMatch(prev, result, now) {
   const solo = result.mode === 'solo', squad = result.mode === 'coop', waves = solo || squad, r = { kills: int(result.kills, Math.min(400, sec * 2)), heads: 0, bosses: int(result.bosses, waves ? Math.floor(int(result.wave, 200) / 5) : 0), gadgets: int(result.gadgets, Math.ceil(sec / 8)), waves: waves ? int(result.wave, Math.ceil(sec / 4)) : 0, wins: !solo && result.won === true ? 1 : 0, matches: 1 };
   r.heads = int(result.heads, r.kills); const score = waves ? int(result.score, r.kills * 700 + r.bosses * 4000 + sec * 40) : 0;
   for (const k of ['kills', 'heads', 'wins', 'matches', 'waves', 'bosses', 'gadgets']) p.stats[k] += r[k]; if (solo) { p.stats.bestWave = Math.max(p.stats.bestWave, r.waves); p.stats.bestScore = Math.max(p.stats.bestScore, score); }
-  const xp = Math.min(DAILY_XP_CAP - p.daily.xp, Math.round(waves ? score / 12 + r.waves * 15 + (r.wins ? 220 : 0) : r.kills * 45 + r.heads * 15 + (r.wins ? 220 : 80))), want = Math.round(waves ? r.waves * 8 + r.kills + r.bosses * 25 + (r.wins ? 60 : 0) : r.kills * 8 + (r.wins ? 60 : 20)), lp = Math.min(want, Math.max(0, DAILY_LP_CAP - p.daily.lp));
+  const xp = Math.min(DAILY_XP_CAP - p.daily.xp, Math.round(waves ? score / 24 + r.waves * 8 + (r.wins ? 110 : 0) : r.kills * 22 + r.heads * 8 + (r.wins ? 110 : 40))), want = Math.round(waves ? r.waves * 2 + r.kills * .2 + r.bosses * 6 + (r.wins ? 15 : 0) : r.kills * 2 + (r.wins ? 15 : 5)), lp = Math.min(want, Math.max(0, DAILY_LP_CAP - p.daily.lp));
   const l0 = levelOf(p.xp), got = give(p, {}), missions = []; p.xp += xp; p.daily.xp += xp; p.lp += lp; p.daily.lp += lp;
   for (const id of missionsOn(p.daily.day)) { const m = MISSIONS[id]; p.daily.prog[id] = Math.min(m.goal, (p.daily.prog[id] || 0) + r[m.stat]); if (p.daily.prog[id] >= m.goal && !p.daily.done.includes(id)) { p.daily.done.push(id); missions.push(id); add(got, give(p, { lp: m.lp })); } }
   for (const id of weeklyOn(p.weekly.week)) { const m = WEEKLY[id]; p.weekly.prog[id] = Math.min(m.goal, (p.weekly.prog[id] || 0) + r[m.stat]); if (p.weekly.prog[id] >= m.goal && !p.weekly.done.includes(id)) { p.weekly.done.push(id); missions.push(id); add(got, give(p, { lp: m.lp })); } }

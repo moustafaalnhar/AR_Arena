@@ -1,9 +1,9 @@
 // What progress from outside is worth: a phone's own profile when its first account is made, or a pasted backup. Both can be edited by anyone,
-// so together they are worth at most level 5 and one day of play: 1,000 LP, counting every item and upgrade at its price and the LP itself.
+// so together they are worth at most level 5 and a day or two of play: 500 LP, counting every item and upgrade at its price and the LP itself.
 // Used by the server and by the game, so that both answer the same.
 import * as E from './economy.js';
 const LISTS = ['weapons', 'skins', 'medals'];
-export const IMPORT = { level: 5, lp: E.DAILY_LP_CAP, stats: { kills: 99, heads: 49, wins: 5, matches: 50, waves: 150, bosses: 9, gadgets: 100, bestWave: 9, bestScore: 20000 } };
+export const IMPORT = { level: 5, lp: 500, stats: { kills: 99, heads: 49, wins: 5, matches: 50, waves: 150, bosses: 9, gadgets: 100, bestWave: 9, bestScore: 20000 } };
 /** Before the public launch (IMPORT_EARLY=1 on the server) friends who tested without a server keep everything they have, up to a level and an amount nobody reaches by accident. */
 export const EARLY = { level: 40, lp: 25000 };
 /** Throws when raw cannot be read at all. */

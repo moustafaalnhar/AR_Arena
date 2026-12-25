@@ -40,10 +40,10 @@ Create exactly these ids in both shops. The game always shows the price the shop
 | `lp_7500` | 10.00 | One-time product | Consumable | 7,500 LP |
 | `lp_16000` | 20.00 | One-time product | Consumable | 16,000 LP |
 | `lp_45000` | 50.00 | One-time product | Consumable | 45,000 LP |
-| `bundle_rifle` | 4.00 | One-time product | Non-Consumable | Assault rifle, Desert skin, 1,800 LP |
+| `bundle_rifle` | 4.00 | One-time product | Non-Consumable | Assault rifle, Desert skin, 500 LP |
 | `bundle_smg` | 3.00 | One-time product | Non-Consumable | SMG, Arctic skin, 1,500 LP |
-| `bundle_heavy` | 6.00 | One-time product | Non-Consumable | Shotgun, LMG, Crimson skin, 1,000 LP |
-| `bundle_sniper` | 6.00 | One-time product | Non-Consumable | Sniper, Carbon skin, 1,000 LP |
+| `bundle_heavy` | 10.00 | One-time product | Non-Consumable | Shotgun, LMG, Crimson skin, 1,000 LP |
+| `bundle_sniper` | 8.00 | One-time product | Non-Consumable | Sniper, Carbon skin, 1,000 LP |
 | `skins_epic` | 5.00 | One-time product | Non-Consumable | Mosaic, Babil and Damascus skins |
 
 Google has one type for all of them; the server consumes the LP packs so they can be bought again. Check the Apple type twice before saving: a wrong one breaks buying again or restoring. Leave multi-quantity (Google) and Family Sharing (Apple) off. There are no random boxes, so no odds have to be published.

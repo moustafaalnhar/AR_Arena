@@ -30,11 +30,11 @@ test('refund: unspent LP and items go, spent LP becomes a debt that play pays ba
   const a = await s.join(), t = s.g.sell('bundle_smg'); await s.google(a, 'bundle_smg', t); await s.call('/v1/equip', { slot: 'weapon', id: 'smg' }, a); await s.call('/v1/equip', { slot: 'skin', id: 'arctic', weapon: 'pistol' }, a); await s.call('/v1/buy', { kind: 'upgrade', id: 'pistol.mag' }, a);
   assert.equal((await s.voidIt(t)).result, 'revoked'); let p = await s.me(a); assert.equal(p.profile.lp, 0); assert.equal(p.debt, 150); assert.deepEqual(p.profile.weapons, ['pistol']); assert.equal(p.profile.eq.weapon, 'pistol'); assert.deepEqual(p.profile.eq.skins, {}); assert.deepEqual(p.profile.skins, ['black']); assert.deepEqual(p.profile.bought, []);
   await s.voidIt(t); assert.equal((await s.me(a)).debt, 150); assert.equal((await s.google(a, 'bundle_smg', t)).code, 'revoked');
-  s.T.t += 100000; const m = await s.call('/v1/match/finish', { ticket: a.ticket, result: { mode: 'solo', score: 8750, wave: 7, kills: 34, heads: 6, bosses: 1, gadgets: 4, seconds: 92 } }, a), won = m.lp + m.got.lp; assert(won > 150); assert.equal(m.profile.lp, won - 150); assert.equal(m.debt, 0);
+  s.T.t += 100000; const m = await s.call('/v1/match/finish', { ticket: a.ticket, result: { mode: 'solo', score: 8750, wave: 7, kills: 34, heads: 6, bosses: 1, gadgets: 4, seconds: 92 } }, a), won = m.lp + m.got.lp; assert(won > 0 && won < 150); assert.equal(m.profile.lp, 0); assert.equal(m.debt, 150 - won);
   const l = s.ledger(a); assert.equal(l.reduce((n, x) => n + x.delta, 0), m.profile.lp); assert(l.every(x => x.balance >= 0));
 }));
 test('refund keeps what the player also earned or also paid for elsewhere', with_({}, async s => {
-  const a = await s.join(), t = s.g.sell('bundle_smg'); await s.google(a, 'bundle_smg', t); s.rich(a, 0, E.xpFor(5)); await s.voidIt(t); let p = (await s.me(a)).profile; assert(p.weapons.includes('smg')); assert(!p.skins.includes('arctic'));
+  const a = await s.join(), t = s.g.sell('bundle_smg'); await s.google(a, 'bundle_smg', t); s.rich(a, 0, E.xpFor(6)); await s.voidIt(t); let p = (await s.me(a)).profile; assert(p.weapons.includes('smg')); assert(!p.skins.includes('arctic'));
   const b = await s.join(), x = s.g.sell('bundle_smg'), y = s.g.sell('bundle_smg'); await s.google(b, 'bundle_smg', x); await s.google(b, 'bundle_smg', y); await s.voidIt(x); p = (await s.me(b)).profile; assert(p.weapons.includes('smg') && p.skins.includes('arctic')); assert.equal(p.lp, 1500); await s.voidIt(y); p = (await s.me(b)).profile; assert(!p.weapons.includes('smg')); assert.equal(p.lp, 0);
 }));
 test('refund news before the claim blocks it; partial refunds take a share; the sweep finds missed refunds', with_({}, async s => {

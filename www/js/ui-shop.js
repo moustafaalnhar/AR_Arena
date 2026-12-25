@@ -1,7 +1,7 @@
 // Armory (weapons, upgrades, skins, tacticals) and the real-money store.
 import * as E from './economy.js'; import { WEAPONS, MAINS, GADGETS } from './rules.js'; import { sfx } from './audio.js';
 import { $, U, el, btn, fill, ico, lpTag, pic, stage, stageMate, ask, toast, purchase, wear, offer, offerBtn, refusal, num, ltr, seasonOf } from './ui-core.js';
-const ALL = [...MAINS].sort((a, b) => E.WEAPON_SHOP[a].level - E.WEAPON_SHOP[b].level), SKIN_IDS = Object.keys(E.SKINS), TABS = ['weapon', 'upgrades', 'skins', 'tacticals', 'mate'];
+const ALL = [...MAINS].sort((a, b) => E.WEAPON_SHOP[a].lp - E.WEAPON_SHOP[b].lp), SKIN_IDS = Object.keys(E.SKINS), TABS = ['weapon', 'upgrades', 'skins', 'tacticals', 'mate'];
 let w = 'pistol', tab = 'weapon', look = null, tint = null, gadIcon = () => '';                                             // look = the skin being tried on, null = the one it wears
 export const setGadIcon = f => gadIcon = f;
 export function openArmory(weapon, at) { w = weapon || U.acct.profile.eq.weapon; if (at) tab = at; look = null; U.go('gear'); $('gearBody').scrollTop = 0; $('weapons').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }

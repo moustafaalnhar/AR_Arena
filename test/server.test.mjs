@@ -39,7 +39,7 @@ test('matches played offline are paid later, within the real time that passed; o
 }));
 
 test('parallel buying never spends the same LP twice', with_({}, async s => {
-  const a = await s.join(); s.rich(a, 700, E.xpFor(3)); const all = await Promise.all([...Array(8)].map(() => s.call('/v1/buy', { kind: 'weapon', id: 'smg' }, a)));
+  const a = await s.join(); s.rich(a, 1300, E.xpFor(3)); const all = await Promise.all([...Array(8)].map(() => s.call('/v1/buy', { kind: 'weapon', id: 'smg' }, a)));
   assert.equal(all.filter(r => r.ok).length, 1); assert(all.filter(r => !r.ok).every(r => r.code === 'owned')); const p = (await s.call('/v1/profile', undefined, a)).profile; assert.equal(p.lp, 300);
   s.rich(a, 450, 0); const up = await Promise.all([...Array(6)].map(() => s.call('/v1/buy', { kind: 'upgrade', id: 'pistol.mag' }, a))); assert.equal(up.filter(r => r.ok).length, 2);          // 150 + 300
   assert.equal((await s.call('/v1/profile', undefined, a)).profile.lp, 0); assert(up.some(r => r.code === 'poor'));
@@ -59,9 +59,9 @@ test('a day of invented matches stays inside the daily limits', with_({}, async 
 
 test('equip: rules apply', with_({}, async s => { const a = await s.join(); assert.equal((await s.call('/v1/equip', { slot: 'weapon', id: 'sniper' }, a)).code, 'locked'); assert((await s.call('/v1/equip', { slot: 'skin', id: 'black', weapon: 'pistol' }, a)).ok); assert((await s.call('/v1/equip', { slot: 'medal', id: null }, a)).ok); }));
 
-test('an edited phone profile is worth at most level 5 and 1,500 LP', () => {
+test('an edited phone profile is worth at most level 5 and 500 LP', () => {
   const all = { ...E.newProfile(), xp: 1e9, lp: 1e8, weapons: Object.keys(E.WEAPON_SHOP), skins: Object.keys(E.SKINS), medals: Object.keys(E.MEDALS), up: Object.fromEntries(Object.keys(E.WEAPON_SHOP).map(w => [w, { mag: 5, reload: 5, steady: 5 }])), stats: Object.fromEntries(Object.keys(E.newProfile().stats).map(k => [k, 1e9])), bought: [{ id: 'lp_16000', txn: 'fake' }] };
-  const p = trusted(all, 0), free = new Set(['smg', 'desert']); assert.equal(E.levelOf(p.xp), 5);
+  const p = trusted(all, 0), free = new Set(['desert']); assert.equal(E.levelOf(p.xp), 5);
   const worth = p.lp + p.weapons.reduce((n, w) => n + (free.has(w) ? 0 : E.WEAPON_SHOP[w].lp), 0) + p.skins.reduce((n, k) => n + (free.has(k) ? 0 : E.SKINS[k].lp), 0) + p.medals.reduce((n, m) => n + (E.MEDALS[m].lp || 0), 0) + Object.values(p.up).flatMap(Object.values).reduce((n, l) => n + E.UPGRADE_LP.slice(0, l).reduce((a, b) => a + b, 0), 0);
   assert(worth <= IMPORT.lp, String(worth)); assert.deepEqual(p.bought, []); for (const m of ['ace', 'hunter', 'champion', 'wave20', 'veteran', 'bossbane', 'headhunter']) assert(!p.medals.includes(m), m); assert(!p.weapons.includes('sniper'));
   const small = { ...E.newProfile(), xp: 700, lp: 220 }; assert.deepEqual({ xp: trusted(small, 0).xp, lp: trusted(small, 0).lp }, { xp: 700, lp: 220 }); assert.doesNotThrow(() => trusted(JSON.parse('{"__proto__":{"lp":5},"up":{"rifle":7},"eq":4,"daily":[],"weapons":{}}'), 0));
@@ -93,7 +93,7 @@ test('rate limits: per account, per address and for wrong secrets', with_({ limi
 test('the client address: headers count only behind a known proxy', () => { const q = (ip, xff) => ({ socket: { remoteAddress: ip }, headers: { 'x-forwarded-for': xff } }); assert.equal(addressOf(q('::ffff:1.2.3.4', '9.9.9.9'), 0), '1.2.3.4'); assert.equal(addressOf(q('127.0.0.1', 'fake, 5.5.5.5'), 1), '5.5.5.5'); assert.equal(addressOf(q('2001:db8:1:2:3::9'), 0), addressOf(q('2001:db8:1:2:ffff::1'), 0)); assert.notEqual(addressOf(q('2001:db8:1:2::9'), 0), addressOf(q('2001:db8:1:3::9'), 0)); });
 
 test('an unexpected failure rolls back and leaks nothing', with_({}, async s => {
-  const a = await s.join(); s.rich(a, 700, E.xpFor(3)); s.db.raw.exec(`CREATE TRIGGER boom BEFORE UPDATE ON accounts BEGIN SELECT RAISE(ABORT, 'secret detail'); END`); const r = await s.call('/v1/buy', { kind: 'weapon', id: 'smg' }, a); assert.equal(r.status, 500); assert.equal(r.code, 'error'); assert(!JSON.stringify(r).includes('secret detail')); assert.equal(s.ledger(a).length, 0);
+  const a = await s.join(); s.rich(a, 1300, E.xpFor(3)); s.db.raw.exec(`CREATE TRIGGER boom BEFORE UPDATE ON accounts BEGIN SELECT RAISE(ABORT, 'secret detail'); END`); const r = await s.call('/v1/buy', { kind: 'weapon', id: 'smg' }, a); assert.equal(r.status, 500); assert.equal(r.code, 'error'); assert(!JSON.stringify(r).includes('secret detail')); assert.equal(s.ledger(a).length, 0);
   s.db.raw.exec('DROP TRIGGER boom'); assert((await s.call('/v1/buy', { kind: 'weapon', id: 'smg' }, a)).ok);
 }));
 
