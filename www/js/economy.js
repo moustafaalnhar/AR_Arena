@@ -114,6 +114,8 @@ export function equip(prev, slot, id, weapon, now = Date.now()) {
   const p = clone(prev); if (slot === 'weapon' && MAINS.includes(id) && (p.weapons.includes(id) || trying(p, now) === id)) p.eq.weapon = id; else if (slot === 'skin' && p.skins.includes(id) && p.weapons.includes(weapon)) p.eq.skins[weapon] = id; else if (slot === 'medal' && (id === null || p.medals.includes(id))) p.eq.medal = id; else if (slot === 'role' && MATE.roles.includes(id)) p.mate.role = id; else if (slot === 'paint' && p.mate.paints.includes(id)) p.mate.paint = id; else return fail('locked'); return { ok: true, profile: p };
 }
 /** Only call after the store has confirmed the payment. txn makes it safe to call twice. */
+/** Price in Iraqi dinars, for payments through Wayl. The market rate was about 1,500 to the dollar in 2026. */
+export const IQD = 1500, iqd = id => PRODUCTS[id].usd * IQD;
 export function grantProduct(prev, product, txn, now = Date.now()) {
   if (!own(PRODUCTS, product) || typeof txn !== 'string' || !txn) return fail('unknown'); if (prev.bought.some(b => b.txn === txn)) return { ok: true, profile: prev, got: give(clone(prev), {}), repeat: true };
   const p = clone(prev), got = give(p, PRODUCTS[product].give); if (PRODUCTS[product].give.pass) { today(p, now); if (p.season.pass) add(got, give(p, { lp: PASS_AGAIN })); else { p.season.pass = true; got.pass = p.season.n; for (let t = 0; t <= tierOf(p.season.xp); t++) add(got, give(p, passReward(p.season.n, t))); } } p.bought.push({ id: product, txn }); return { ok: true, profile: p, got };

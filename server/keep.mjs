@@ -10,14 +10,14 @@ export function createKeep({ db, now, load, view, save, ticket, social, signIn, 
   const methods = signIn?.methods || [], linked = id => db.all('SELECT method FROM links WHERE account = ? ORDER BY method', id).map(r => r.method), short = id => { const p = load(id).profile; return { level: E.levelOf(p.xp), lp: p.lp }; };
   const hasCode = id => !!db.get('SELECT code_hash FROM accounts WHERE id = ?', id)?.code_hash, state = id => ({ methods, linked: linked(id), hasCode: hasCode(id), user: logins.user(id) });
   /** Nothing would be lost: never played, never paid, nobody knows it. */
-  const untouched = id => { const p = load(id).profile; return !p.xp && !p.lp && !p.bought.length && !linked(id).length && !hasCode(id) && !logins.user(id) && !db.get('SELECT 1 FROM purchases WHERE account = ?', id) && !db.get('SELECT 1 FROM friends WHERE a = ?1 OR b = ?1', id) && !db.get('SELECT 1 FROM members WHERE account = ?', id); };
+  const untouched = id => { const p = load(id).profile; return !p.xp && !p.lp && !p.bought.length && !linked(id).length && !hasCode(id) && !logins.user(id) && !db.get('SELECT 1 FROM purchases WHERE account = ?', id) && !db.get(`SELECT 1 FROM orders WHERE account = ? AND state = 'open'`, id) && !db.get('SELECT 1 FROM friends WHERE a = ?1 OR b = ?1', id) && !db.get('SELECT 1 FROM members WHERE account = ?', id); };
   /** Gives this phone the account and shuts out the phone that had it before. */
   function moveTo(id, from) { const secret = randomBytes(32).toString('base64url'); db.run('UPDATE accounts SET secret_hash = ?, seen = ? WHERE id = ?', sha(secret), now(), id); if (untouched(from)) wipe(from); const a = load(id); log('moved', {}); return { ok: true, id, secret, ...view(a), ticket: ticket(a, now()), link: state(id), me: social.me(id) }; }
   const conflict = (there, here) => ({ ok: false, code: 'conflict', there: short(there), here: short(here) });
   function wipe(id) {
     // A receipt must stay unusable for ever, so its fingerprint stays, without any trace of who it belonged to.
     db.run(`UPDATE purchases SET account = NULL, order_id = NULL, token = NULL, got = '{}', portion = 1, taken = 0, finished = 1, updated = ? WHERE account = ?`, now(), id);
-    social.forget(id); for (const t of ['tickets', 'ledger', 'ops', 'links', 'flows', 'logins']) db.run(`DELETE FROM ${t} WHERE account = ?`, id); db.run('DELETE FROM accounts WHERE id = ?', id);
+    db.run('UPDATE orders SET account = NULL WHERE account = ?', id); social.forget(id); for (const t of ['tickets', 'ledger', 'ops', 'links', 'flows', 'logins']) db.run(`DELETE FROM ${t} WHERE account = ?`, id); db.run('DELETE FROM accounts WHERE id = ?', id);
   }
   const codeOwner = raw => { const c = plainCode(raw); return c.length === 24 ? db.get('SELECT id FROM accounts WHERE code_hash = ?', hex(c))?.id : undefined; };
   const logins = createLogins({ db, now, load, view, save, social, state, conflict, untouched, moveTo, codeOwner, log });

@@ -1,4 +1,5 @@
 // Armory (weapons, upgrades, skins, tacticals) and the real-money store.
+import { open as signUp } from './ui-sign.js';
 import * as E from './economy.js'; import { WEAPONS, MAINS, GADGETS } from './rules.js'; import { sfx } from './audio.js';
 import { $, U, el, btn, fill, ico, lpTag, pic, stage, stageMate, ask, toast, purchase, wear, offer, offerBtn, refusal, num, ltr, seasonOf } from './ui-core.js';
 const ALL = [...MAINS].sort((a, b) => E.WEAPON_SHOP[a].lp - E.WEAPON_SHOP[b].lp), SKIN_IDS = Object.keys(E.SKINS), TABS = ['weapon', 'upgrades', 'skins', 'tacticals', 'mate'];
@@ -76,7 +77,7 @@ function mateAct() {
 /* Store: a price is only ever the text the store sent */
 let prices = null, asking = false, paying = '', ask4 = 0; const once = (p, id) => E.PRODUCTS[id].type === 'once' && p.bought.some(b => b.id === id);
 export async function openStore() { U.go('store'); $('store').scrollTop = 0; ask4++; prices = null; asking = false; store(); }
-async function load() { const s = U.acct.store, n = ++ask4; asking = true; let got = []; try { got = await s.products(); } catch (e) { console.warn(e); } if (n !== ask4) return; asking = false; prices = new Map(got.filter(x => x && Object.hasOwn(E.PRODUCTS, x.id) && x.price).map(x => [x.id, String(x.price)])); store(); }
+async function load() { const s = U.acct.store, n = ++ask4; asking = true; let got = []; try { got = await s.products(); } catch (e) { console.warn(e); } if (n !== ask4) return; asking = false; prices = new Map(got.filter(x => x && Object.hasOwn(E.PRODUCTS, x.id) && (x.price || x.iqd)).map(x => [x.id, x.iqd ? U.t('iqd', x.iqd) : String(x.price)])); store(); }
 export function store() {
   const t = U.t, p = U.acct.profile, s = U.acct.store, ids = Object.keys(E.PRODUCTS), packs = ids.filter(i => E.PRODUCTS[i].type === 'consumable' && !E.PRODUCTS[i].give.pass), sets = ids.filter(i => !packs.includes(i));
   if (s.available && !prices && !asking) load();                          // the store can also open later, while this screen is showing
@@ -89,12 +90,17 @@ export function store() {
     return el('article', 'set', el('div', 'art n' + (ws.length || sk.length), ...(ws.length ? ws.map(x => pic(x, sk[0] || 'black')) : sk.map(x => pic('rifle', x)))), el('h3', '', titleOf(id)), el('ul', '', ...ws.map(x => it(t(x) + t('comma') + t(x + '_d'), p.weapons.includes(x))), ...sk.map(x => it(t('skin_n', t('s_' + x)), p.skins.includes(x))), g.lp ? it(t('n_lp', g.lp)) : null), foot(id, all));
   };
   const why = !s.available && el('div', 'why', t('store_' + (['web', 'setup', 'offline'].includes(s.reason) ? s.reason : 'offline')));
+  const how = s.available && s.way === 'wayl' && el('p', paying && paying !== 'restore' ? 'why' : 'note', t(paying && paying !== 'restore' ? 'pay_wait' : 'pay_note'));
   const debt = U.acct.debt > 0 && el('div', 'why', t('debt', U.acct.debt));
-  fill($('storeIn'), why, debt, el('p', 'note', t('store_note')), el('h2', '', t('sets')), el('div', 'sets', ...sets.map(set)), el('h2', '', t('packs')), el('div', 'packs', ...packs.map(id => el('article', 'pack', ico('lp'), el('b', '', num(E.PRODUCTS[id].give.lp)), el('small', '', t('lp')), foot(id)))), s.available && (() => { const b = btn('btn alt', 'restore', restore, t('restore')); b.disabled = !!paying; return b; })());
+  fill($('storeIn'), why, how, debt, el('p', 'note', t('store_note')), el('h2', '', t('sets')), el('div', 'sets', ...sets.map(set)), el('h2', '', t('packs')), el('div', 'packs', ...packs.map(id => el('article', 'pack', ico('lp'), el('b', '', num(E.PRODUCTS[id].give.lp)), el('small', '', t('lp')), foot(id)))), s.available && (() => { const b = btn('btn alt', 'restore', restore, t('restore')); b.disabled = !!paying; return b; })());
 }
+let guestOk = false;
 const titleOf = id => E.PRODUCTS[id].type === 'consumable' && !E.PRODUCTS[id].give.pass ? U.t('n_lp', E.PRODUCTS[id].give.lp) : U.t(id);
 async function pay(id) {
-  if (paying) return; sfx.click(); paying = id; store(); let r; try { r = await U.acct.store.purchase(id); } catch (e) { console.warn(e); r = { ok: false, code: 'failed' }; } paying = ''; store();
+  if (paying) return; sfx.click(); const s = U.acct.store, l = U.acct.link || {};
+  // The dialog comes first and its button leads on, because the browser only opens the payment page right after a tap.
+  if (s.way === 'wayl' && !l.user && !(l.linked || []).length && !l.hasCode && !guestOk) { const a = await ask({ title: U.t('pay_guest_t'), body: [el('p', '', U.t('pay_guest_b'))], yes: U.t('w_new'), no: U.t('pay_guest_go') }); if (a) return signUp('new'); if (a === null) return; guestOk = true; }
+  if (s.way === 'wayl') $('store').scrollTop = 0; paying = id; store(); let r; try { r = await U.acct.store.purchase(id); } catch (e) { console.warn(e); r = { ok: false, code: 'failed' }; } paying = ''; store();
   if (r.ok) { sfx.buy(); await ask({ title: U.t('bought', titleOf(id)), body: [el('p', '', U.t('thanks_b'))], no: U.t('done') }); return; }
   if (r.code === 'pending') { sfx.click(); await ask({ title: U.t('pay_pending'), body: [el('p', '', U.t('pay_pending_b'))], no: U.t('done') }); return; } if (r.code !== 'cancelled') sfx.deny(); toast(U.t({ cancelled: 'pay_cancelled', unavailable: 'pay_unavailable' }[r.code] || 'pay_failed'), r.code !== 'cancelled');
 }

@@ -20,6 +20,8 @@ function readJson(req, limit) {
   });
 }
 
+function readRaw(req, limit) { return new Promise((ok, no) => { const parts = []; let n = 0; req.on('data', c => { n += c.length; if (n > limit) no(new Refused('too_big')); else parts.push(c); }); req.on('end', () => ok(Buffer.concat(parts))); req.on('error', () => no(new Refused('bad_request', 'aborted'))); req.on('aborted', () => no(new Refused('bad_request', 'aborted'))); }); }
+
 export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tls = null, pages = null, now = Date.now, log = () => { } }) {
   const L = { ...LIMITS, ...limits }, limiter = createLimiter({ now }), S = game.SHAPES, allowed = new Set(origins);
   const slow = (key, n, ms) => { const s = limiter.hit(key, n, ms); if (s) throw Object.assign(new Refused('slow_down'), { wait: s }); };
@@ -53,13 +55,16 @@ export function createApp({ game, db, origins = [], proxies = 0, limits = {}, tl
     'POST /v1/equip': post(S.equip, (id, b) => game.equip(id, b)),
     'POST /v1/purchases': user(async (id, c) => { slow('pay:' + id, L.purchase, MIN); const b = S.purchase(await c.json(32768)); if (limiter.over('lie:' + id, L.fakeReceipts)) slow('lie:' + id, L.fakeReceipts, 60 * MIN);
       try { return await game.purchase(id, b); } catch (e) { if (e instanceof Refused && e.code === 'invalid' && !e.retry) limiter.hit('lie:' + id, L.fakeReceipts, 60 * MIN); throw e; } }),
+    'POST /v1/pay/order': post(S.order, (id, b) => { slow('pay:' + id, L.purchase, MIN); return game.pay.order(id, b); }), 'POST /v1/pay/check': post(S.check, (id, b) => { slow('look:' + id, 40, MIN); return game.pay.check(id, b); }),
+    // Wayl sends JSON but calls it plain text, and signs the exact bytes.
+    'POST /v1/webhooks/wayl': async c => { const raw = await c.raw(65536); return { ok: true, result: await game.pay.notice(raw, c.req.headers['x-wayl-signature-256']) }; },
     'POST /v1/webhooks/apple': async c => { const b = await c.json(131072); return { ok: true, result: await game.appleNotice(b.signedPayload) }; },
     'POST /v1/webhooks/google': async c => { const b = await c.json(65536); return { ok: true, result: await game.googleNotice(c.req.headers.authorization, b) }; },
   };
   const paths = new Set(Object.keys(routes).map(k => k.split(' ')[1]));
 
   async function handle(req, res) {
-    const c = { req, ip: addressOf(req, proxies), status: 200, json: n => readJson(req, n) }, origin = req.headers.origin, path = (req.url || '').split('?')[0], head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin' };
+    const c = { req, ip: addressOf(req, proxies), status: 200, json: n => readJson(req, n), raw: n => readRaw(req, n) }, origin = req.headers.origin, path = (req.url || '').split('?')[0], head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', vary: 'Origin' };
     let body;
     try {
       if (pages && (req.method === 'GET' || req.method === 'HEAD') && !paths.has(path) && !path.startsWith('/v1/')) { slow('web:' + c.ip, L.web, MIN); if (await pages(req, res, path)) return; }

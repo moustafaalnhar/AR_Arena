@@ -83,3 +83,12 @@ With `ALLOW_SANDBOX=1` anyone in your TestFlight or license tester list gets LP 
 - Players can keep their account: the recovery code works at once; Google and Apple sign-in need the settings in BACKEND.md. On iPhone the game shows Google only when Apple is set up too.
 - `docs/PRIVACY.md` is a draft for the privacy policy. Have it checked, above all if children play: Google Play's Families rules and Apple's Kids category add requirements, and many countries ask for a parent's consent.
 - Account deletion is in the game. Google Play also asks for a web page where people can request it.
+
+## Wayl: payments in Iraqi dinars
+For the Android version from our own website and for the browser game. Copies from Google Play and all iPhone copies never offer it, because those stores only allow their own payment. The price is `usd` × 1,500 dinars (`IQD` in `economy.js`).
+
+How it works: the player taps a price, the game server creates an order at Wayl and gets a payment page, the player pays there, and the server asks Wayl itself whether the money arrived before it gives anything. Wayl's message is only a hint; when it gets lost, the server asks again every three minutes. Nothing has to be entered in Wayl's product list.
+
+On the server, as root: `ararena-pay` (asks for the key, test payments for one named player), `ararena-pay live` (real payments; test purchases are taken back), `ararena-pay off`, `ararena-pay list`. The key is only in `/etc/ararena.env`. Never put it in this repository.
+
+Refunds: make them in Wayl. The goods go back within six hours. `pay_nobody` in the log means that someone paid after deleting the account: return that money by hand.

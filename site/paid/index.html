@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Back to AR Arenas</title><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="icon" href="../img/icon.png"><meta name="theme-color" content="#061319"><link rel="stylesheet" href="../page.css">
+<style>main{text-align:center}a.go{display:inline-block;text-decoration:none;margin:18px 0}</style>
+</head>
+<body>
+<header><div><a href="../"><img src="../img/logo.svg" alt="AR Arenas"></a></div></header>
+<main>
+<h1>Go back to the game</h1>
+<p>Your items arrive in the game by themselves as soon as the payment is confirmed.</p>
+<h1 lang="ar" dir="rtl">ارجع إلى اللعبة</h1>
+<p lang="ar" dir="rtl">تصل مشترياتك إلى اللعبة تلقائياً حال تأكيد الدفع.</p>
+<p><a class="go" id="go" href="com.ararena.game://link?paid=1">Back to the game · العودة إلى اللعبة</a></p>
+</main>
+<script>
+// The browser game waits in the window behind this one; the Android game is opened through its own address.
+const web = !!window.opener || !/Android/i.test(navigator.userAgent), go = document.getElementById('go');
+if (web) { go.removeAttribute('href'); go.style.cursor = 'pointer'; go.onclick = () => { window.close(); setTimeout(() => location.href = '../play/', 400); }; if (window.opener) setTimeout(() => window.close(), 2500); }
+history.replaceState(null, '', location.pathname);
+</script>
+</body>
+</html>

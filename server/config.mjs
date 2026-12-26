@@ -12,7 +12,10 @@ export function readConfig(env = process.env) {
   if (wantG && !(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)) throw Error('set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither'); if (wantA && !(key && A.every(k => env[k]))) throw Error('Sign in with Apple needs ' + A.join(', ') + ' and APPLE_KEY or APPLE_KEY_FILE');
   const id = env.APP_ID || 'com.ararena.game', allowSandbox = env.ALLOW_SANDBOX === '1';
   if (!!env.TLS_CERT !== !!env.TLS_KEY) throw Error('set both TLS_CERT and TLS_KEY, or neither');
+  const testers = (env.WAYL_TESTERS || '').split(',').map(s => s.trim()).filter(Boolean); if (env.WAYL_KEY && !['test', 'live'].includes(env.WAYL_ENV)) throw Error('WAYL_ENV must be test or live');
+  if (env.WAYL_KEY && !/^https:\/\/[^/]+$/.test(url)) throw Error('PUBLIC_URL must be the https address of this server, for payments through Wayl');
   return {
+    wayl: env.WAYL_KEY ? { key: env.WAYL_KEY, env: env.WAYL_ENV, testers, publicUrl: url, back: env.WAYL_BACK || 'https://ararenas.online/paid/', secret: env.TICKET_SECRET } : null,
     // Only for a machine where another web server already has ports 80 and 443; otherwise a proxy in front does this better.
     tls: env.TLS_CERT ? { cert: readFileSync(env.TLS_CERT), key: readFileSync(env.TLS_KEY), minVersion: 'TLSv1.2' } : null,
     port: whole(env, 'PORT', 8787), host: env.HOST || '127.0.0.1', file: env.DB_FILE || 'ararena.db', secret: env.TICKET_SECRET, proxies: whole(env, 'TRUST_PROXY', 0), allowSandbox, early: env.IMPORT_EARLY === '1',

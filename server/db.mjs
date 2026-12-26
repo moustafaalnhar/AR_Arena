@@ -48,6 +48,10 @@ const MIGRATIONS = [`
     salt BLOB NOT NULL, hash BLOB NOT NULL, created INTEGER NOT NULL, changed INTEGER NOT NULL) STRICT;
 `, `
   CREATE TABLE oops (key TEXT PRIMARY KEY, app INTEGER NOT NULL, place TEXT NOT NULL, text TEXT NOT NULL, stack TEXT NOT NULL, phone TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 1, first INTEGER NOT NULL, last INTEGER NOT NULL) STRICT;   -- errors in the game, without any account
+`, `
+  CREATE TABLE orders (ref TEXT PRIMARY KEY, account TEXT REFERENCES accounts(id), product TEXT NOT NULL, iqd INTEGER NOT NULL, env TEXT NOT NULL, url TEXT,      -- payments through Wayl; no account: it was deleted
+    state TEXT NOT NULL DEFAULT 'open', asked INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL) STRICT;                              -- state: open, paid, dead
+  CREATE INDEX orders_account ON orders(account, created); CREATE INDEX orders_state ON orders(state, created);
 `];
 
 export function openDb(file = ':memory:') {

@@ -43,18 +43,18 @@ let onStage = ''; export function stage(weapon, skin) { const k = weapon + '|' +
 export function stageTrooper(weapon, skin) { const k = 'troop|' + weapon + skin; if (k !== onStage) { onStage = k; U.W.displayTrooper(weapon, skin); } }
 export function stageMate(paint, role) { const k = 'mate|' + paint + role; if (k !== onStage) { onStage = k; U.W.displayMate(paint, role); } }
 
-/* One confirm box and one toast for the whole app */
+/* One confirm box and one toast for the whole app. The answer is true, false, or null when the box was only closed */
 let close = null;
 export function ask({ title, body = [], yes, no = U.t('cancel') }) {
-  close?.(false); $('toast').classList.remove('on'); const from = document.activeElement, box = $('dlg'), rest = [...document.body.children].filter(e => e !== box && e !== $('toast') && !e.inert);
+  close?.(null); $('toast').classList.remove('on'); const from = document.activeElement, box = $('dlg'), rest = [...document.body.children].filter(e => e !== box && e !== $('toast') && !e.inert);
   sfx.open(); return new Promise(ok => {
     const h = el('h2', '', title); h.id = 'dlgT'; const end = v => { close = null; box.hidden = true; box.onclick = null; rest.forEach(e => e.inert = false); from?.isConnected && from.focus?.({ preventScroll: true }); ok(v); }; close = end;
     const y = yes && btn('btn go', 'yes', () => { sfx.click(); end(true); }, yes), n = btn('btn alt', 'no', () => { sfx.click(); end(false); }, no);
-    box.replaceChildren(el('div', 'dbox', h, ...body, el('div', 'row', n, y))); box.hidden = false; rest.forEach(e => e.inert = true); box.onclick = e => { if (e.target === box) end(false); }; (y || n).focus({ preventScroll: true });
+    box.replaceChildren(el('div', 'dbox', h, ...body, el('div', 'row', n, y))); box.hidden = false; rest.forEach(e => e.inert = true); box.onclick = e => { if (e.target === box) end(null); }; (y || n).focus({ preventScroll: true });
   });
 }
-export const dismiss = () => close?.(false);
-addEventListener('keydown', e => { if (e.key === 'Escape') close?.(false); });
+export const dismiss = () => close?.(null);
+addEventListener('keydown', e => { if (e.key === 'Escape') close?.(null); });
 export function toast(text, bad) { const b = $('toast'); b.textContent = text; b.classList.toggle('bad', !!bad); b.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => b.classList.remove('on'), 2600); }
 
 /* Buying with LP: always one confirmation that shows the balance afterwards */

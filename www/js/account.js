@@ -10,6 +10,7 @@
 //   acct.store.reason                                 when not available: 'web' | 'setup' | 'offline'
 //   await acct.store.products()                       -> [{ id, price }] price is the store's own localised text, only products the store returned
 //   await acct.store.purchase(productId)              -> { ok, got } | { ok:false, code: 'cancelled'|'pending'|'failed'|'unavailable' }
+//   acct.store.way                                    'wayl' (a payment page, prices in dinars as { id, iqd }) or 'store'
 //   await acct.store.restore()                        -> { ok, count }
 //   acct.link = { available, methods, linked, hasCode, createCode(), useCode(code, keep), signIn(method, keep), signOut() }
 //       createCode -> { ok, code }. useCode and signIn -> { ok } | { ok:false, code:'conflict', there:{level,lp}, here:{level,lp} }: ask the player, then call
@@ -28,7 +29,7 @@
 // With a server: `base` is the profile the server last sent. Matches and equips that have not reached it yet wait in a queue that survives
 // a restart, and the profile shown is base plus that queue. The server decides what everything was really worth.
 import * as E from './economy.js';
-import { SERVER } from './config.js';
+import { SERVER, CHANNEL } from './config.js';
 import { trusted, toText, fromText } from './import.js';
 
 const KEY = 'ararena.profile', ACC = 'ararena.account', PLUGIN = 'NativePurchases', own = Object.hasOwn;
@@ -40,7 +41,7 @@ const heal = x => { try { return E.sanitize(x); } catch { return E.newProfile();
 const limit = ms => { if (AbortSignal.timeout) return AbortSignal.timeout(ms); const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };   // iPhone before iOS 16
 const usable = u => /^https:\/\/[^/]/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u);          // a real server must be encrypted
 
-export async function openAccount({ onChange = () => { }, server = SERVER, fetch = (...a) => globalThis.fetch(...a), waitMs = 6000 } = {}) {
+export async function openAccount({ onChange = () => { }, server = SERVER, fetch = (...a) => globalThis.fetch(...a), waitMs = 6000, channel = CHANNEL, beat = 3000 } = {}) {
   const url = String(server || '').replace(/\/+$/, ''), cap = globalThis.Capacitor, native = !!cap?.isNativePlatform?.(), side = native && (cap.getPlatform?.() === 'ios' ? 'apple' : 'google');
   let p = heal(read(KEY)); const noStore = reason => ({ available: false, reason, products: async () => [], purchase: async () => ({ ok: false, code: 'unavailable' }), restore: async () => ({ ok: false, count: 0 }) });
   const local = r => { if (r.ok && r.profile) { p = r.profile; write(KEY, p); changes++; onChange(p); } return r; }; let changes = 0;
@@ -96,7 +97,7 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
     let ok = st ? true : await join(); if (ok && !fresh) { const v = st.version, b = await call('/v1/profile', null, 'GET'); if (b?.ok) { take(b, v === st.version);   // the server is right even with an older version, for example after a backup was put back
       fresh = true; keep(); show(); } else ok = false; }
     ok = ok && await sendQueue() && await sendEquips();
-    if (ok) { net.reset(); openShop(); } else net.later();                                                   // the shop runs on its own: a slow one must never hold up a match
+    if (ok) { net.reset(); openShop(); wayl.late(); } else net.later();                                                   // the shop runs on its own: a slow one must never hold up a match
     if (was !== up) onChange(p);
   }), net = retry(() => sync());
   // A call that arrives while a sync is running needs one more round, because that sync may already have passed its part.
@@ -153,6 +154,31 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
     } };
   })();
 
+  /* ---- Wayl: a payment page in the browser, for the Android version from our own website and for the browser game. Google Play and the App Store only allow their own shops, so copies from there never offer it.
+     Nothing is granted here either: the server asks Wayl whether the money arrived, and this only waits for its answer. */
+  const wayl = (() => {
+    let busy = false; const on = () => !!st?.stores?.wayl && (native ? side === 'google' && channel === 'apk' : true), up_ = () => up && globalThis.navigator?.onLine !== false, DAYS = 72 * 36e5;
+    const look = async ref => { const b = await call('/v1/pay/check', ref ? { ref } : {}); if (b?.ok) { take(b); keep(); show(); } return b; };
+    async function purchase(id) {
+      if (busy || !on() || !own(E.PRODUCTS, id)) return { ok: false, code: 'unavailable' }; const win = native ? null : globalThis.open('about:blank', 'arpay', 'popup,width=480,height=760'); if (!native && !win) return { ok: false, code: 'failed' }; busy = true;   // the window must open inside the tap
+      try {
+        const b = await call('/v1/pay/order', { product: id }); if (!b?.ok) { win?.close(); if (b?.profile) { take(b); keep(); show(); } return { ok: false, code: b?.code === 'unavailable' || !b ? 'unavailable' : 'failed' }; }
+        let left = false, bad = false, after = 0, last = 'open'; const until = Date.now() + 20 * 6e4; st.pay = Date.now(); keep();
+        if (native) { waiting = { flow: null, end: () => left = true }; hear(); plug('Browser', 'open', { url: b.url }).catch(() => bad = true); } else win.location.href = b.url;
+        for (;;) {
+          await sleep(beat); if (bad) return { ok: false, code: 'failed' }; if (win?.closed && globalThis.document?.hasFocus?.() !== false) left = true;
+          const c = await look(b.ref); if (c?.ok) { last = c.state; if (last === 'paid') return { ok: true, got: c.got }; if (last === 'dead') return { ok: false, code: 'failed' }; }
+          if (left && ++after >= 3) return { ok: false, code: last === 'busy' ? 'pending' : 'cancelled' }; if (Date.now() > until) return { ok: false, code: 'pending' };
+        }
+      } finally { busy = false; if (native) { waiting = null; plug('Browser', 'close').catch(() => { }); } else if (!win.closed) win.close(); }
+    }
+    return { on, purchase, get available() { return on() && up_(); }, get reason() { return up_() ? undefined : 'offline'; }, products: async () => Object.keys(E.PRODUCTS).map(id => ({ id, iqd: E.iqd(id) })),
+      restore: async () => { const b = await look(); return b?.ok ? { ok: true, count: b.count } : { ok: false, count: 0 }; },
+      late: async () => { if (st?.pay && !busy && on()) { if (Date.now() - st.pay > DAYS) delete st.pay; else await look(); } } };       // paid after the player had already come back
+  })();
+  const store = { get way() { return wayl.on() ? 'wayl' : 'store'; }, get available() { return (wayl.on() ? wayl : shop.face).available; }, get reason() { return (wayl.on() ? wayl : shop.face).reason; },
+    products: () => (wayl.on() ? wayl : shop.face).products(), purchase: id => (wayl.on() ? wayl : shop.face).purchase(id), restore: () => (wayl.on() ? wayl : shop.face).restore() };
+
   const openShop = once(async () => { if (await shop.open()) till.reset(); else till.later(); }), till = retry(() => openShop());
 
   /* ---- keeping the account, and other people ---- */
@@ -203,7 +229,7 @@ export async function openAccount({ onChange = () => { }, server = SERVER, fetch
   globalThis.addEventListener?.('online', () => { net.reset(); sync(); }); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden) { fresh = false; sync(); } });
   if (st) show(); sync();
   return {
-    get profile() { return p; }, get online() { return !!st; }, get debt() { return st?.debt || 0; }, store: shop.face, link, social, remove, deleteAccount: remove, get moved() { return locked; },
+    get profile() { return p; }, get online() { return !!st; }, get debt() { return st?.debt || 0; }, store, link, social, remove, deleteAccount: remove, get moved() { return locked; },
     async finishMatch(raw) {
       const result = clean(raw); if (!st) { const r = await phone.finishMatch(result); sync(); return r; }
       const guess = E.applyMatch(p, result, Date.now()), e = { result, at: Date.now() }; st.queue.push(e); if (st.queue.length > 100) st.queue.shift(); keep(); show();
