@@ -91,20 +91,21 @@ function setZoom(z) { zoomed = z; const k = zoomOf(); W.setZoom(k); W.setAds(z);
 let gadBtns = {}; function drawGads() { gadBtns = {}; $('gbar').replaceChildren(...S.gads.map(g => { const b = document.createElement('button'); b.className = 'gb'; b.id = 'g_' + g; gadBtns[g] = b; b.ariaLabel = t(g); b.innerHTML = icon(g) + '<u></u>'; b.onpointerdown = e => { e.preventDefault(); useGadget(g); }; return b; })); }
 
 function reload() { if (G?.loan && G.cur === G.loan.id && !G.reloadEnd) { if (G.loan.mags < 1) { if (G.mag[G.cur] <= 0) endLoan(); return; } if (G.mag[G.cur] < spec(G.cur).mag) G.loan.mags--; }
-  if (!G || G.reloadEnd || G.mag[G.cur] >= spec(G.cur).mag || !Battle.canReload(G)) return; const ms = spec(G.cur).reload; G.reloadEnd = now + ms; W.startReload(ms, spec(G.cur).mag - G.mag[G.cur]); sfx.reload(ms); }
+  if (!G || G.reloadEnd || G.mag[G.cur] >= spec(G.cur).mag || !Battle.canReload(G)) return; G.bn = 0; const ms = spec(G.cur).reload; G.reloadEnd = now + ms; W.startReload(ms, spec(G.cur).mag - G.mag[G.cur]); G.cur === 'sword' ? sfx.blade() : sfx.reload(ms); }
 // What the player can hold right now: a weapon on loan, their own, and the pistol
 const rack = () => [...new Set([G.loan?.id, G.main, SIDEARM].filter(Boolean))];
-function hold(k) { G.cur = k; G.reloadEnd = 0; G.readyAt = now + 380; setZoom(false); arm(k); $('cardG').src = thumb(k); sfx.swap(); }
+function hold(k) { G.cur = k; G.bn = G.rest = 0; G.reloadEnd = 0; G.readyAt = now + 380; setZoom(false); arm(k); $('cardG').src = thumb(k); sfx.swap(); }
 function swap() { if (!G || G.done || G.paused || scan) return; const l = rack(); if (l.length < 2) { sfx.empty(); Tips.tip('onegun'); return; } hold(l[(l.indexOf(G.cur) + 1) % l.length]); }
 const points = n => { const p = $('pts'); p.textContent = '+' + n; p.classList.add('show'); clearTimeout(points.t); points.t = setTimeout(() => p.classList.remove('show'), 500); };
 function trigger() {
-  if (!G || G.paused || G.done || !G.live || G.down || scan || G.reloadEnd || now < G.readyAt) return; const w = spec(G.cur);
+  if (!G || G.paused || G.done || !G.live || G.down || scan || G.reloadEnd || now < G.readyAt || now < G.rest) return; const w = spec(G.cur);
   const tier = G.kind === 'solo' ? G.tier - 1 : 0; if (now - G.shotAt < w.cd / (1 + tier * .13)) return;
   if (G.kind === 'tag' && !mine()?.alive) return;
   if (G.mag[G.cur] <= 0) { sfx.empty(); reload(); return; }
-  G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1, magnum: .3, dmr: .22, launcher: .5, rail: .55, frost: .05 }[G.cur] ?? .12); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
-  const heavy = ['shotgun', 'sniper', 'crossbow', 'magnum', 'launcher', 'rail'].includes(G.cur);
-  if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), (zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4)) * HELP[S.help], G.cur === 'shotgun' ? 1.2 : G.cur === 'rail' ? -1 : 0); W.shot(r?.on || r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
+  G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1, magnum: .3, dmr: .22, launcher: .5, rail: .55, frost: .05, sandstorm: .22, avalanche: .18, ghost: .28, eclipse: .62, owl: .34, sword: .16 }[G.cur] ?? .12); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
+  const heavy = ['shotgun', 'sniper', 'crossbow', 'magnum', 'launcher', 'rail', 'ghost', 'eclipse', 'owl', 'sword'].includes(G.cur);
+  if (w.burst) { G.bn = (G.bn || 0) + 1; if (G.bn >= w.burst || G.mag[G.cur] <= 0) { G.bn = 0; G.rest = now + w.rest; } }
+  if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), (zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4)) * HELP[S.help], G.cur === 'shotgun' ? 1.2 : G.cur === 'rail' ? -1 : w.close ? 1.6 : G.cur === 'eclipse' ? 1.3 : 0, w.close ? 8 : 0); W.shot(r?.on || r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
   else { const tw = Battle.towerAim(), attack = tw && mine().team === st.siege?.attackers; W.shot(tw ? W.towerPoint?.() : null, heavy, false, G.mag[G.cur] <= 0); if (tag('hit', attack) === null && attack) room.send({ t: 'towerhit', side: G.cur === SIDEARM }); }
   if (G.mag[G.cur] <= 0) setTimeout(() => G && G.mag[G.cur] <= 0 && reload(), 260);
 }
@@ -152,7 +153,7 @@ function target() {                                                   // who is 
   const b = Vis.vision.last; if (!b || performance.now() - b.t > Math.min(1000, Math.max(400, Vis.vision.ms * 2.5))) return null;
   const v = $('cam'), size = b.len * b.side / Math.min(v.videoWidth, v.videoHeight); let zone = b.zone;
   if (b.q) { const z = Battle.toScreen(0, 0).s, S = b.side * z, cx = innerWidth / 2, cy = innerHeight / 2; zone = Vis.classify(b.k.map(p => { const [x, y] = W.carry(cx + (p.x - .5) * S, cy + (p.y - .5) * S, b.q); return { x: (x - cx) / S + .5, y: (y - cy) / S + .5, s: p.s }; }))?.zone || null; }     // the answer is about an older picture: move that body to where it is on the screen now
-  return zone ? { b: zone === b.zone ? b : { ...b, zone }, far: size < .16 } : null;
+  return zone ? { b: zone === b.zone ? b : { ...b, zone }, far: size < .16, near: size > .27 } : null;
 }
 function tag(kind, quiet) {                                            // quiet: no complaint about an unknown shirt when the shot can hit the tower instead
   const h = target(); if (!h) return null;
@@ -161,7 +162,7 @@ function tag(kind, quiet) {                                            // quiet:
   const p = Vis.identify(h.b.sig, st.players.filter(p => p.id !== st.me && !p.waiting)) || Battle.atCrosshair();
   if (!p) { if (!quiet) { msg('', t('who'), 1800); Tips.tip('scan'); } return null; }
   const me = mine(), R = MODES[st.mode]; if (R.teams && p.team === me.team) { if (kind === 'hit' && !quiet) msg('', t('teammate'), 700); return null; } if (R.teams && !p.alive) { if (kind === 'hit' && !quiet) msg('', t('is_down', p.name), 700); return null; }
-  if (kind === 'hit') room.send({ t: 'hit', to: p.id, zone: h.b.zone, side: G.cur === SIDEARM }); return p.id;
+  if (kind === 'hit') room.send({ t: 'hit', to: p.id, zone: h.b.zone, side: G.cur === SIDEARM, near: h.near }); return p.id;
 }
 function useGadget(g) {
   if (!G || G.paused || G.done || !G.live || G.down || scan || now < (G.cd[g] || 0) || (G.kind === 'tag' && !mine()?.alive)) return;
@@ -385,7 +386,7 @@ function hud(dt) {
   const w = spec(G.cur);
   if (G.reloadEnd && now >= G.reloadEnd) { G.reloadEnd = 0; Battle.load(G); }
   G.bloom = Math.max(0, G.bloom - dt * 2.6); const gap = 7 + w.spread * 1.8 + G.bloom * 15, q = (id, d) => $(id).setAttribute('d', d); q('lU', `M0-${gap}v-9`); q('lD', `M0 ${gap}v9`); q('lL', `M-${gap} 0h-9`); q('lR', `M${gap} 0h9`);
-  const scoped = zoomed && G.cur === 'sniper' && !G.reloadEnd; $('scope').hidden = !scoped; W.hideGun(scoped); $('lines').style.opacity = zoomed ? 0 : 1; $('dotc').style.opacity = zoomed && !scoped ? 0 : 1; $('dotc').setAttribute('fill', scoped ? '#ff3b28' : '#fff');
+  const scoped = zoomed && w.scope && !G.reloadEnd; $('scope').hidden = !scoped; W.hideGun(scoped); $('lines').style.opacity = zoomed ? 0 : 1; $('dotc').style.opacity = zoomed && !scoped ? 0 : 1; $('dotc').setAttribute('fill', scoped ? '#ff3b28' : '#fff');
   G.hurt = Math.max(0, G.hurt - dt * 1.7); $('hurt').style.opacity = Math.max(G.hurt, G.hp < 35 && G.kind !== 'range' ? .45 : 0); $('shieldFx').style.opacity = G.shield > now ? .9 : 0;
   const tg = G.kind !== 'solo' && target(), aimT = G.kind === 'tag' && Battle.towerAim() && mine()?.team === st.siege?.attackers; $('cross').classList.toggle('on', !!tg || aimT || (G.kind === 'solo' && W.onTarget(w.spread)));
   const plain = G.kind === 'range' || G.kind === 'scan'; $('vit').hidden = plain; txt('hpT', Math.ceil(G.hp)); $('hpBar').style.width = $('hpGhost').style.width = G.hp + '%'; $('vit').classList.toggle('low', G.hp < 35);
@@ -419,7 +420,7 @@ function frame(ts) {
 function tickFrame(dt) {
   if (!G) { if (screen !== 'hud') W.step(dt, false, () => { }); return; }
   if (G.paused) return;
-  if (held && spec(G.cur).auto) trigger();
+  if (G.bn && (!spec(G.cur).burst || now - G.shotAt > 400)) G.bn = 0; if (G.bn || held && spec(G.cur).auto) trigger();
   if (G.kind === 'solo') { if (G.coop) squadStep(); soloStep(dt); } else { W.step(dt, false, () => { }); if (G.kind === 'tag') tagStep(); }
   if (screen === 'hud') hud(dt);
 }

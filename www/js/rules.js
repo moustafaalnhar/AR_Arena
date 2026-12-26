@@ -4,7 +4,7 @@ export const WEAPONS = {
   smg:     { dmg: 10, cd: 75,   mag: 35, reload: 1500, auto: true,  spread: 1.9, zoom: 1.5 },
   lmg:     { dmg: 13, cd: 95,   mag: 80, reload: 4200, auto: true,  spread: 1.8, zoom: 1.7 },
   shotgun: { dmg: 42, cd: 800,  mag: 7,  reload: 2600, auto: false, spread: 6,   zoom: 1.3 },
-  sniper:  { dmg: 75, cd: 1400, mag: 5,  reload: 2900, auto: false, spread: .9,  zoom: 4.5 },
+  sniper:  { dmg: 75, cd: 1400, mag: 5,  reload: 2900, auto: false, spread: .9,  zoom: 4.5, scope: true },
   // like: whose grip, reload and place in the hand it shares
   blaster: { dmg: 30, cd: 290,  mag: 10, reload: 1300, auto: false, spread: 1.6, zoom: 1.5, like: 'pistol' },
   zap:     { dmg: 9,  cd: 68,   mag: 45, reload: 1700, auto: true,  spread: 2.2, zoom: 1.5, like: 'smg' },
@@ -15,9 +15,17 @@ export const WEAPONS = {
   frost:   { dmg: 9,  cd: 80,   mag: 40, reload: 1900, auto: true,  spread: 2.4, zoom: 1.5, like: 'smg' },        // slows drones down
   launcher:{ dmg: 70, cd: 1050, mag: 6,  reload: 3000, auto: false, spread: 3,   zoom: 1.6, like: 'rifle' },     // every hit is a blast
   rail:    { dmg: 95, cd: 1700, mag: 4,  reload: 3000, auto: false, spread: .8,  zoom: 3.2, like: 'sniper' },    // goes through everything in line
+  sandstorm: { dmg: 19, cd: 135, mag: 25, reload: 2100, auto: true, spread: 1.7, zoom: 1.8, like: 'rifle' },     // hits hard, kicks hard
+  cobra:   { dmg: 12, cd: 84,   mag: 30, reload: 1700, auto: true,  spread: 1.7, zoom: 1.6, like: 'rifle' },
+  viper:   { dmg: 17, cd: 66,   mag: 30, reload: 1900, auto: false, spread: 1.1, zoom: 2.2, like: 'rifle', burst: 3, rest: 290 },   // three rounds for each pull
+  avalanche: { dmg: 15, cd: 100, mag: 120, reload: 5000, auto: true, spread: 2.1, zoom: 1.6, like: 'lmg' },
+  ghost:   { dmg: 64, cd: 1200, mag: 7,  reload: 2500, auto: false, spread: .8,  zoom: 4,   like: 'sniper', scope: true },
+  eclipse: { dmg: 92, cd: 1850, mag: 5,  reload: 3400, auto: false, spread: .8,  zoom: 6,   like: 'sniper', scope: true },
+  owl:     { dmg: 48, cd: 620,  mag: 10, reload: 2300, auto: false, spread: .9,  zoom: 5,   like: 'rifle', scope: true },
+  sword:   { dmg: 60, cd: 720,  mag: 6,  reload: 1800, auto: false, spread: 9,   zoom: 1.3, close: true },       // every swing throws a cut through the air; close up it ends the fight
   pistol:  { dmg: 22, cd: 230,  mag: 12, reload: 1200, auto: false, spread: 1.6, zoom: 1.4 },
 };
-export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper', 'blaster', 'zap', 'crossbow', 'minigun', 'magnum', 'dmr', 'frost', 'launcher', 'rail'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
+export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper', 'blaster', 'zap', 'crossbow', 'minigun', 'magnum', 'dmr', 'frost', 'launcher', 'rail', 'sandstorm', 'cobra', 'viper', 'avalanche', 'ghost', 'eclipse', 'owl', 'sword'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
 export const like = w => WEAPONS[w]?.like || w;
 export const GADGETS = {
   shield:  { cd: 20000 }, ammo: { cd: 18000 }, flash: { cd: 25000 },
@@ -121,13 +129,14 @@ function damage(m, a, b, dmg, now, zone) {
   checkEnd(m, now);
   return { r: 'kill', dmg, zone };
 }
-export function hit(m, from, to, zone, now, sidearm = false) {
+/** near: the phone saw the other player within reach of a blade. It counts only for a weapon made for it. */
+export function hit(m, from, to, zone, now, sidearm = false, near = false) {
   const a = m.players[from], b = m.players[to];
   if (m.phase !== 'play' || !a || !b || !a.alive || !b.alive || !isFoe(m, a, b) || !Object.hasOwn(ZONES, zone)) return null;
   const w = WEAPONS[sidearm === true ? SIDEARM : a.weapon];
   if (now - a.lastShot < w.cd * 0.6) return null;            // network jitter allowance, still stops rapid-fire cheating
   a.lastShot = now;
-  return damage(m, a, b, Math.round(w.dmg * ZONES[zone]), now, zone);
+  return damage(m, a, b, w.close && near === true ? HP : Math.round(w.dmg * ZONES[zone]), now, zone);
 }
 export function gadget(m, id, g, target, now) {
   const p = m.players[id];

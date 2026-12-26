@@ -131,7 +131,7 @@ export function createGame({ db, secret, apple = null, google = null, wayl = nul
   async function voidGoogle(token, isPartial, at) { const share = isPartial ? await partial(token) : 1; if (share) return revoke('google', googleKey(token), share, at); return 'old'; }
 
   // ---- Wayl: the phone asks for an order, the player pays on Wayl's page, and Wayl tells us. Goods are only ever given after Wayl itself confirmed the payment to this server.
-  const LABEL = id => { const p = E.PRODUCTS[id]; return 'AR Arenas: ' + (p.give.pass ? 'Season pass' : p.type === 'consumable' ? `${p.give.lp.toLocaleString('en')} LP` : { bundle_rifle: 'Raad pack', bundle_smg: 'Barq pack', bundle_heavy: 'Heavy pack', bundle_sniper: 'Sniper pack', skins_epic: 'Epic skins' }[id] || ((k, x) => k === 'gun' ? en[x] : k === 'skin' ? `${en['s_' + x]} skin` : k === 'set' ? `${en[x]} + ${en['s_' + E.PAIRS[x][0]]} skin` : id)(...id.split('_'))); };
+  const LABEL = id => { const p = E.PRODUCTS[id]; return 'AR Arenas: ' + (p.give.pass ? 'Season pass' : p.type === 'consumable' ? `${p.give.lp.toLocaleString('en')} LP` : { bundle_rifle: 'Thunder pack', bundle_smg: 'Lightning pack', bundle_heavy: 'Heavy pack', bundle_sniper: 'Sniper pack', skins_epic: 'Epic skins' }[id] || ((k, x) => k === 'gun' ? en[x] : k === 'skin' ? `${en['s_' + x]} skin` : k === 'set' ? `${en[x]} + ${en['s_' + E.PAIRS[x][0]]} skin` : id)(...id.split('_'))); };
   const payKey = ref => 'wayl:' + ref, close = (ref, state) => db.run('UPDATE orders SET state = ?, updated = ? WHERE ref = ?', state, now(), ref);
   /** Brings one order up to date with what Wayl said about it */
   function book(o, w) {

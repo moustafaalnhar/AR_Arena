@@ -59,18 +59,18 @@ const flashTex = [0, 1, 2, 3].map(n => { const c = document.createElement('canva
   for (let i = 0; i < arms * 7; i++) { const arm = i % arms, a = arm / arms * 6.283 + (r() - .5) * .42 + n, l = (26 + r() * 34) * (arm % 2 ? .72 : 1), w = 4 + r() * 8, g = x.createRadialGradient(l * .3, 0, 0, l * .3, 0, l * .7); g.addColorStop(0, '#ffe9b85e'); g.addColorStop(.35, '#ffab4838'); g.addColorStop(.75, '#e2521014'); g.addColorStop(1, '#80200000'); x.save(); x.rotate(a); x.scale(1, w / 34); x.fillStyle = g; x.fillRect(-64, -64, 128, 128); x.restore(); }
   const g = x.createRadialGradient(0, 0, 0, 0, 0, 34); g.addColorStop(0, '#fffdf2'); g.addColorStop(.28, '#ffe3a0d0'); g.addColorStop(.6, '#ff9a3c50'); g.addColorStop(1, '#ff700000'); x.fillStyle = g; x.fillRect(-64, -64, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; });
 const flash = new T.Sprite(new T.SpriteMaterial({ map: flashTex[0], blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthWrite: false, toneMapped: false })); flash.visible = false; rig.add(flash); let flashT = 0, flashS = .2;
-const GLOW = { blaster: '#5cf2ff', zap: '#a9c8ff', crossbow: '#ffd27a', frost: '#c4efff', launcher: '#ff8a3a', rail: '#b98aff' };
-const POP = { blaster: .2, zap: .2, minigun: .27, crossbow: .001, magnum: .34, dmr: .3, frost: .16, launcher: .4, rail: .3, pistol: .21, smg: .19, rifle: .25, lmg: .29, shotgun: .4, sniper: .42 };
+const GLOW = { blaster: '#5cf2ff', zap: '#a9c8ff', crossbow: '#ffd27a', frost: '#c4efff', launcher: '#ff8a3a', rail: '#b98aff', sword: '#7fe9ff' };
+const POP = { blaster: .2, zap: .2, minigun: .27, crossbow: .001, magnum: .34, dmr: .3, frost: .16, launcher: .4, rail: .3, sandstorm: .32, cobra: .2, viper: .22, avalanche: .31, ghost: .07, eclipse: .5, owl: .34, pistol: .21, smg: .19, rifle: .25, lmg: .29, shotgun: .4, sniper: .42 };
 export function equip(id, camo, quick) { cfg = { id, camo }; hand.clear(); vm = new ViewModel(id, camo); hand.add(vm.g); swapT = quick ? 0 : 1; }
 export const setAds = v => adsOn = v, startReload = (ms, need) => vm.reload(ms / 1000, need), reloadPose = () => !!vm.rel;
 export const showBlaster = v => rig.visible = v;
 const muzzlePos = () => vm.u.muzzle.getWorldPosition(new V());
 let hideG = false; export const hideGun = v => hideG = v;
-const Z4 = [0, 0, 0, 0], HIP = { rifle: [.098, -.15, -.33], smg: [.095, -.146, -.35], shotgun: [.1, -.15, -.33], sniper: [.1, -.165, -.33], lmg: [.106, -.162, -.34], pistol: [.055, -.14, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, pistol: -.42 };
+const Z4 = [0, 0, 0, 0], HIP = { rifle: [.098, -.15, -.33], smg: [.095, -.146, -.35], shotgun: [.1, -.15, -.33], sniper: [.1, -.165, -.33], lmg: [.106, -.162, -.34], sword: [.12, -.21, -.46], pistol: [.055, -.14, -.42] }, ADSZ = { rifle: -.3, smg: -.31, shotgun: -.3, sniper: -.3, lmg: -.3, sword: -.4, pistol: -.42 };
 // Landscape [x, y, z, roll, yaw, pitch] on top of HIP while the weapon rests: turned a little, so the trigger hand is in view
-const WIDE = { rifle: [.05, .03, -.15, .09, .085, -.012], smg: [.05, .03, -.15, .09, .085, -.012], shotgun: [.05, .032, -.15, .1, .085, -.01], sniper: [.042, .034, -.14, .09, .08, -.02], lmg: [.042, .032, -.14, .09, .08, -.016], pistol: [.012, .026, -.08, .03, .045, 0] };
+const WIDE = { rifle: [.05, .03, -.15, .09, .085, -.012], smg: [.05, .03, -.15, .09, .085, -.012], shotgun: [.05, .032, -.15, .1, .085, -.01], sniper: [.042, .034, -.14, .09, .08, -.02], lmg: [.042, .032, -.14, .09, .08, -.016], sword: [.05, .01, -.1, 0, 0, 0], pistol: [.012, .026, -.08, .03, .045, 0] };
 // Firing without aiming: the weapon comes up into the shoulder and the barrel points at the crosshair, where the bullets really go. [x, below the sight line, z, roll]
-const READY = { rifle: [.052, .034, -.31, .05], smg: [.05, .034, -.32, .05], shotgun: [.052, .036, -.31, .06], sniper: [.05, .04, -.31, .04], lmg: [.056, .042, -.32, .05], pistol: [.016, .03, -.4, .02] }, FAR = 9; let up = 0, upHold = 0;
+const READY = { rifle: [.052, .034, -.31, .05], smg: [.05, .034, -.32, .05], shotgun: [.052, .036, -.31, .06], sniper: [.05, .04, -.31, .04], lmg: [.056, .042, -.32, .05], sword: [.1, .25, -.5, 0], pistol: [.016, .03, -.4, .02] }, FAR = 9; let up = 0, upHold = 0;
 let downOn = false, low = 0; /** The player is out: weapon lowered, hands relaxed, no aiming; false raises it again */
 export function setDown(v) { v = !!v; if (v === downOn) return; downOn = v; if (v && vm?.rel) { vm.rel = null; vm.rest(); } }
 function handStep(dt) {
@@ -83,17 +83,17 @@ function handStep(dt) {
   hand.updateMatrix(); vm.arms(hand.matrix); hand.visible = !hideG; flashT -= dt; flash.visible = flashT > 0 && !hideG; if (flashT > 0) { flash.scale.setScalar(flashS * (.7 + .5 * Math.min(1, flashT / .05))); flashLight.color.set('#ffb45a'); } flashLight.intensity = flashT > 0 ? 4 : 0; const fl = Fx.light(); if (fl && flashT <= 0) { flashLight.color.set('#ff9440'); flashLight.position.copy(fl.p); if (flashLight.position.length() > 3) flashLight.position.setLength(3); camera.worldToLocal(flashLight.position); flashLight.intensity = fl.i * .35; }
   const c = aim().clone().multiplyScalar(.36).add(camera.position); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 1.4);
 }
-let rt = null; const thumbs = {};
+let rt = null; const thumbs = {}, laid = (id, camo) => { const w = new T.Group(), g = gun(id, camo); g.rotation.x = g.userData.lie || 0; w.add(g); return w; };     // a sword lies flat in pictures
 export function thumb(id, camo) {                                        // side-view picture for the menus and the ammo card, in the same light as the game
   const key = id + camo; if (thumbs[key]) return thumbs[key]; const W = 460, H = 190; rt ||= new T.WebGLRenderTarget(W, H, { samples: 4, type: T.UnsignedByteType });
-  const s = new T.Scene(), g = gun(id, camo); g.rotation.y = -Math.PI / 2; s.environment = scene.environment; s.environmentIntensity = 1.5; const d = new T.DirectionalLight('#fff', 5); d.position.set(-.5, 1, 1.5); s.add(g, d, new T.HemisphereLight('#fff', '#999', 2.4));
+  const s = new T.Scene(), g = laid(id, camo); g.rotation.y = -Math.PI / 2; s.environment = scene.environment; s.environmentIntensity = 1.5; const d = new T.DirectionalLight('#fff', 5); d.position.set(-.5, 1, 1.5); s.add(g, d, new T.HemisphereLight('#fff', '#999', 2.4));
   const b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()), k = Math.max(z.x / W, z.y / H) * 1.06, cam = new T.OrthographicCamera(-W / 2 * k, W / 2 * k, H / 2 * k, -H / 2 * k, .1, 10); cam.position.set(c.x, c.y, 3); s.updateMatrixWorld(true);
   renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(s, cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = ((H - 1 - j) * W + i) * 4, q = (j * W + i) * 4, al = px[o + 3]; for (let n = 0; n < 3; n++) { const v = px[o + n] / (al || 1) * 1.35; im.data[q + n] = al ? 255 * Math.min(1, v / (1 + v * .42)) ** .4545 : 0; } im.data[q + 3] = al; } x.putImageData(im, 0, 0); { const k = skinId(camo); if (k !== skinId(cfg.camo) && k !== stand.children[0]?.userData.skin) release(k); } return thumbs[key] = cv.toDataURL();
 }
 /* Weapon on display in the menu */
 const stand = new T.Group(); stand.visible = false; camera.add(stand); let turn = 0, came = 0;
-export function display(id, camo) { troop?.dispose(); troop = null; stand.clear(); const g = gun(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); Object.assign(w.userData, { len: z.z, tall: z.y, skin: skinId(camo) }); stand.add(w); came = 0; }
+export function display(id, camo) { troop?.dispose(); troop = null; stand.clear(); const g = laid(id, camo), b = new T.Box3().setFromObject(g), c = b.getCenter(new V()), z = b.getSize(new V()); g.position.copy(c).negate(); const w = new T.Group(); w.add(g); Object.assign(w.userData, { len: z.z, tall: z.y, skin: skinId(camo) }); stand.add(w); came = 0; }
 export function displayMate(paint, role) { troop?.dispose(); troop = null; stand.clear(); const g = Dr.build('scout', paint, Dr.ROLE[role]), w = new T.Group(); w.add(g); Object.assign(w.userData, { len: 1.05, tall: .62, skin: 'black', drone: g, face: -1.05 }); stand.add(w); came = 0; }
 /** The lobby figure carries the player's own weapon */
 let troop = null; export function displayTrooper(id, camo) { troop?.dispose(); stand.clear(); troop = new Trooper(id, camo); const w = new T.Group(); w.add(troop.g); Object.assign(w.userData, { skin: skinId(camo), troop }); stand.add(w); came = 0; }
@@ -146,7 +146,8 @@ export const aim = () => camera.getWorldDirection(fwd);
 const off = (p, r) => { const l = p.length(); return p.angleTo(fwd) - Math.atan(r / l); };   // <0 means the crosshair is on it
 // Shot from the crosshair. Returns what it struck.
 /** area: metres around the hit that suffer too; -1 = everything in the line of fire */
-export function shoot(dmg, assist, area = 0) {
+/** reach: anything nearer than this many metres falls at once; the big ones take three times as much */
+export function shoot(dmg0, assist, area = 0, reach = 0) {
   aim(); let best = null, out = [];
   const seen = (ref, type, p, r) => { const o = off(p, r); if (o < assist * D) { const c = { ref, type, o, d: p.length(), p: p.clone() }; out.push(c); if (!best || c.d < best.d) best = c; } };
   bolts.forEach(b => seen(b, 'bolt', b.o.position, .32));
@@ -155,7 +156,7 @@ export function shoot(dmg, assist, area = 0) {
   const take = area < 0 ? out.sort((a, b) => a.d - b.d) : area ? [...new Set([best, ...out, ...drones.filter(d => !d.dead && d.o.position.distanceTo(best.p) < area).map(d => ({ ref: d, type: 'drone', p: d.o.position.clone() }))])] : [best];
   const done = new Set(), res = { point: best.p, kills: [], hits: 0, bolts: 0, blocked: false };
   for (const h of take) {
-    if (done.has(h.ref)) continue; done.add(h.ref);
+    if (done.has(h.ref)) continue; done.add(h.ref); const q = h.type === 'orb' ? h.ref.d : h.ref, dmg = reach && h.type !== 'bolt' && h.p.length() < reach ? KINDS[q.kind].boss ? dmg0 * 3 : 1e6 : dmg0;
     if (h.type === 'bolt') { drop(bolts, h.ref); burst(h.p, '#ffb38a', 6, .5); res.bolts++; }
     else if (h.type === 'orb') { h.ref.s.hp -= dmg; res.hits++; burst(h.p, '#7cc8ff', 5, .6); if (h.ref.s.hp <= 0) { h.ref.s.o.removeFromParent(); h.ref.d.orbs.splice(h.ref.d.orbs.indexOf(h.ref.s), 1); burst(h.p, '#7cc8ff', 18, 1.4); } }
     else if (h.ref.orbs.length) { res.blocked = true; burst(h.p, '#ffffff', 4, .5); }
@@ -186,13 +187,21 @@ function puff(p, col, size, life, v, add) { const o = new T.Sprite(new T.SpriteM
 const fireball = (p, k) => Fx.boom(p, k);
 export const burst = (p, col, n, v) => Fx.sparks(p, n, { col, v: v * 2.4, life: .75, g: 3, w: .016, len: .02 });      // glowing embers
 const caseM = { brass: new T.MeshStandardMaterial({ color: '#c08f3e', roughness: .35, metalness: 1 }), shell: new T.MeshStandardMaterial({ color: '#8f1d16', roughness: .6 }) };
+/* The cut a sword throws: a thin bright crescent that flies off along the crosshair and widens */
+const cutGeo = new T.PlaneGeometry(2, 2), cutMat = col => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor, toneMapped: false, uniforms: { uC: { value: new T.Color(col) }, uK: { value: 0 }, uA: { value: 1 } }, vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
+  fragmentShader: 'varying vec2 vP; uniform vec3 uC; uniform float uK, uA; void main(){ vec2 q = vP - vec2( 0., -.72 ); float r = length( q ), a = atan( q.x, q.y ) / .86; if( abs( a ) > 1. ) discard; float w = ( 1. - a * a ), e = r - ( .98 + .22 * w ), edge = exp( -abs( e ) * ( 110. - 70. * w ) ) * w, tail = e < 0. ? exp( e * ( 9. + 6. * uK ) ) * w * w * ( .34 + .2 * sin( r * 90. + a * 7. ) ) : exp( -e * 34. ) * w * .5; float sweep = smoothstep( -1.1, -.75, uK * 9. - 1. - a ); float g = ( edge * 1.5 + tail * 1.15 ) * sweep * uA; vec3 c = uC * g + vec3( 1. ) * pow( edge, 1.4 ) * 1.3 * sweep * uA; gl_FragColor = vec4( c, clamp( g * .55, 0., .8 ) ); }' });
+function slash(b, dir, last) {
+  const side = vm.dir, d = b ? b.length() : 40; upHold = .9; vm.fire(true, last);
+  const o = new T.Mesh(cutGeo, cutMat(GLOW.sword)), at = aim().clone(); o.position.copy(at).multiplyScalar(.9).add(camera.position); o.quaternion.copy(camera.quaternion).multiply(new T.Quaternion().setFromEuler(new T.Euler(-.25, 0, side * -.62 + rand(-.12, .12)))); o.scale.setScalar(.5); o.renderOrder = 6; const life = Math.min(.62, Math.max(.34, d / 34)); field.add(o); fx.push({ o, cut: true, v: at.multiplyScalar(34), life, t: life });
+  flashLight.color.set(GLOW.sword); if (b) { setTimeout(() => Fx.hit(b, dir, 18, true), Math.min(220, d * 14)); }
+}
 export function shot(to, heavy, rocket, last) {                                // tracer, muzzle flash, smoke and an ejected case
-  const a = ads > .85 ? new V(0, -.05, -.5).applyQuaternion(camera.quaternion) : muzzlePos(), b = to || aim().clone().multiplyScalar(40), l = a.distanceTo(b);
+  const a = ads > .85 ? new V(0, -.05, -.5).applyQuaternion(camera.quaternion) : muzzlePos(), b = to || aim().clone().multiplyScalar(40), l = a.distanceTo(b); if (cfg.id === 'sword' && !rocket) return slash(to, b.clone().sub(a).normalize().negate(), last);
   const cut = hide && hide.near < l - .5 ? hide.near : 0, dir = b.clone().sub(a).normalize(), life = rocket || cfg.id === 'rail' ? .3 : .07;                    // cut where a person stands, so only the far part goes behind them
   for (const [p, q] of cut ? [[0, cut], [cut, l]] : [[0, l]]) { const o = new T.Group(); add(o, G.cyl, new T.MeshBasicMaterial({ color: rocket ? '#ff9a4a' : GLOW[cfg.id] || '#ffd79a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [rocket ? .04 : cfg.id === 'rail' ? .016 : .0028, q - p, rocket ? .04 : cfg.id === 'rail' ? .016 : .0028]); o.position.copy(a).addScaledVector(dir, (p + q) / 2); o.quaternion.setFromUnitVectors(new V(0, 1, 0), dir); field.add(o); fx.push({ o, life, t: life, beam: true }); }
   upHold = .8; vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.material.map = flashTex[Math.random() * 4 | 0]; flash.material.color.set({ blaster: '#59dcff', zap: '#59dcff', frost: '#a6e6ff', rail: '#b98aff' }[cfg.id] || '#ffffff'); flashS = (POP[cfg.id] || .22) * (heavy ? 1.12 : 1) * rand(.85, 1.15); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .055; const mz = muzzlePos().clone(), fw = aim().clone(); Fx.muzzle(mz, fw, heavy ? 1.8 : 1); if (!cut && !rocket) cfg.id === 'zap' ? Fx.arc(mz, b) : Fx.bullet(ads > .85 ? a.clone() : mz, b, GLOW[cfg.id] || '#ffc27a', { blaster: .034, launcher: .045, frost: .02 }[cfg.id] || (heavy ? .02 : .011), { blaster: 55, crossbow: 70, launcher: 48, frost: 80 }[cfg.id] || 150);
   if (to) { if (rocket) Fx.boom(to, 1.1, true); else Fx.hit(to, dir.clone().negate(), heavy ? 16 : 9, heavy); }
-  if (!rocket && !['sniper', 'blaster', 'zap', 'crossbow', 'frost', 'launcher', 'rail'].includes(cfg.id)) { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
+  if (!rocket && !['sniper', 'blaster', 'zap', 'crossbow', 'frost', 'launcher', 'rail', 'ghost', 'eclipse'].includes(cfg.id)) { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
 }
 /* Team battles: highlight on a person, and the siege tower on its marker. Screen pixels in, everything else is worked out here. */
 const PAD = 14, ray = (x, y, o) => { const t = Math.tan(camera.fov * D / 2), n = o.set(((x + PAD) / (innerWidth + 2 * PAD) * 2 - 1) * t * camera.aspect, (1 - (y + PAD) / (innerHeight + 2 * PAD) * 2) * t, -1); return n; };   // the canvas is 14 px larger than the screen on every side
@@ -230,8 +239,9 @@ export function step(dt, live, onStrike, onAlly) {
   for (const f of [...fx]) {
     f.t -= dt; const k = Math.max(0, f.t / f.life);
     if (f.wreck) { f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.spin.x * dt; f.o.rotation.y += f.spin.y * dt; f.o.rotation.z += f.spin.z * dt; if ((f.puffAt -= dt) <= 0) { f.puffAt = level > 1 ? .16 : .09; const r = KINDS[f.wreck.kind].r; puff(f.o.position.clone(), '#2a2826', r * 1.7, .9, new V(0, .7, 0)); Fx.sparks(f.o.position, 2, { v: 1.6, life: .55, g: 3 }); if (Math.random() > .55) Fx.trail(f.o.position, r * 2.1); } if (f.o.position.y < -1.7 && !f.hit) { f.hit = true; f.t = Math.min(f.t, .12); Fx.boom(f.o.position, KINDS[f.wreck.kind].r * .34); } f.o.scale.setScalar(Math.min(1, f.t / .12)); }
+    else if (f.cut) { f.o.position.addScaledVector(f.v, dt); f.o.scale.addScalar(dt * 5.2); f.o.material.uniforms.uK.value = 1 - k; f.o.material.uniforms.uA.value = Math.min(1, k * 2.4); }
     else if (f.beam) f.o.children.forEach(c => c.material.opacity = k); else if (f.puff) { f.o.position.addScaledVector(f.v, dt); f.o.scale.setScalar(f.puff * (.35 + .65 * Math.sqrt(1 - k))); f.o.material.opacity = Math.min(1, k * 1.3); } else { if (f.hot && f.t > .3 && (f.hot -= dt) <= 0) { f.hot = .085; Fx.sparks(f.o.position, 2, { v: 1.2, life: .5, g: 3 }); puff(f.o.position.clone(), '#3a3632', .3, .6, new V(0, .4, 0)); } f.v.y -= f.g * dt; f.o.position.addScaledVector(f.v, dt); f.o.rotation.x += f.w * dt; f.o.rotation.y += f.w * dt; f.o.scale.copy(f.s).multiplyScalar(f.solid ? 1 : Math.max(.01, k)); }
-    if (f.t <= 0) { if (f.beam) f.o.children.forEach(c => c.material.dispose()); if (f.puff) f.o.material.dispose(); if (f.wreck) Dr.dispose(f.o); drop(fx, f); }
+    if (f.t <= 0) { if (f.beam) f.o.children.forEach(c => c.material.dispose()); if (f.puff || f.cut) f.o.material.dispose(); if (f.wreck) Dr.dispose(f.o); drop(fx, f); }
   }
   Fx.step(dt * (pace < .3 ? .5 : 1)); snowStep(dt); tickSkins(dt); if (rig.visible) handStep(dt); standStep(dt); teamStep(dt);
 }

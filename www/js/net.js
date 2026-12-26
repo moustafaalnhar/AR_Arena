@@ -65,7 +65,7 @@ function run({ m, me, peer, code, room, key, onState, onEvent, onError, onAsk = 
     if (!d || typeof d !== 'object') return;
     const t = now();
     if (d.t === 'hit') {
-      const r = R.hit(m, id, d.to, d.zone, t, d.side); if (!r) return;
+      const r = R.hit(m, id, d.to, d.zone, t, d.side, d.near); if (!r) return;
       send(id, { t: 'confirm', ...r, to: m.players[d.to]?.name, of: d.to }); send(d.to, { t: 'hurt', ...r, by: m.players[id].name });
     } else if (d.t === 'gadget') {
       const v = m.players[d.to], foe = v && v.alive && R.isFoe(m, m.players[id], v);

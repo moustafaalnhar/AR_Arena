@@ -1,7 +1,7 @@
 // Address of the AR Arenas server, for example 'https://api.example.com'. Empty: everything stays on this phone and nothing is for sale.
 // This file is public. Never put a key or a password here.
 // The version of the game, one higher with every release, and the oldest one that still plays well with it. Older ones are asked to update.
-export const APP = 35, OLDEST = 35;
+export const APP = 36, OLDEST = 36;
 // Where this copy came from: 'apk' (from the website) or 'play' (Google Play, set by the build). A copy from Google Play may only be updated there.
 export const CHANNEL = 'apk';
 export const SERVER = 'https://ararena.duckdns.org:8500';

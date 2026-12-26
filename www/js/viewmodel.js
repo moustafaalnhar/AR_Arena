@@ -9,17 +9,18 @@ const mix = (a, b, t) => ({ p: a.p.clone().lerp(b.p, t), q: a.q.clone().slerp(b.
 const shift = (a, x, y, z, c) => ({ p: a.p.clone().add(V(x, y, z)), q: a.q, c: c || a.c });
 
 // [push back, muzzle flip, lift, twist, climb per shot]
-const KICK = { pistol: [1.25, 4.4, .2, 1.3, .012], smg: [.75, .8, .05, .9, .005], rifle: [1.15, 1.25, .07, 1.2, .0075], lmg: [1.35, 1.35, .09, 1.5, .007], shotgun: [3, 4.6, .3, 2.2, .03], sniper: [3.4, 4.2, .28, 1.8, .03] };
+const KICK = { pistol: [1.25, 4.4, .2, 1.3, .012], smg: [.75, .8, .05, .9, .005], rifle: [1.15, 1.25, .07, 1.2, .0075], lmg: [1.35, 1.35, .09, 1.5, .007], shotgun: [3, 4.6, .3, 2.2, .03], sniper: [3.4, 4.2, .28, 1.8, .03], sword: [0, 0, 0, 0, 0] };
 
 export class ViewModel {
   constructor(id, camo) {
-    const g = this.g = gun(id, camo), u = this.u = g.userData, G = GRIPS[like(id)]; id = this.id = like(id); this.t = 0; this.rel = null; this.cyc = 9; this.empty = false; this.fx = { z: 0, vz: 0, r: 0, vr: 0, y: 0, vy: 0, w: 0, vw: 0 }; this.jolts = [];
+    const g = this.g = gun(id, camo), u = this.u = g.userData, G = GRIPS[like(id)] || GRIPS.pistol; id = this.id = like(id); this.t = 0; this.rel = null; this.cyc = 9; this.empty = false; this.fx = { z: 0, vz: 0, r: 0, vr: 0, y: 0, vy: 0, w: 0, vw: 0 }; this.jolts = [];
     this.R = makeHand('right'); this.L = makeHand('left'); g.add(this.R, this.L); this.a = { R: from(G.R), L: from(G.L), M: from(G.M) };
     const a = this.a, B = { rifle: [-.0205, .023, -.036], smg: [-.04, .069, -.15], lmg: [.045, .022, -.1]}[id];
     if (id === 'rifle') a.X = { ...frame([.12, .18, -1], [-1, .1, -.12], [.0, -.022, -.11], B), c: FLAT };                 // slap the bolt catch
     if (id === 'smg') a.X = { ...frame([.45, .25, -.85], [-.45, .85, -.1], [.018, -.03, -.13], B), c: PINCH };              // pull the cocking handle
     if (id === 'lmg') a.X = { ...frame([.93, .3, -.22], [-.3, .95, .06], [0, -.022, -.135], [-.012, .098, .062]), c: FLAT };       // open and close the feed cover
     if (id === 'sniper') a.K = { ...frame([-.32, .2, -.92], [.62, .76, .16], [-.018, -.036, -.125], [.078, .036, .103]), c: PINCH };
+    if (id === 'sword') { a.L = a.M = shift(a.L, -.4, -.9, .3, LOOSE); a.R = { ...a.R, c: a.R.c.map((v, i) => [20, 78, 52, 0][i] ?? v) }; this.dir = -1; }     // the whole hand closes on the handle, the other one stays free
     this.hands(a.R, a.L);
   }
   put(h, a) { h.position.copy(a.p); h.quaternion.copy(a.q); setPose(h, a.c); }
@@ -28,7 +29,7 @@ export class ViewModel {
   hands(r, l) { this.put(this.R, r); this.put(this.L, l); }
   jolt(y, r, w = 0, z = 0) { const f = this.fx; f.vy += y; f.vr += r; f.vw += w; f.vz += z; }
   // A shot: the slide or bolt goes back, the weapon pushes into the shoulder, the muzzle flips, and long bursts climb and wander until the hands bring it back
-  fire(heavy, last) { const [back, flip, lift, side, climb] = KICK[this.id], q = this.recoil ?? 1, s = Math.random() - .5; this.jolt(lift * q, flip * q, s * side * q, back * q); this.climb = Math.min(climb * 5, (this.climb || 0) + climb * q); this.drift = Math.max(-.03, Math.min(.03, (this.drift || 0) + (Math.random() - .42) * climb * .9 * q)); this.cyc = 0; this.empty = last; }
+  fire(heavy, last) { const [back, flip, lift, side, climb] = KICK[this.id], q = this.recoil ?? 1, s = Math.random() - .5; this.jolt(lift * q, flip * q, s * side * q, back * q); this.climb = Math.min(climb * 5, (this.climb || 0) + climb * q); this.drift = Math.max(-.03, Math.min(.03, (this.drift || 0) + (Math.random() - .42) * climb * .9 * q)); this.cyc = 0; this.empty = last; if (this.id === 'sword') this.dir *= -1; }
   reload(sec, need) { this.rel = { t: 0, len: sec, empty: this.empty, need: Math.max(1, Math.min(4, need)), done: {} }; }
   once(k, f) { const d = this.rel.done; if (!d[k]) { d[k] = 1; f(); } }
   step(dt) {
@@ -38,7 +39,8 @@ export class ViewModel {
     const pull = this.trig = Math.max(0, (this.trig || 0) - dt * 9); R = { ...R, c: R.c.map((v, i) => i === 1 ? v + pull * 12 : i === 2 ? v + pull * 7 : v) }; if (u.trigger) u.trigger.position.z = pull * .004;
     if (this.id === 'shotgun' && !this.rel) { const t = this.cyc, p = bell(seg(t, .2, .62)) ** .8; if (t < .7) { this.pump(p); L = shift(a.L, 0, 0, p * .078); pose.rx = p * .05; pose.rz = -p * .07; pose.y = -p * .008; back = p; } }
     if (this.id === 'sniper' && !this.rel) { const t = this.cyc; if (t < 1.25) { const r = this.bolt(t); R = r.R; Object.assign(pose, r.pose); back = 0; } }
-    if (this.rel) { const r = this.rel; r.t += dt / r.len; const o = this[this.id === 'shotgun' ? 'shells' : 'mag'](clamp(r.t), r); L = o.L; if (o.R) R = o.R; pose = o.pose; if (o.lock !== undefined) lock = o.lock; if (r.t >= 1) { this.rel = null; this.empty = false; this.rest(); } }
+    if (this.id === 'sword' && !this.rel) { lock = back = 0; pose = this.cut(this.cyc); }
+    if (this.rel) { const r = this.rel; r.t += dt / r.len; const o = this[this.id === 'shotgun' ? 'shells' : this.id === 'sword' ? 'charge' : 'mag'](clamp(r.t), r); L = o.L; if (o.R) R = o.R; pose = o.pose; if (o.lock !== undefined) lock = o.lock; if (r.t >= 1) { this.rel = null; this.empty = false; this.rest(); } }
     const tr = Math.max(back, lock * .86); if (u.slide) u.slide.position.z = tr * .036; else if (u.bolt && this.id !== 'sniper') u.bolt.position.z = tr * (this.id === 'shotgun' ? .06 : .045); if (this.id === 'smg' && u.charge && !this.rel) u.charge.position.z = lock * .06;
     if (u.spin) { this.turn = Math.max(0, Math.min(1, (this.turn || 0) + (this.cyc < .12 ? dt * 6 : -dt * 1.1))); this.ang = (this.ang || 0) + this.turn * dt * 26; const P = V(0, .045, 0), q = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), this.ang); u.spin.quaternion.copy(q); u.spin.position.copy(P).sub(P.applyQuaternion(q)); }
     if (u.arrow) u.arrow.visible = !this.empty && (this.rel ? this.rel.t > .74 : this.cyc > .75);
@@ -51,6 +53,13 @@ export class ViewModel {
     for (let i = 0; i < 4; i++) { l[i * 4] += sq * 4 + Math.sin(t * 1.5 + i * .7) * .6 + (this.rel ? 0 : ripple(i) * .5); l[i * 4 + 1] += sq * 6 + (this.rel ? 0 : ripple(i)); } l[19] += sq * 5 + Math.sin(t * .7) * 1.2; const f = this.fx, k = this.id === 'pistol' ? 0 : .12; if (z > .001) for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const q = i * 4 + j, e = z * (.16 + .05 * i + .03 * Math.sin(t * .9 + i)); if (i) c[q] *= 1 - e; l[q] *= 1 - e * .8; } return [{ ...R, c }, { ...L, p: L.p.clone().add(V(f.w * .02, -f.r * .012, -f.z * k)), c: l }];
   }
   rest() { const u = this.u; for (const k of ['mag', 'lid', 'bolt', 'charge', 'pump']) if (u[k]) { u[k].position.set(0, 0, 0); u[k].rotation.set(0, 0, 0); } if (u.mag) u.mag.visible = this.id !== 'shotgun'; }
+  // A swing: a short draw to the shoulder, through in a tenth of a second, and back up. Every other one comes from the other side.
+  cut(t) {
+    const s = this.dir, w = ease(seg(t, 0, .05)) * (1 - ease(seg(t, .05, .1))), c = outQ(seg(t, .05, .17)) * (1 - ease(seg(t, .27, .62))), idle = Math.sin(this.t * 1.3) * .012, r = 1 - Math.max(w, ease(seg(t, .03, .09)) * (1 - ease(seg(t, .34, .7))));     // r: at rest the flat of the blade is turned to the player
+    return { x: (s > 0 ? -.2 : .05) * c + (s > 0 ? .05 : -.13) * w, y: -.02 * c + .05 * w, z: -.15 * c, rx: -.95 * c + .4 * w + idle - .12 * r, ry: s * .3 * c + 1.15 * r, rz: s * (1.25 * c - .55 * w) + idle * .6 + .1 * r };
+  }
+  // Out of cuts: the blade is held upright and gathers itself again
+  charge(t) { const k = ease(seg(t, 0, .22)) * (1 - ease(seg(t, .82, 1))), n = Math.sin(this.t * 34) * .004 * k * seg(t, .3, .8); if (t > .8) this.once('in', () => this.jolt(.05, -.5, .3)); return { L: this.a.L, pose: { x: -.075 * k + n, y: .06 * k, z: -.03 * k, rx: .1 * k - .12, ry: 1.15 + .25 * k, rz: .1 - .04 * k + n * 3 } }; }
   pump(p) { if (this.u.pump) this.u.pump.position.z = p * .078; }
   // Magazine position along its path: seated (0) -> clear of the well (1) -> out of view (2)
   magAt(s) { const w = this.id === 'pistol' ? V(0, -.115, .03) : this.id === 'lmg' ? V(-.03, -.13, .01) : V(0, -.085, .012), o = V(-.1, -.42, .2), a = clamp(s), b = ease(clamp(s - 1)); return { p: w.multiplyScalar(a).add(o.multiplyScalar(b)), rx: -.12 * a - .5 * b, rz: .06 * a + .45 * b }; }

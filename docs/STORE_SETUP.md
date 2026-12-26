@@ -45,48 +45,72 @@ Create exactly these ids in both shops. The game always shows the price the shop
 | `bundle_heavy` | 10.00 | One-time product | Non-Consumable | Shotgun, LMG, Crimson skin, 1,000 LP |
 | `bundle_sniper` | 8.00 | One-time product | Non-Consumable | Sniper, Carbon skin, 1,000 LP |
 | `season_pass` | 5.00 | One-time product | Consumable | Second row of rewards for the season that is running: 2 skins, up to 2,640 LP |
-| `gun_smg` | 3.00 | One-time product | Non-Consumable | Barq |
+| `gun_smg` | 3.00 | One-time product | Non-Consumable | Lightning |
 | `skin_arcade` | 3.00 | One-time product | Non-Consumable | Arcade skin |
-| `set_smg` | 5.00 | One-time product | Non-Consumable | Barq and Arcade skin |
-| `gun_magnum` | 3.00 | One-time product | Non-Consumable | Thib |
+| `set_smg` | 5.00 | One-time product | Non-Consumable | Lightning and Arcade skin |
+| `gun_magnum` | 3.00 | One-time product | Non-Consumable | Wolf |
 | `skin_gold` | 5.00 | One-time product | Non-Consumable | Gold skin |
-| `set_magnum` | 6.00 | One-time product | Non-Consumable | Thib and Gold skin |
-| `gun_blaster` | 3.00 | One-time product | Non-Consumable | Nayzak |
+| `set_magnum` | 6.00 | One-time product | Non-Consumable | Wolf and Gold skin |
+| `gun_blaster` | 3.00 | One-time product | Non-Consumable | Asteroid |
 | `skin_galaxy` | 5.00 | One-time product | Non-Consumable | Galaxy skin |
-| `set_blaster` | 6.00 | One-time product | Non-Consumable | Nayzak and Galaxy skin |
-| `gun_rifle` | 4.00 | One-time product | Non-Consumable | Raad |
+| `set_blaster` | 6.00 | One-time product | Non-Consumable | Asteroid and Galaxy skin |
+| `gun_rifle` | 4.00 | One-time product | Non-Consumable | Thunder |
 | `skin_leopard` | 3.00 | One-time product | Non-Consumable | Leopard skin |
-| `set_rifle` | 6.00 | One-time product | Non-Consumable | Raad and Leopard skin |
-| `gun_shotgun` | 5.00 | One-time product | Non-Consumable | Asad |
+| `set_rifle` | 6.00 | One-time product | Non-Consumable | Thunder and Leopard skin |
+| `gun_shotgun` | 5.00 | One-time product | Non-Consumable | Lion |
 | `skin_sadu` | 3.00 | One-time product | Non-Consumable | Sadu skin |
-| `set_shotgun` | 6.00 | One-time product | Non-Consumable | Asad and Sadu skin |
-| `gun_zap` | 6.00 | One-time product | Non-Consumable | Saiqa |
-| `skin_thunder` | 5.00 | One-time product | Non-Consumable | Thunder skin |
-| `set_zap` | 9.00 | One-time product | Non-Consumable | Saiqa and Thunder skin |
-| `gun_dmr` | 7.00 | One-time product | Non-Consumable | Nimr |
+| `set_shotgun` | 6.00 | One-time product | Non-Consumable | Lion and Sadu skin |
+| `gun_zap` | 6.00 | One-time product | Non-Consumable | Thunderbolt |
+| `skin_thunder` | 5.00 | One-time product | Non-Consumable | Storm skin |
+| `set_zap` | 9.00 | One-time product | Non-Consumable | Thunderbolt and Storm skin |
+| `gun_dmr` | 7.00 | One-time product | Non-Consumable | Tiger |
 | `skin_mecha` | 3.00 | One-time product | Non-Consumable | Mecha skin |
-| `set_dmr` | 8.00 | One-time product | Non-Consumable | Nimr and Mecha skin |
-| `gun_lmg` | 8.00 | One-time product | Non-Consumable | Jabal |
+| `set_dmr` | 8.00 | One-time product | Non-Consumable | Tiger and Mecha skin |
+| `gun_lmg` | 8.00 | One-time product | Non-Consumable | Mountain |
 | `skin_koi` | 3.00 | One-time product | Non-Consumable | Koi skin |
-| `set_lmg` | 9.00 | One-time product | Non-Consumable | Jabal and Koi skin |
-| `gun_frost` | 8.00 | One-time product | Non-Consumable | Thalj |
+| `set_lmg` | 9.00 | One-time product | Non-Consumable | Mountain and Koi skin |
+| `gun_frost` | 8.00 | One-time product | Non-Consumable | Ice |
 | `skin_porcelain` | 3.00 | One-time product | Non-Consumable | Porcelain skin |
-| `set_frost` | 9.00 | One-time product | Non-Consumable | Thalj and Porcelain skin |
-| `gun_crossbow` | 9.00 | One-time product | Non-Consumable | Sahm |
+| `set_frost` | 9.00 | One-time product | Non-Consumable | Ice and Porcelain skin |
+| `gun_crossbow` | 9.00 | One-time product | Non-Consumable | Arrow |
 | `skin_peacock` | 3.00 | One-time product | Non-Consumable | Peacock skin |
-| `set_crossbow` | 10.00 | One-time product | Non-Consumable | Sahm and Peacock skin |
-| `gun_sniper` | 10.00 | One-time product | Non-Consumable | Saqr |
+| `set_crossbow` | 10.00 | One-time product | Non-Consumable | Arrow and Peacock skin |
+| `gun_sniper` | 10.00 | One-time product | Non-Consumable | Falcon |
 | `skin_ocean` | 3.00 | One-time product | Non-Consumable | Ocean skin |
-| `set_sniper` | 11.00 | One-time product | Non-Consumable | Saqr and Ocean skin |
-| `gun_launcher` | 12.00 | One-time product | Non-Consumable | Burkan |
+| `set_sniper` | 11.00 | One-time product | Non-Consumable | Falcon and Ocean skin |
+| `gun_launcher` | 12.00 | One-time product | Non-Consumable | Volcano |
 | `skin_dragon` | 5.00 | One-time product | Non-Consumable | Dragon skin |
-| `set_launcher` | 14.00 | One-time product | Non-Consumable | Burkan and Dragon skin |
-| `gun_minigun` | 14.00 | One-time product | Non-Consumable | Zawbaa |
+| `set_launcher` | 14.00 | One-time product | Non-Consumable | Volcano and Dragon skin |
+| `gun_minigun` | 14.00 | One-time product | Non-Consumable | Cyclone |
 | `skin_stained` | 5.00 | One-time product | Non-Consumable | Stained glass skin |
-| `set_minigun` | 15.00 | One-time product | Non-Consumable | Zawbaa and Stained glass skin |
-| `gun_rail` | 16.00 | One-time product | Non-Consumable | Mirrikh |
+| `set_minigun` | 15.00 | One-time product | Non-Consumable | Cyclone and Stained glass skin |
+| `gun_rail` | 16.00 | One-time product | Non-Consumable | Mars |
 | `skin_holo` | 5.00 | One-time product | Non-Consumable | Hologram skin |
-| `set_rail` | 17.00 | One-time product | Non-Consumable | Mirrikh and Hologram skin |
+| `set_rail` | 17.00 | One-time product | Non-Consumable | Mars and Hologram skin |
+| `gun_cobra` | 6.00 | One-time product | Non-Consumable | Cobra |
+| `skin_snake` | 3.00 | One-time product | Non-Consumable | Snake skin |
+| `set_cobra` | 7.00 | One-time product | Non-Consumable | Cobra and Snake skin |
+| `gun_viper` | 7.00 | One-time product | Non-Consumable | Viper |
+| `skin_venom` | 5.00 | One-time product | Non-Consumable | Venom skin |
+| `set_viper` | 10.00 | One-time product | Non-Consumable | Viper and Venom skin |
+| `gun_sandstorm` | 7.00 | One-time product | Non-Consumable | Sandstorm |
+| `skin_oasis` | 3.00 | One-time product | Non-Consumable | Oasis skin |
+| `set_sandstorm` | 8.00 | One-time product | Non-Consumable | Sandstorm and Oasis skin |
+| `gun_ghost` | 9.00 | One-time product | Non-Consumable | Ghost |
+| `skin_lantern` | 3.00 | One-time product | Non-Consumable | Lanterns skin |
+| `set_ghost` | 10.00 | One-time product | Non-Consumable | Ghost and Lanterns skin |
+| `gun_avalanche` | 11.00 | One-time product | Non-Consumable | Avalanche |
+| `skin_crystal` | 5.00 | One-time product | Non-Consumable | Amethyst skin |
+| `set_avalanche` | 13.00 | One-time product | Non-Consumable | Avalanche and Amethyst skin |
+| `gun_owl` | 13.00 | One-time product | Non-Consumable | Owl |
+| `skin_butterfly` | 5.00 | One-time product | Non-Consumable | Butterflies skin |
+| `set_owl` | 14.00 | One-time product | Non-Consumable | Owl and Butterflies skin |
+| `gun_eclipse` | 18.00 | One-time product | Non-Consumable | Eclipse |
+| `skin_solar` | 5.00 | One-time product | Non-Consumable | Solar eclipse skin |
+| `set_eclipse` | 19.00 | One-time product | Non-Consumable | Eclipse and Solar eclipse skin |
+| `gun_sword` | 20.00 | One-time product | Non-Consumable | Damascus sword |
+| `skin_sultan` | 5.00 | One-time product | Non-Consumable | Sultan skin |
+| `set_sword` | 21.00 | One-time product | Non-Consumable | Damascus sword and Sultan skin |
 | `skins_epic` | 5.00 | One-time product | Non-Consumable | Mosaic, Babil and Damascus skins |
 
 Google has one type for all of them; the server consumes the LP packs so they can be bought again. Check the Apple type twice before saving: a wrong one breaks buying again or restoring. Leave multi-quantity (Google) and Family Sharing (Apple) off. There are no random boxes, so no odds have to be published.
