@@ -102,9 +102,9 @@ function trigger() {
   const tier = G.kind === 'solo' ? G.tier - 1 : 0; if (now - G.shotAt < w.cd / (1 + tier * .13)) return;
   if (G.kind === 'tag' && !mine()?.alive) return;
   if (G.mag[G.cur] <= 0) { sfx.empty(); reload(); return; }
-  G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1 }[G.cur] ?? .12); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
-  const heavy = ['shotgun', 'sniper', 'crossbow'].includes(G.cur);
-  if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), (zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4)) * HELP[S.help], G.cur === 'shotgun' ? 1.2 : 0); W.shot(r?.on || r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
+  G.shotAt = now; if (now > G.free) G.mag[G.cur]--; G.shots++; G.bloom = Math.min(1, G.bloom + (w.auto ? .16 : .5)); sfx[G.cur](); buzz(12); W.shake({ shotgun: .42, sniper: .5, lmg: .16, rifle: .13, pistol: .16, smg: .1, magnum: .3, dmr: .22, launcher: .5, rail: .55, frost: .05 }[G.cur] ?? .12); if (!still.matches) $('fire').animate([{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], 100);
+  const heavy = ['shotgun', 'sniper', 'crossbow', 'magnum', 'launcher', 'rail'].includes(G.cur);
+  if (G.kind === 'solo') { const r = W.shoot(w.dmg * (1 + tier * .3), (zoomed ? w.spread * .6 : w.spread * (1 + G.bloom * .4)) * HELP[S.help], G.cur === 'shotgun' ? 1.2 : G.cur === 'rail' ? -1 : 0); W.shot(r?.on || r?.point, heavy, false, G.mag[G.cur] <= 0); struck(r); }
   else { const tw = Battle.towerAim(), attack = tw && mine().team === st.siege?.attackers; W.shot(tw ? W.towerPoint?.() : null, heavy, false, G.mag[G.cur] <= 0); if (tag('hit', attack) === null && attack) room.send({ t: 'towerhit', side: G.cur === SIDEARM }); }
   if (G.mag[G.cur] <= 0) setTimeout(() => G && G.mag[G.cur] <= 0 && reload(), 260);
 }
@@ -114,6 +114,7 @@ function struck(r) {
   G.hits++; mark(r.crit ? '#ffd23f' : undefined); sfx.hit(); G.score += r.bolts * 25;
   if (G.cur === 'zap' && r.hits && r.point && Math.random() < .5) { const x = W.ricochet(r.point, spec('zap').dmg * .7, true); if (x) downed(x, false, false); }                 // lightning jumps on
   if (G.cur === 'crossbow' && r.hits && r.point) for (const d of W.blast(r.on || r.point, 2.7, 60)) downed(d, false, false);
+  if (G.cur === 'launcher' && r.hits && r.point) for (const d of W.blast(r.on || r.point, 3.3, spec('launcher').dmg * .75)) downed(d, false, false); if (G.cur === 'frost') W.chill(r.on2);
   if (r.bolts && Train.running()) Train.step(0, 'bolt'); if (r.guard) sfx.clang(); if (G.perk.ricochet && r.hits && r.point && Math.random() < .5 + G.perk.ricochet * .25) { const x = W.ricochet(r.point, spec(G.cur).dmg * .45 * G.perk.ricochet); if (x) downed(x, false, false); } for (const d of r.kills) downed(d, r.crit);
 }
 /** A drone is finished, by the player or by a friendly one. Every kill raises the heat, and heat raises the threat. */
@@ -139,10 +140,10 @@ function power(k, at) {
 }
 function endLoan() { G.loan = null; hold(G.main); msg('', t('loan_end', t(G.main)), 1500); }
 /** What is worth most to the player right now comes more often */
-function pickPower() { const w = { heal: Math.max(0, (92 - G.hp) / 11), upgrade: G.tier < 5 ? 3 : 1.2, ally: W.allies.filter(a => !a.mate).length > 1 ? 0 : 2.6, loan: G.loan ? 0 : 2, emp: 1.4, bomb: 1.6, shield: 1.2, slow: 1.3 }; if (G.last) w[G.last] *= .15; let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((r -= w[k]) <= 0) return G.last = k; return G.last = 'upgrade'; }
+function pickPower() { const w = { heal: Math.max(0, (92 - G.hp) / 11), upgrade: G.tier < 5 ? 3 : 1.2, ally: G.wave < HELP_WAVE || W.allies.filter(a => !a.mate).length > 1 ? 0 : 2.6, loan: G.loan ? 0 : 2, emp: 1.4, bomb: 1.6, shield: 1.2, slow: 1.3 }; if (G.last) w[G.last] *= .15; let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((r -= w[k]) <= 0) return G.last = k; return G.last = 'upgrade'; }
 /* The row of active powers under the radar */
 const chips = new Map(); function drawPowers() {
-  const tmp = W.allies.filter(x => !x.mate), a = tmp.reduce((m, x) => Math.max(m, x.left), 0), mt = acct.profile.mate, L = [mt.lv && mt.role === 'shield' && !G.train && ['ward', G.ward ? 1 : Math.max(0, 1 - (G.wardAt - now) / wardMs()), ''], G.tier > 1 && ['upgrade', 1, G.tier], G.free > now && ['upgrade2', (G.free - now) / 10000, '∞'], a > 0 && ['ally', a / G.allyMax, tmp.length > 1 ? tmp.length : ''], G.loan && ['loan', 1, G.loan.mags], G.shield > now && ['shield', Math.min(1, (G.shield - now) / 9000), ''], G.slow > now && ['slow', (G.slow - now) / 8000, '']].filter(Boolean), seen = new Set();
+  const tmp = W.allies.filter(x => !x.mate), a = tmp.reduce((m, x) => Math.max(m, x.left), 0), mt = acct.profile.mate, L = [G.mateOn && mt.role === 'shield' && ['ward', G.ward ? 1 : Math.max(0, 1 - (G.wardAt - now) / wardMs()), ''], G.tier > 1 && ['upgrade', 1, G.tier], G.free > now && ['upgrade2', (G.free - now) / 10000, '∞'], a > 0 && ['ally', a / G.allyMax, tmp.length > 1 ? tmp.length : ''], G.loan && ['loan', 1, G.loan.mags], G.shield > now && ['shield', Math.min(1, (G.shield - now) / 9000), ''], G.slow > now && ['slow', (G.slow - now) / 8000, '']].filter(Boolean), seen = new Set();
   for (const [k, f, n] of L) { seen.add(k); let c = chips.get(k); const id = k === 'ward' ? 'shield' : k.replace('2', ''); if (!c) { c = el('span', 'pw'); c.innerHTML = `<svg viewBox="0 0 32 32" fill="currentColor"><path d="${ICONS[id]}"/></svg><b></b><u></u>`; c.style.color = k === 'ward' ? '#ffd86b' : POWERS[id]; chips.set(k, c); $('pows').append(c); } if (c.n !== n) { c.n = n; c.children[1].textContent = n; } c.lastChild.style.transform = `scaleX(${f.toFixed(3)})`; }
   for (const [k, c] of chips) if (!seen.has(k)) { c.remove(); chips.delete(k); }
   const lo = HEAT[G.threat - 1], hi = HEAT[G.threat]; txt('thT', t('threat', G.threat)); $('thB').style.transform = `scaleX(${hi ? (G.heat - lo) / (hi - lo) : 1})`; $('threat').dataset.hot = G.threat > 6 ? 2 : G.threat > 3 ? 1 : 0;
@@ -179,7 +180,7 @@ const white = o => { $('white').animate([{ opacity: o }, { opacity: 0 }], 700); 
 /* Solo: drone waves */
 function needCam(again) { results(t('camT'), '', [], t('retry'), () => { cam.denied = false; again(); }); const p = document.createElement('p'); p.textContent = t(preview ? 'camP' : 'camB'); $('ovL').replaceChildren(p); }
 async function solo() {
-  await sensors(); await ready; if (!cam.on) return needCam(solo); W.look.base = null; if (!S.trained) return train(); W.clearField(); G = reset('solo'); G.live = true; Object.assign(W.rules, { crit: 1.5, bolt: 1, hp: G.lv.hp }); const m = acct.profile.mate; W.setMate(m.lv ? { paint: m.paint, role: m.role, lv: m.lv } : null); G.tend = G.wardAt = now + 5000; W.warmup(); show('hud'); stayAwake(true); nextWave(); hideBehind(G); Clips.begin();
+  await sensors(); await ready; if (!cam.on) return needCam(solo); W.look.base = null; if (!S.trained) return train(); W.clearField(); G = reset('solo'); G.live = true; Object.assign(W.rules, { crit: 1.5, bolt: 1, hp: G.lv.hp }); W.setMate(null); W.warmup(); show('hud'); stayAwake(true); nextWave(); hideBehind(G); Clips.begin();
 }
 /* The first minute, once. It pays nothing and costs nothing. */
 async function train() {
@@ -194,15 +195,17 @@ const wardMs = () => (26 - 2.6 * acct.profile.mate.lv) * 1000;
 const CARDS = 3;
 /* Cards: one boost after every third wave. The game waits a few seconds, then deals the first one, so nobody is stuck. */
 function offerCards() {
-  const l = deal(G.perk, acct.profile.mate.lv > 0); if (!l.length) return G.coop ? null : nextWave(); held = false; setZoom(false); G.pick = { list: l, end: now + 11000 }; $('cardsT').textContent = t('pick'); sfx.open();
+  const l = deal(G.perk, acct.profile.mate.lv > 0 && G.wave >= HELP_WAVE - 1); if (!l.length) return G.coop ? null : nextWave(); held = false; setZoom(false); G.pick = { list: l, end: now + 11000 }; $('cardsT').textContent = t('pick'); sfx.open();
   $('cardsL').replaceChildren(...l.map(k => { const b = el('button'), n = G.perk[k] || 0; b.dataset.k = k; b.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round"><path d="${PERKS[k].icon}"/></svg><span></span><i></i>`; b.children[1].textContent = t('pk_' + k); b.children[2].textContent = PERKS[k].show + (n ? '  ' + '•'.repeat(n + 1) : ''); b.onclick = () => take(k); return b; })); $('cards').hidden = false;
 }
 function take(k) {
   if (!G?.pick) return; const cur = G.cur, was = spec(cur).mag; G.pick = null; $('cards').hidden = true; G.perk[k] = (G.perk[k] || 0) + 1; G.spec = {}; sfx.upgrade(); buzz(30); W.rules.crit = 1.5 + .35 * (G.perk.crit || 0); W.rules.bolt = .82 ** (G.perk.calm || 0); const m = W.allies.find(a => a.mate); if (m) m.bond = 1 + .5 * (G.perk.bond || 0); if (k === 'mag') G.mag[cur] += spec(cur).mag - was; W.setRecoil(spec(cur).recoil); if (!G.coop) nextWave();
 }
+/* The player fights the first waves alone. The companion joins when it gets hard, and only from then on do supply drones bring helpers. */
+const HELP_WAVE = 6; function joinMate() { const m = acct.profile.mate; if (G.mateOn || G.train || !m.lv || G.wave < HELP_WAVE) return false; G.mateOn = true; W.setMate({ paint: m.paint, role: m.role, lv: m.lv }); const a = W.allies.find(x => x.mate); if (a) a.bond = 1 + .5 * (G.perk.bond || 0); G.tend = G.wardAt = now + 5000; sfx.power('ally'); return true; }
 /* The companion's own work: healing now and then, or holding a shield ready */
 function tendMate() {
-  const m = acct.profile.mate; if (!m.lv || G.train) return; const k = 1 + .5 * (G.perk.bond || 0);
+  const m = acct.profile.mate; if (!G.mateOn) return; const k = 1 + .5 * (G.perk.bond || 0);
   if (m.role === 'heal' && now > G.tend) { G.tend = now + 5000; if (G.hp < HP) { G.hp = Math.min(HP, G.hp + Math.round((1.5 + m.lv) * k)); W.matePulse(); } } if (m.role === 'shield' && !G.ward && now > G.wardAt) { G.ward = 1; W.matePulse(); }
 }
 function nextWave() {
@@ -210,6 +213,7 @@ function nextWave() {
   if (n % 5 === 0) { const ship = n % 10 ? 'boss' : 'carrier'; G.queue.push({ k: ship, mk: Math.min(4, Math.max(1, Math.floor(n / 5) - 1 + Math.floor(G.threat / 4))) }); left *= .45; sfx.boss(); msg(t('wave', n), t(ship), 2600); } else { sfx.wave(); msg(t('wave', n), n > 1 ? t('cleared') : '', 1800); }
   while (left >= 1) { const can = open.filter(k => K[k].cost <= left && (had[k] || 0) < (cap[k] || 99)), w = can.map(k => .55 + K[k].from * .3); let r = Math.random() * w.reduce((a, b) => a + b, 0), k = can.find((_, i) => (r -= w[i]) <= 0) || 'scout'; had[k] = (had[k] || 0) + 1; left -= K[k].cost; G.queue.push({ k }); }
   for (let i = 0, c = n % 2 ? 0 : 1 + (G.perk.luck || 0); i < c; i++) G.queue.splice(1 + Math.floor(Math.random() * G.queue.length), 0, { k: 'courier' });
+  if (joinMate()) msg(t('wave', n), t('pw_ally', 1), 2400);
   G.size = G.queue.filter(q => q.k !== 'courier').length; G.next = now + 1200;
 }
 /* Drones of this wave still to beat; what a mothership launches is extra and does not count */
@@ -346,7 +350,7 @@ function matchOver() {
 /* Teams vs drones: the engine of Solo on every phone, with one wave for all. The host counts, says when the next wave starts and who is down. */
 function squadState(s, was, m) {
   if (s.phase === 'lobby' || !m || m.waiting) return;
-  if (s.phase !== 'over' && (!G?.coop || G.done)) { scan = null; dismiss(); W.look.base = null; W.clearField(); G = reset('solo'); G.coop = true; Object.assign(W.rules, { crit: 1.5, bolt: 1, hp: G.lv.hp }); const c = acct.profile.mate; W.setMate(c.lv ? { paint: c.paint, role: c.role, lv: c.lv } : null); G.tend = G.wardAt = now + 5000; W.warmup(); show('hud'); Clips.begin(); msg(t('coop'), t('coop_d'), 2200); }
+  if (s.phase !== 'over' && (!G?.coop || G.done)) { scan = null; dismiss(); W.look.base = null; W.clearField(); G = reset('solo'); G.coop = true; Object.assign(W.rules, { crit: 1.5, bolt: 1, hp: G.lv.hp }); W.setMate(null); W.warmup(); show('hud'); Clips.begin(); msg(t('coop'), t('coop_d'), 2200); }
   if (!G?.coop) return; if (s.phase === 'play' && !G.live) { G.live = true; G.startAt ??= now; sfx.go(); } if (s.phase === 'over' && was !== 'over') { squadOver(s, m); return; }
   const c = s.coop; if (s.phase !== 'play' || !c) return; if (c.wave > G.wave && !c.next) { if (G.pick) take(G.pick.list[0]); G.wave = c.wave - 1; G.calm = false; nextWave(); G.size = c.size; if (!c.bosses.includes(s.me)) G.queue = G.queue.filter(q => !W.KINDS[q.k].boss); }
   if (c.next && c.wave && !G.calm) { G.calm = true; G.queue = []; for (const d of [...W.drones]) W.blast(d.o.position.clone(), .3, 1e6); if (!G.down) G.hp = Math.min(HP, G.hp + 40); msg(t('coop_clear', c.wave), c.wave % SQUAD.every ? '' : t('pick'), 2000); sfx.wave(); if (c.wave % SQUAD.every === 0) setTimeout(() => { if (G?.coop && G.calm && !G.done) offerCards(); }, 1400); }

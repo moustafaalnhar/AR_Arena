@@ -5,7 +5,7 @@
 import { WEAPONS, MAINS } from './rules.js';
 
 export const VERSION = 2, START_WEAPON = 'pistol', START_SKIN = 'black';
-export const WEAPON_SHOP = { smg: { lp: 1000, level: 1 }, rifle: { lp: 3000, level: 1 }, shotgun: { lp: 4000, level: 1 }, lmg: { lp: 6500, level: 1 }, sniper: { lp: 9000, level: 1 }, blaster: { lp: 1800, level: 1 }, zap: { lp: 5000, level: 1 }, crossbow: { lp: 7500, level: 1 }, minigun: { lp: 12000, level: 1 }, pistol: { lp: 0, level: 1 } };
+export const WEAPON_SHOP = { smg: { lp: 1000, level: 1 }, rifle: { lp: 3000, level: 1 }, shotgun: { lp: 4000, level: 1 }, lmg: { lp: 6500, level: 1 }, sniper: { lp: 9000, level: 1 }, blaster: { lp: 1800, level: 1 }, zap: { lp: 5000, level: 1 }, crossbow: { lp: 7500, level: 1 }, minigun: { lp: 12000, level: 1 }, magnum: { lp: 2200, level: 1 }, dmr: { lp: 5500, level: 1 }, frost: { lp: 7000, level: 1 }, launcher: { lp: 10000, level: 1 }, rail: { lp: 14000, level: 1 }, pistol: { lp: 0, level: 1 } };
 // Weapons need no level: whoever has the LP, earned or bought, can have them at once. For skins and medals `level` must be reached first; real-money sets skip that.
 export const SKINS = {
   black:   { rarity: 'common',    lp: 0,    level: 1 }, desert: { rarity: 'common', lp: 200, level: 1 }, wood: { rarity: 'common', lp: 200, level: 1 }, urban: { rarity: 'common', lp: 250, level: 2 }, arctic: { rarity: 'common', lp: 250, level: 2 },
@@ -15,7 +15,9 @@ export const SKINS = {
   dunes: { rarity: 'rare', season: 1 }, monsoon: { rarity: 'epic', season: 1 }, ember: { rarity: 'legendary', season: 1 }, lapis: { rarity: 'epic', season: 1, pass: true }, aurora: { rarity: 'legendary', season: 1, pass: true }, jade: { rarity: 'epic', season: 2, pass: true }, comet: { rarity: 'legendary', season: 2, pass: true }, glacier: { rarity: 'rare', season: 2 }, nightfall: { rarity: 'epic', season: 2 }, sunstone: { rarity: 'legendary', season: 2 },
   // Holiday gift: comes free with the first match played between 15 December and 7 January, and is never sold.
   noel: { rarity: 'epic', gift: true },
-  candy: { rarity: 'rare', lp: 600, level: 3 }, comic: { rarity: 'rare', lp: 700, level: 4 }, slime: { rarity: 'epic', lp: 1500, level: 7 }, graffiti: { rarity: 'epic', lp: 1500, level: 9 }, monster: { rarity: 'epic', lp: 1700, level: 11 }, ocean: { rarity: 'epic', lp: 1800, level: 13 }, dragon: { rarity: 'legendary', lp: 3200, level: 16 }, holo: { rarity: 'legendary', lp: 3800, level: 20 },
+  candy: { rarity: 'rare', lp: 600, level: 3 }, comic: { rarity: 'rare', lp: 700, level: 4 }, slime: { rarity: 'epic', lp: 1500, level: 7 }, graffiti: { rarity: 'epic', lp: 1500, level: 9 }, monster: { rarity: 'epic', lp: 1700, level: 11 }, ocean: { rarity: 'epic', lp: 1800, level: 13 }, dragon: { rarity: 'legendary', lp: 3400, level: 16 }, holo: { rarity: 'legendary', lp: 3800, level: 20 },
+  // The second collection: no level needed, and each one is made for a weapon (see PAIRS).
+  sadu: { rarity: 'epic', lp: 1800, level: 1 }, leopard: { rarity: 'epic', lp: 1800, level: 1 }, arcade: { rarity: 'epic', lp: 1800, level: 1 }, koi: { rarity: 'epic', lp: 1900, level: 1 }, porcelain: { rarity: 'epic', lp: 1900, level: 1 }, peacock: { rarity: 'epic', lp: 2000, level: 1 }, mecha: { rarity: 'epic', lp: 2000, level: 1 }, stained: { rarity: 'legendary', lp: 3400, level: 1 }, galaxy: { rarity: 'legendary', lp: 3800, level: 1 }, thunder: { rarity: 'legendary', lp: 3800, level: 1 },
   circuit: { rarity: 'legendary', lp: 3000, level: 15 }, gold: { rarity: 'legendary', lp: 3500, level: 18 },
 };
 // Upgrades change ammunition, reload time and steadiness, never damage, so a paying player cannot out-damage anyone.
@@ -28,16 +30,21 @@ export const MEDALS = {
 };
 // The companion: a drone of the player's own that flies along in Solo. It comes free with level 2. LP pays for its levels and paint.
 export const MATE = { roles: ['attack', 'heal', 'shield'], from: 2, max: 5, lp: [0, 400, 800, 1400, 2200], level: [2, 3, 5, 8, 12], paint: { snow: { lp: 0, level: 1 }, sand: { lp: 200, level: 2 }, night: { lp: 300, level: 3 }, coral: { lp: 300, level: 4 }, royal: { lp: 900, level: 8 } } };
+// Each weapon has a finish made for it. For real money a player can take the weapon alone, the finish alone, or both for about a fifth less.
+export const PAIRS = { smg: ['arcade', 3], magnum: ['gold', 3], blaster: ['galaxy', 3], rifle: ['leopard', 4], shotgun: ['sadu', 5], zap: ['thunder', 6], dmr: ['mecha', 7], lmg: ['koi', 8], frost: ['porcelain', 8], crossbow: ['peacock', 9], sniper: ['ocean', 10], launcher: ['dragon', 12], minigun: ['stained', 14], rail: ['holo', 16] };
+const sale = () => { const o = {}; for (const [w, [s, usd]] of Object.entries(PAIRS)) { const k = SKINS[s].rarity === 'legendary' ? 5 : 3, more = w === 'smg' ? { lp: 1000 } : {}; o['gun_' + w] = { type: 'once', give: { weapons: [w], ...more }, usd }; o['skin_' + s] = { type: 'once', give: { skins: [s] }, usd: k }; o['set_' + w] = { type: 'once', give: { weapons: [w], skins: [s], ...more }, usd: Math.max(usd + 1, Math.round((usd + k) * .8)) }; } return o; };
 // Real-money products. `id` is the product id in Google Play and App Store Connect. The game always shows the price the store returns.
 export const PRODUCTS = {
   // Nothing costs less than 3 dollars. The more LP a pack has, the more a dollar buys, and a set is always worth more than the LP pack of the same price.
   lp_1800:  { type: 'consumable', give: { lp: 1800 }, usd: 3 }, lp_3300: { type: 'consumable', give: { lp: 3300 }, usd: 5 }, lp_7500: { type: 'consumable', give: { lp: 7500 }, usd: 10 }, lp_16000: { type: 'consumable', give: { lp: 16000 }, usd: 20 }, lp_45000: { type: 'consumable', give: { lp: 45000 }, usd: 50 },
-  bundle_rifle:  { type: 'once', give: { weapons: ['rifle'], skins: ['desert'], lp: 500 }, usd: 4 },
-  bundle_smg:    { type: 'once', give: { weapons: ['smg'], skins: ['arctic'], lp: 1500 }, usd: 3 },
-  bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 1000 }, usd: 10 },
-  bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 1000 }, usd: 8 },
+  // old: no longer shown, but still honoured for those who bought them or use an older version
+  bundle_rifle:  { type: 'once', give: { weapons: ['rifle'], skins: ['desert'], lp: 500 }, usd: 4, old: true },
+  bundle_smg:    { type: 'once', give: { weapons: ['smg'], skins: ['arctic'], lp: 1500 }, usd: 3, old: true },
+  bundle_heavy:  { type: 'once', give: { weapons: ['shotgun', 'lmg'], skins: ['crimson'], lp: 1000 }, usd: 10, old: true },
+  bundle_sniper: { type: 'once', give: { weapons: ['sniper'], skins: ['carbon'], lp: 1000 }, usd: 8, old: true },
   season_pass:   { type: 'consumable', give: { pass: 1 }, usd: 5 },          // for the season that runs when it is bought
   skins_epic:    { type: 'once', give: { skins: ['mosaic', 'babil', 'damascus'] }, usd: 5 },
+  ...sale(),
 };
 export const MAX_LEVEL = 60, DAILY_LP_CAP = 120, DAILY_XP_CAP = 6000;                 // the XP cap also limits the LP that level rewards can pay in a day
 // Level n needs 250·(n-1)·n XP in total: 500, 1500, 3000, 5000 ...
@@ -113,12 +120,14 @@ export function buy(prev, kind, id, now = Date.now()) {
 export function equip(prev, slot, id, weapon, now = Date.now()) {
   const p = clone(prev); if (slot === 'weapon' && MAINS.includes(id) && (p.weapons.includes(id) || trying(p, now) === id)) p.eq.weapon = id; else if (slot === 'skin' && p.skins.includes(id) && p.weapons.includes(weapon)) p.eq.skins[weapon] = id; else if (slot === 'medal' && (id === null || p.medals.includes(id))) p.eq.medal = id; else if (slot === 'role' && MATE.roles.includes(id)) p.mate.role = id; else if (slot === 'paint' && p.mate.paints.includes(id)) p.mate.paint = id; else return fail('locked'); return { ok: true, profile: p };
 }
+/** What was just paid for goes straight into the player's hands: the best weapon of the set, and its finish on every weapon of the set, or on the one he carries. */
+function wear(p, { weapons = [], skins = [] }) { const w = weapons.filter(x => p.weapons.includes(x)).sort((a, b) => WEAPON_SHOP[b].lp - WEAPON_SHOP[a].lp); if (w[0]) p.eq.weapon = w[0]; if (skins[0]) for (const x of w.length ? w : [p.eq.weapon]) p.eq.skins[x] = skins[0]; }
 /** Only call after the store has confirmed the payment. txn makes it safe to call twice. */
 /** Price in Iraqi dinars, for payments through Wayl. The market rate was about 1,500 to the dollar in 2026. */
 export const IQD = 1500, iqd = id => PRODUCTS[id].usd * IQD;
 export function grantProduct(prev, product, txn, now = Date.now()) {
   if (!own(PRODUCTS, product) || typeof txn !== 'string' || !txn) return fail('unknown'); if (prev.bought.some(b => b.txn === txn)) return { ok: true, profile: prev, got: give(clone(prev), {}), repeat: true };
-  const p = clone(prev), got = give(p, PRODUCTS[product].give); if (PRODUCTS[product].give.pass) { today(p, now); if (p.season.pass) add(got, give(p, { lp: PASS_AGAIN })); else { p.season.pass = true; got.pass = p.season.n; for (let t = 0; t <= tierOf(p.season.xp); t++) add(got, give(p, passReward(p.season.n, t))); } } p.bought.push({ id: product, txn }); return { ok: true, profile: p, got };
+  const p = clone(prev), got = give(p, PRODUCTS[product].give); if (PRODUCTS[product].give.pass) { today(p, now); if (p.season.pass) add(got, give(p, { lp: PASS_AGAIN })); else { p.season.pass = true; got.pass = p.season.n; for (let t = 0; t <= tierOf(p.season.xp); t++) add(got, give(p, passReward(p.season.n, t))); } } wear(p, got.skins.length || got.weapons.length ? { weapons: PRODUCTS[product].give.weapons || [], skins: PRODUCTS[product].give.skins || got.skins } : {}); p.bought.push({ id: product, txn }); return { ok: true, profile: p, got };
 }
 export const skinOf = (p, w) => p.eq.skins[w] || START_SKIN;
 /** Weapon numbers after upgrades. steady scales spread and recoil. */

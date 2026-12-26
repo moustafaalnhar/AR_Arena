@@ -10,9 +10,14 @@ export const WEAPONS = {
   zap:     { dmg: 9,  cd: 68,   mag: 45, reload: 1700, auto: true,  spread: 2.2, zoom: 1.5, like: 'smg' },
   crossbow:{ dmg: 85, cd: 1500, mag: 4,  reload: 2800, auto: false, spread: 1,   zoom: 2.8, like: 'sniper' },
   minigun: { dmg: 8,  cd: 58,   mag: 150, reload: 5200, auto: true, spread: 2.6, zoom: 1.4, like: 'lmg' },
+  magnum:  { dmg: 46, cd: 520,  mag: 7,  reload: 1600, auto: false, spread: 1.3, zoom: 1.5, like: 'pistol' },
+  dmr:     { dmg: 36, cd: 340,  mag: 15, reload: 2200, auto: false, spread: .9,  zoom: 2.6, like: 'rifle' },
+  frost:   { dmg: 9,  cd: 80,   mag: 40, reload: 1900, auto: true,  spread: 2.4, zoom: 1.5, like: 'smg' },        // slows drones down
+  launcher:{ dmg: 70, cd: 1050, mag: 6,  reload: 3000, auto: false, spread: 3,   zoom: 1.6, like: 'rifle' },     // every hit is a blast
+  rail:    { dmg: 95, cd: 1700, mag: 4,  reload: 3000, auto: false, spread: .8,  zoom: 3.2, like: 'sniper' },    // goes through everything in line
   pistol:  { dmg: 22, cd: 230,  mag: 12, reload: 1200, auto: false, spread: 1.6, zoom: 1.4 },
 };
-export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper', 'blaster', 'zap', 'crossbow', 'minigun'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
+export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper', 'blaster', 'zap', 'crossbow', 'minigun', 'magnum', 'dmr', 'frost', 'launcher', 'rail'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
 export const like = w => WEAPONS[w]?.like || w;
 export const GADGETS = {
   shield:  { cd: 20000 }, ammo: { cd: 18000 }, flash: { cd: 25000 },

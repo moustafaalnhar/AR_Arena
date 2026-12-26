@@ -4,6 +4,7 @@ import * as E from '../www/js/economy.js';
 import { MODES } from '../www/js/rules.js'; import { APP, OLDEST } from '../www/js/config.js';
 import { Refused } from './jws.mjs';
 import { googleKey } from './google.mjs'; import { nameKey } from './names.mjs';
+import en from '../www/js/lang/en.js';
 import { trusted } from '../www/js/import.js';
 import { createSocial } from './social.mjs';
 import { createKeep } from './keep.mjs';
@@ -130,7 +131,7 @@ export function createGame({ db, secret, apple = null, google = null, wayl = nul
   async function voidGoogle(token, isPartial, at) { const share = isPartial ? await partial(token) : 1; if (share) return revoke('google', googleKey(token), share, at); return 'old'; }
 
   // ---- Wayl: the phone asks for an order, the player pays on Wayl's page, and Wayl tells us. Goods are only ever given after Wayl itself confirmed the payment to this server.
-  const LABEL = id => { const p = E.PRODUCTS[id]; return 'AR Arenas: ' + (p.give.pass ? 'Season pass' : p.type === 'consumable' ? `${p.give.lp.toLocaleString('en')} LP` : { bundle_rifle: 'Raad pack', bundle_smg: 'Barq pack', bundle_heavy: 'Heavy pack', bundle_sniper: 'Sniper pack', skins_epic: 'Epic skins' }[id] || id); };
+  const LABEL = id => { const p = E.PRODUCTS[id]; return 'AR Arenas: ' + (p.give.pass ? 'Season pass' : p.type === 'consumable' ? `${p.give.lp.toLocaleString('en')} LP` : { bundle_rifle: 'Raad pack', bundle_smg: 'Barq pack', bundle_heavy: 'Heavy pack', bundle_sniper: 'Sniper pack', skins_epic: 'Epic skins' }[id] || ((k, x) => k === 'gun' ? en[x] : k === 'skin' ? `${en['s_' + x]} skin` : k === 'set' ? `${en[x]} + ${en['s_' + E.PAIRS[x][0]]} skin` : id)(...id.split('_'))); };
   const payKey = ref => 'wayl:' + ref, close = (ref, state) => db.run('UPDATE orders SET state = ?, updated = ? WHERE ref = ?', state, now(), ref);
   /** Brings one order up to date with what Wayl said about it */
   function book(o, w) {
@@ -148,7 +149,7 @@ export function createGame({ db, secret, apple = null, google = null, wayl = nul
   const pay = {
     async order(id, { product }) {
       if (!mayPay(id)) throw new Refused('unavailable'); if (!own(E.PRODUCTS, product)) throw new Refused('invalid', 'product'); const a = load(id), t = now(), g = E.PRODUCTS[product], iqd = E.iqd(product);
-      if (g.give.pass ? a.profile.season.pass : g.type === 'once' && a.profile.bought.some(b => b.id === product)) return { ok: false, code: 'owned', ...view(a) };
+      if (g.give.pass ? a.profile.season.pass : g.type === 'once' && (a.profile.bought.some(b => b.id === product) || (!g.give.lp && LISTS.every(k => (g.give[k] || []).every(x => a.profile[k].includes(x)))))) return { ok: false, code: 'owned', ...view(a) };
       const same = db.get(`SELECT ref, url FROM orders WHERE account = ? AND product = ? AND iqd = ? AND env = ? AND state = 'open' AND url IS NOT NULL AND created > ? ORDER BY created DESC`, id, product, iqd, wayl.env, t - 45 * 6e4); if (same) return { ok: true, ...same, iqd };   // the page he left a moment ago, so that nothing is paid twice
       if (db.get('SELECT count(*) n FROM orders WHERE account = ? AND created > ?', id, t - HOUR).n >= 15) throw new Refused('slow_down');
       const ref = 'AR-' + randomUUID(); db.run('INSERT INTO orders (ref, account, product, iqd, env, created, updated) VALUES (?,?,?,?,?,?,?)', ref, id, product, iqd, wayl.env, t, t);

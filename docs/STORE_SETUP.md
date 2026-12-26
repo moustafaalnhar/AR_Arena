@@ -45,6 +45,48 @@ Create exactly these ids in both shops. The game always shows the price the shop
 | `bundle_heavy` | 10.00 | One-time product | Non-Consumable | Shotgun, LMG, Crimson skin, 1,000 LP |
 | `bundle_sniper` | 8.00 | One-time product | Non-Consumable | Sniper, Carbon skin, 1,000 LP |
 | `season_pass` | 5.00 | One-time product | Consumable | Second row of rewards for the season that is running: 2 skins, up to 2,640 LP |
+| `gun_smg` | 3.00 | One-time product | Non-Consumable | Barq |
+| `skin_arcade` | 3.00 | One-time product | Non-Consumable | Arcade skin |
+| `set_smg` | 5.00 | One-time product | Non-Consumable | Barq and Arcade skin |
+| `gun_magnum` | 3.00 | One-time product | Non-Consumable | Thib |
+| `skin_gold` | 5.00 | One-time product | Non-Consumable | Gold skin |
+| `set_magnum` | 6.00 | One-time product | Non-Consumable | Thib and Gold skin |
+| `gun_blaster` | 3.00 | One-time product | Non-Consumable | Nayzak |
+| `skin_galaxy` | 5.00 | One-time product | Non-Consumable | Galaxy skin |
+| `set_blaster` | 6.00 | One-time product | Non-Consumable | Nayzak and Galaxy skin |
+| `gun_rifle` | 4.00 | One-time product | Non-Consumable | Raad |
+| `skin_leopard` | 3.00 | One-time product | Non-Consumable | Leopard skin |
+| `set_rifle` | 6.00 | One-time product | Non-Consumable | Raad and Leopard skin |
+| `gun_shotgun` | 5.00 | One-time product | Non-Consumable | Asad |
+| `skin_sadu` | 3.00 | One-time product | Non-Consumable | Sadu skin |
+| `set_shotgun` | 6.00 | One-time product | Non-Consumable | Asad and Sadu skin |
+| `gun_zap` | 6.00 | One-time product | Non-Consumable | Saiqa |
+| `skin_thunder` | 5.00 | One-time product | Non-Consumable | Thunder skin |
+| `set_zap` | 9.00 | One-time product | Non-Consumable | Saiqa and Thunder skin |
+| `gun_dmr` | 7.00 | One-time product | Non-Consumable | Nimr |
+| `skin_mecha` | 3.00 | One-time product | Non-Consumable | Mecha skin |
+| `set_dmr` | 8.00 | One-time product | Non-Consumable | Nimr and Mecha skin |
+| `gun_lmg` | 8.00 | One-time product | Non-Consumable | Jabal |
+| `skin_koi` | 3.00 | One-time product | Non-Consumable | Koi skin |
+| `set_lmg` | 9.00 | One-time product | Non-Consumable | Jabal and Koi skin |
+| `gun_frost` | 8.00 | One-time product | Non-Consumable | Thalj |
+| `skin_porcelain` | 3.00 | One-time product | Non-Consumable | Porcelain skin |
+| `set_frost` | 9.00 | One-time product | Non-Consumable | Thalj and Porcelain skin |
+| `gun_crossbow` | 9.00 | One-time product | Non-Consumable | Sahm |
+| `skin_peacock` | 3.00 | One-time product | Non-Consumable | Peacock skin |
+| `set_crossbow` | 10.00 | One-time product | Non-Consumable | Sahm and Peacock skin |
+| `gun_sniper` | 10.00 | One-time product | Non-Consumable | Saqr |
+| `skin_ocean` | 3.00 | One-time product | Non-Consumable | Ocean skin |
+| `set_sniper` | 11.00 | One-time product | Non-Consumable | Saqr and Ocean skin |
+| `gun_launcher` | 12.00 | One-time product | Non-Consumable | Burkan |
+| `skin_dragon` | 5.00 | One-time product | Non-Consumable | Dragon skin |
+| `set_launcher` | 14.00 | One-time product | Non-Consumable | Burkan and Dragon skin |
+| `gun_minigun` | 14.00 | One-time product | Non-Consumable | Zawbaa |
+| `skin_stained` | 5.00 | One-time product | Non-Consumable | Stained glass skin |
+| `set_minigun` | 15.00 | One-time product | Non-Consumable | Zawbaa and Stained glass skin |
+| `gun_rail` | 16.00 | One-time product | Non-Consumable | Mirrikh |
+| `skin_holo` | 5.00 | One-time product | Non-Consumable | Hologram skin |
+| `set_rail` | 17.00 | One-time product | Non-Consumable | Mirrikh and Hologram skin |
 | `skins_epic` | 5.00 | One-time product | Non-Consumable | Mosaic, Babil and Damascus skins |
 
 Google has one type for all of them; the server consumes the LP packs so they can be bought again. Check the Apple type twice before saving: a wrong one breaks buying again or restoring. Leave multi-quantity (Google) and Family Sharing (Apple) off. There are no random boxes, so no odds have to be published.

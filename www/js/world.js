@@ -59,8 +59,8 @@ const flashTex = [0, 1, 2, 3].map(n => { const c = document.createElement('canva
   for (let i = 0; i < arms * 7; i++) { const arm = i % arms, a = arm / arms * 6.283 + (r() - .5) * .42 + n, l = (26 + r() * 34) * (arm % 2 ? .72 : 1), w = 4 + r() * 8, g = x.createRadialGradient(l * .3, 0, 0, l * .3, 0, l * .7); g.addColorStop(0, '#ffe9b85e'); g.addColorStop(.35, '#ffab4838'); g.addColorStop(.75, '#e2521014'); g.addColorStop(1, '#80200000'); x.save(); x.rotate(a); x.scale(1, w / 34); x.fillStyle = g; x.fillRect(-64, -64, 128, 128); x.restore(); }
   const g = x.createRadialGradient(0, 0, 0, 0, 0, 34); g.addColorStop(0, '#fffdf2'); g.addColorStop(.28, '#ffe3a0d0'); g.addColorStop(.6, '#ff9a3c50'); g.addColorStop(1, '#ff700000'); x.fillStyle = g; x.fillRect(-64, -64, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; });
 const flash = new T.Sprite(new T.SpriteMaterial({ map: flashTex[0], blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, depthWrite: false, toneMapped: false })); flash.visible = false; rig.add(flash); let flashT = 0, flashS = .2;
-const GLOW = { blaster: '#5cf2ff', zap: '#a9c8ff', crossbow: '#ffd27a' };
-const POP = { blaster: .2, zap: .2, minigun: .27, crossbow: .001, pistol: .21, smg: .19, rifle: .25, lmg: .29, shotgun: .4, sniper: .42 };
+const GLOW = { blaster: '#5cf2ff', zap: '#a9c8ff', crossbow: '#ffd27a', frost: '#c4efff', launcher: '#ff8a3a', rail: '#b98aff' };
+const POP = { blaster: .2, zap: .2, minigun: .27, crossbow: .001, magnum: .34, dmr: .3, frost: .16, launcher: .4, rail: .3, pistol: .21, smg: .19, rifle: .25, lmg: .29, shotgun: .4, sniper: .42 };
 export function equip(id, camo, quick) { cfg = { id, camo }; hand.clear(); vm = new ViewModel(id, camo); hand.add(vm.g); swapT = quick ? 0 : 1; }
 export const setAds = v => adsOn = v, startReload = (ms, need) => vm.reload(ms / 1000, need), reloadPose = () => !!vm.rel;
 export const showBlaster = v => rig.visible = v;
@@ -145,20 +145,21 @@ const fwd = new V(), tmp = new V();
 export const aim = () => camera.getWorldDirection(fwd);
 const off = (p, r) => { const l = p.length(); return p.angleTo(fwd) - Math.atan(r / l); };   // <0 means the crosshair is on it
 // Shot from the crosshair. Returns what it struck.
+/** area: metres around the hit that suffer too; -1 = everything in the line of fire */
 export function shoot(dmg, assist, area = 0) {
   aim(); let best = null, out = [];
   const seen = (ref, type, p, r) => { const o = off(p, r); if (o < assist * D) { const c = { ref, type, o, d: p.length(), p: p.clone() }; out.push(c); if (!best || c.d < best.d) best = c; } };
   bolts.forEach(b => seen(b, 'bolt', b.o.position, .32));
   drones.forEach(d => { if (d.dead) return; d.orbs.forEach(s => seen({ d, s }, 'orb', s.o.position, .34)); seen(d, 'drone', d.o.position, KINDS[d.kind].r); });
   if (!best) return null;
-  const take = area ? [...new Set([best, ...out, ...drones.filter(d => !d.dead && d.o.position.distanceTo(best.p) < area).map(d => ({ ref: d, type: 'drone', p: d.o.position.clone() }))])] : [best];
+  const take = area < 0 ? out.sort((a, b) => a.d - b.d) : area ? [...new Set([best, ...out, ...drones.filter(d => !d.dead && d.o.position.distanceTo(best.p) < area).map(d => ({ ref: d, type: 'drone', p: d.o.position.clone() }))])] : [best];
   const done = new Set(), res = { point: best.p, kills: [], hits: 0, bolts: 0, blocked: false };
   for (const h of take) {
     if (done.has(h.ref)) continue; done.add(h.ref);
     if (h.type === 'bolt') { drop(bolts, h.ref); burst(h.p, '#ffb38a', 6, .5); res.bolts++; }
     else if (h.type === 'orb') { h.ref.s.hp -= dmg; res.hits++; burst(h.p, '#7cc8ff', 5, .6); if (h.ref.s.hp <= 0) { h.ref.s.o.removeFromParent(); h.ref.d.orbs.splice(h.ref.d.orbs.indexOf(h.ref.s), 1); burst(h.p, '#7cc8ff', 18, 1.4); } }
     else if (h.ref.orbs.length) { res.blocked = true; burst(h.p, '#ffffff', 4, .5); }
-    else { const d = h.ref, crit = area ? 1 : off(d.o.position, KINDS[d.kind].r * .28) < 0 ? rules.crit : 1, bay = d.kind === 'carrier', guarded = (d.kind === 'guardian' || bay) && d.open < .5 && !area && !d.stun; res.hits++; res.crit = crit > 1 && !guarded; res.guard = guarded; const on = h.p.clone().multiplyScalar(1 - KINDS[d.kind].r * .7 / h.p.length()); res.on ||= on; if (guarded) Fx.sparks(on, 14, { col: '#9fdcff', v: 8, life: .4 }); else spark(on, 4); if (harm(d, dmg * crit * (guarded ? bay ? .4 : .3 : bay && d.open > .5 ? 1.7 : 1))) res.kills.push(d); }
+    else { const d = h.ref, crit = area > 0 ? 1 : off(d.o.position, KINDS[d.kind].r * .28) < 0 ? rules.crit : 1, bay = d.kind === 'carrier', guarded = (d.kind === 'guardian' || bay) && d.open < .5 && !(area > 0) && !d.stun; res.hits++; (res.on2 ||= []).push(d); res.crit = crit > 1 && !guarded; res.guard = guarded; const on = h.p.clone().multiplyScalar(1 - KINDS[d.kind].r * .7 / h.p.length()); res.on ||= on; if (guarded) Fx.sparks(on, 14, { col: '#9fdcff', v: 8, life: .4 }); else spark(on, 4); if (harm(d, dmg * crit * (guarded ? bay ? .4 : .3 : bay && d.open > .5 ? 1.7 : 1))) res.kills.push(d); }
   }
   return res;
 }
@@ -169,6 +170,8 @@ export function ricochet(p, dmg, arc) { let b = null, l = 5.5; for (const d of d
 /** A blast at a point: hurts every drone in reach and returns those it finished */
 export function blast(p, radius, dmg) { Fx.boom(p, radius * .24, radius > 6); return drones.filter(d => !d.dead && !d.orbs.length && d.o.position.distanceTo(p) < radius).filter(d => harm(d, dmg)); }
 const drop = (list, x) => { x.o.removeFromParent(); const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); };
+/** Ice: what was hit flies, turns and shoots at less than half its pace for a while */
+export function chill(list, s = 1.8) { for (const d of list || []) if (!d.dead && !d.power) { d.cold = s; burst(d.o.position, '#bfeaff', 3, .35); } }
 export const stunAll = s => drones.forEach(d => { d.stun = s; d.wind = 0; });
 function explode(d) {                                                    // a flash and flying parts; what is left of the body falls burning
   const p = d.o.position.clone(), k = KINDS[d.kind].r, u = d.o.userData, big = KINDS[d.kind].boss || d.kind === 'stomper'; Fx.boom(p, k, big); d.orbs.forEach(b => b.o.removeFromParent()); d.sign?.removeFromParent(); u.halo.visible = false; if (u.cell) u.cell[1].opacity = 0;
@@ -185,11 +188,11 @@ export const burst = (p, col, n, v) => Fx.sparks(p, n, { col, v: v * 2.4, life: 
 const caseM = { brass: new T.MeshStandardMaterial({ color: '#c08f3e', roughness: .35, metalness: 1 }), shell: new T.MeshStandardMaterial({ color: '#8f1d16', roughness: .6 }) };
 export function shot(to, heavy, rocket, last) {                                // tracer, muzzle flash, smoke and an ejected case
   const a = ads > .85 ? new V(0, -.05, -.5).applyQuaternion(camera.quaternion) : muzzlePos(), b = to || aim().clone().multiplyScalar(40), l = a.distanceTo(b);
-  const cut = hide && hide.near < l - .5 ? hide.near : 0, dir = b.clone().sub(a).normalize(), life = rocket ? .3 : .07;                    // cut where a person stands, so only the far part goes behind them
-  for (const [p, q] of cut ? [[0, cut], [cut, l]] : [[0, l]]) { const o = new T.Group(); add(o, G.cyl, new T.MeshBasicMaterial({ color: rocket ? '#ff9a4a' : GLOW[cfg.id] || '#ffd79a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [rocket ? .04 : .0028, q - p, rocket ? .04 : .0028]); o.position.copy(a).addScaledVector(dir, (p + q) / 2); o.quaternion.setFromUnitVectors(new V(0, 1, 0), dir); field.add(o); fx.push({ o, life, t: life, beam: true }); }
-  upHold = .8; vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.material.map = flashTex[Math.random() * 4 | 0]; flash.material.color.set(cfg.id === 'blaster' || cfg.id === 'zap' ? '#59dcff' : '#ffffff'); flashS = (POP[cfg.id] || .22) * (heavy ? 1.12 : 1) * rand(.85, 1.15); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .055; const mz = muzzlePos().clone(), fw = aim().clone(); Fx.muzzle(mz, fw, heavy ? 1.8 : 1); if (!cut && !rocket) cfg.id === 'zap' ? Fx.arc(mz, b) : Fx.bullet(ads > .85 ? a.clone() : mz, b, GLOW[cfg.id] || '#ffc27a', cfg.id === 'blaster' ? .034 : heavy ? .02 : .011, cfg.id === 'blaster' ? 55 : cfg.id === 'crossbow' ? 70 : 150);
+  const cut = hide && hide.near < l - .5 ? hide.near : 0, dir = b.clone().sub(a).normalize(), life = rocket || cfg.id === 'rail' ? .3 : .07;                    // cut where a person stands, so only the far part goes behind them
+  for (const [p, q] of cut ? [[0, cut], [cut, l]] : [[0, l]]) { const o = new T.Group(); add(o, G.cyl, new T.MeshBasicMaterial({ color: rocket ? '#ff9a4a' : GLOW[cfg.id] || '#ffd79a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), [rocket ? .04 : cfg.id === 'rail' ? .016 : .0028, q - p, rocket ? .04 : cfg.id === 'rail' ? .016 : .0028]); o.position.copy(a).addScaledVector(dir, (p + q) / 2); o.quaternion.setFromUnitVectors(new V(0, 1, 0), dir); field.add(o); fx.push({ o, life, t: life, beam: true }); }
+  upHold = .8; vm.trig = 1; vm.fire(heavy, last); hand.updateMatrixWorld(true); const m = rig.worldToLocal(muzzlePos()); flash.position.copy(m); flash.material.map = flashTex[Math.random() * 4 | 0]; flash.material.color.set({ blaster: '#59dcff', zap: '#59dcff', frost: '#a6e6ff', rail: '#b98aff' }[cfg.id] || '#ffffff'); flashS = (POP[cfg.id] || .22) * (heavy ? 1.12 : 1) * rand(.85, 1.15); flash.material.rotation = Math.random() * 6; flashLight.position.copy(m); flashT = .055; const mz = muzzlePos().clone(), fw = aim().clone(); Fx.muzzle(mz, fw, heavy ? 1.8 : 1); if (!cut && !rocket) cfg.id === 'zap' ? Fx.arc(mz, b) : Fx.bullet(ads > .85 ? a.clone() : mz, b, GLOW[cfg.id] || '#ffc27a', { blaster: .034, launcher: .045, frost: .02 }[cfg.id] || (heavy ? .02 : .011), { blaster: 55, crossbow: 70, launcher: 48, frost: 80 }[cfg.id] || 150);
   if (to) { if (rocket) Fx.boom(to, 1.1, true); else Fx.hit(to, dir.clone().negate(), heavy ? 16 : 9, heavy); }
-  if (!rocket && !['sniper', 'blaster', 'zap', 'crossbow'].includes(cfg.id)) { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
+  if (!rocket && !['sniper', 'blaster', 'zap', 'crossbow', 'frost', 'launcher', 'rail'].includes(cfg.id)) { const sg = cfg.id === 'shotgun', c = new T.Mesh(G.cyl, sg ? caseM.shell : caseM.brass); sg ? c.scale.set(.0098, .055, .0098) : c.scale.set(.0048, .036, .0048); c.quaternion.copy(camera.quaternion).multiply(new T.Quaternion(.707, 0, 0, .707)); vm.u.port.getWorldPosition(c.position); field.add(c); fx.push({ o: c, v: new V(rand(.9, 1.5), rand(.7, 1.2), rand(-.1, .3)).applyQuaternion(camera.quaternion), w: rand(12, 20), life: .6, t: .6, g: 6, s: c.scale.clone(), solid: true }); }
 }
 /* Team battles: highlight on a person, and the siege tower on its marker. Screen pixels in, everything else is worked out here. */
 const PAD = 14, ray = (x, y, o) => { const t = Math.tan(camera.fov * D / 2), n = o.set(((x + PAD) / (innerWidth + 2 * PAD) * 2 - 1) * t * camera.aspect, (1 - (y + PAD) / (innerHeight + 2 * PAD) * 2) * t, -1); return n; };   // the canvas is 14 px larger than the screen on every side
@@ -220,7 +223,7 @@ const Z = new V();
 export function step(dt, live, onStrike, onAlly) {
   for (const d of [...drones]) {
     const K = KINDS[d.kind]; d.t += dt * pace; d.stun = Math.max(0, d.stun - dt); d.flash = Math.max(0, d.flash - dt);
-    fly(d, K, dt * pace, live, onStrike);
+    d.cold = Math.max(0, (d.cold || 0) - dt); fly(d, K, dt * pace * (d.cold ? KINDS[d.kind].boss ? .7 : .42 : 1), live, onStrike);
   }
   for (const a of [...allies]) escort(a, dt, live, onAlly);
   for (const b of [...bolts]) { b.o.position.addScaledVector(b.v, dt * pace * rules.bolt); if (b.rocket) { b.v.multiplyScalar(1 + dt * pace * .5); b.o.rotateZ(dt * 6); if ((b.trail -= dt * pace) <= 0) { b.trail = .05; puff(b.o.position.clone(), '#c9c6c0', .3, .7, new V(0, .1, 0)); } } if (b.o.position.length() < .7) { drop(bolts, b); onStrike(b); } }

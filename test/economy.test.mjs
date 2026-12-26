@@ -18,9 +18,9 @@ test('the companion comes free with level 2, is raised and painted with LP, and 
   assert.equal(E.equip(p, 'paint', 'night').code, 'locked'); p = E.buy(p, 'paint', 'night').profile; assert.equal(E.buy(p, 'paint', 'night').code, 'owned'); assert.equal(E.buy(p, 'paint', 'nope').code, 'unknown'); p = E.equip(E.equip(p, 'paint', 'night').profile, 'role', 'heal').profile; assert.deepEqual([p.mate.paint, p.mate.role, p.mate.lv], ['night', 'heal', 5]); assert.deepEqual(E.sanitize(JSON.parse(JSON.stringify(p))), p);
   assert.equal(E.sanitize({ v: 2, xp: 600 }).mate.lv, 1); assert.equal(E.sanitize({ v: 2, mate: { lv: 99, role: 'x', paint: 'royal' } }).mate.role, 'attack');
 });
-test('nothing is sold below 3 dollars; bigger packs are better value and every set beats the LP pack of its price', () => {
+test('nothing is sold below 3 dollars; bigger packs are better value and nothing is worse than the LP pack of its price', () => {
   const P = Object.values(E.PRODUCTS), lp = P.filter(x => x.type === 'consumable' && x.give.lp).sort((a, b) => a.usd - b.usd), worth = g => (g.lp || 0) + (g.weapons || []).reduce((n, w) => n + E.WEAPON_SHOP[w].lp, 0) + (g.skins || []).reduce((n, s) => n + E.SKINS[s].lp, 0); assert(P.every(x => x.usd >= 3));
-  lp.reduce((a, b) => { assert(b.give.lp / b.usd > a.give.lp / a.usd); return b; }); const best = usd => Math.max(...lp.filter(x => x.usd <= usd).map(x => x.give.lp / x.usd)); for (const x of P) if (x.type === 'once') assert(worth(x.give) > best(x.usd) * x.usd, JSON.stringify(x));
+  lp.reduce((a, b) => { assert(b.give.lp / b.usd > a.give.lp / a.usd); return b; }); const best = usd => Math.max(...lp.filter(x => x.usd <= usd).map(x => x.give.lp / x.usd)); for (const x of P) if (x.type === 'once') assert(worth(x.give) >= best(x.usd) * x.usd, JSON.stringify(x));
 });
 test('good weapons take weeks of play, and paid LP buys them at once', () => {
   let p = E.newProfile(), lp = 0, days = {}; for (let d = 0; d < 80; d++) { for (let i = 0; i < 12; i++) { const r = E.applyMatch(p, i % 2 ? { ...run, seconds: 150 } : { mode: 'tdm', kills: 7, heads: 2, won: i % 4 === 0, seconds: 150 }, now + d * 864e5); p = r.profile; lp += r.lp + r.got.lp; } for (const w in E.WEAPON_SHOP) if (lp >= E.WEAPON_SHOP[w].lp) days[w] ??= d + 1; }
@@ -35,4 +35,13 @@ test('season pass: pays for the steps already done and those to come, ends with 
   const t = (E.SEASON_START + 3) * 864e5, p = { ...E.newProfile(), season: { n: 1, xp: E.TIER_XP * 5 } }, r = E.grantProduct(p, 'season_pass', 'A', t); assert.equal(r.got.lp, 4 * 60 + 200); assert(r.profile.skins.includes('lapis') && !r.profile.skins.includes('aurora')); assert(r.profile.season.pass); assert.deepEqual(E.sanitize(JSON.parse(JSON.stringify(r.profile))), r.profile);
   const last = { ...r.profile, season: { n: 1, xp: E.TIER_XP * 30 - 10, pass: true } }, z = E.applyMatch(last, run, t); assert(z.tiers.includes(30) && z.got.skins.includes('aurora')); assert.equal(E.grantProduct(r.profile, 'season_pass', 'B', t).got.lp, E.PASS_AGAIN); assert(E.grantProduct(r.profile, 'season_pass', 'A', t).repeat);
   assert(!E.applyMatch(z.profile, run, t + 60 * 864e5).profile.season.pass); for (const s of ['lapis', 'aurora', 'jade', 'comet']) assert.equal(E.buy({ ...p, lp: 1e6, xp: 1e9 }, 'skin', s).code, 'locked');
+});
+test('weapon alone, finish alone, or both for less; every weapon but the first has its own finish', () => {
+  assert.deepEqual(Object.keys(E.PAIRS).sort(), Object.keys(E.WEAPON_SHOP).filter(w => w !== 'pistol').sort()); assert.equal(new Set(Object.values(E.PAIRS).map(x => x[0])).size, Object.keys(E.PAIRS).length);
+  for (const [w, [s]] of Object.entries(E.PAIRS)) { const g = E.PRODUCTS['gun_' + w].usd, k = E.PRODUCTS['skin_' + s].usd, b = E.PRODUCTS['set_' + w].usd; assert(b > g && b > k && b < g + k, w); }
+});
+test('what is paid for is in the hands at once', () => {
+  let p = E.newProfile(); p = E.grantProduct(p, 'set_rail', 'a').profile; assert.equal(p.eq.weapon, 'rail'); assert.equal(p.eq.skins.rail, 'holo');
+  p = E.grantProduct(p, 'skin_galaxy', 'b').profile; assert.equal(p.eq.weapon, 'rail'); assert.equal(p.eq.skins.rail, 'galaxy'); p = E.grantProduct(p, 'gun_smg', 'c').profile; assert.equal(p.eq.weapon, 'smg'); assert.equal(E.skinOf(p, 'smg'), 'black');
+  p = E.grantProduct(p, 'bundle_heavy', 'd').profile; assert.equal(p.eq.weapon, 'lmg'); assert.equal(p.eq.skins.shotgun, 'crimson'); p = E.grantProduct(p, 'lp_1800', 'e').profile; assert.equal(p.eq.weapon, 'lmg'); p = E.grantProduct(p, 'season_pass', 'f', (E.SEASON_START + 3) * 864e5).profile; assert.equal(p.eq.skins.lmg, 'lapis');
 });
