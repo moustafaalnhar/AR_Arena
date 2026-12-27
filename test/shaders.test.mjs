@@ -8,3 +8,7 @@ test('outline, badge and cut-out programs declare everything they use', () => {
   const at = { points: Array.from({ length: 17 }, (_, i) => ({ x: 100 + i, y: 100 + i * 9, s: .9 })), id: 1, name: 'A', team: 0 }, scene = new T.Scene(), b = new BodyHighlights(scene), o = new Occluders(scene); b.show([at]); o.set([at]);
   assert.ok(b.all.length && o.all.length); for (const h of b.all) { check(h.m, 'outline'); check(h.b, 'badge'); check(h.shape.m, 'shape'); } for (const h of o.all) { check(h.m, 'cut-out'); check(h.shape.m, 'shape'); }
 });
+
+test('no shader takes a power of something that may be negative: many phones draw broken squares then', () => {
+  for (const f of ['fx.js', 'tower.js', 'trooper.js', 'world.js']) { const s = readFileSync(new URL('../www/js/' + f, import.meta.url), 'utf8'); assert.doesNotMatch(s, /(?<!Math\.)pow\( ?\([^)]*-[^)]*\)\/|(?<!Math\.)pow\( ?1\. ?- ?(v\.y|vU\.y|abs)/, f); }
+});

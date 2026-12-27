@@ -10,14 +10,44 @@ const rc = document.createElement('canvas'), rx = rc.getContext('2d', { willRead
 let stamp = () => null; /** f: gives the direction the phone looks in, for the picture shown right now. It is kept with every look, because the answer comes later. */ export const setStamp = f => { stamp = f; };
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error('load ' + src)); document.head.append(s); });
 
+/* Two ways to look: 'chip' (the graphics chip, best on newer phones) and 'thread' (eye.js on the processor, right on every phone).
+   Many older graphics chips count too coarsely, are far too slow or lose the detector altogether, and then nobody is ever seen. So a drawn figure is
+   shown to the chip first; if it does not find the joints where they are, or needs too long, the thread takes over. The choice is remembered. */
+const PICK = 'arenaEye2', saved = () => { try { return localStorage[PICK]; } catch { return null; } }, keepPick = v => { try { localStorage[PICK] = v; } catch { } };
+let worker = null, asks = new Map(), askId = 0;
+/** The figure for the test, 192 x 192 RGBA, the same on every phone, and where its joints are: [index, x, y] */
+export function figure() {
+  const N = SIZE, d = new Uint8ClampedArray(N * N * 4), seg = (x, y, a, b, c, e) => { const l = (c - a) ** 2 + (e - b) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (e - b)) / l)); return Math.hypot(x - a - t * (c - a), y - b - t * (e - b)); };
+  const red = [178, 40, 44], sleeve = [160, 34, 38], skin = [206, 160, 132], blue = [38, 54, 92], P = [[96, 33, 96, 41, 11.5, [214, 168, 140]], [96, 29, 96, 31, 12, [52, 38, 30]], [96, 50, 96, 58, 5, [200, 152, 126]], [82, 68, 110, 68, 8, red], [86, 72, 86, 104, 11, red], [106, 72, 106, 104, 11, red], [96, 70, 96, 106, 12, red], [78, 69, 68, 94, 6.5, sleeve], [68, 94, 64, 116, 5, skin], [114, 69, 124, 94, 6.5, sleeve], [124, 94, 128, 116, 5, skin], [88, 110, 85, 140, 8.5, blue], [85, 140, 84, 172, 7, blue], [104, 110, 107, 140, 8.5, blue], [107, 140, 108, 172, 7, blue], [84, 176, 80, 178, 5, [30, 30, 30]], [108, 176, 112, 178, 5, [30, 30, 30]]];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let c = y > 150 ? [122, 116, 104] : [186 - y * .2, 194 - y * .2, 200 - y * .18]; for (const [a, b, e, f, r, q] of P) { const s = seg(x, y, a, b, e, f); if (s < r) { const k = 1.12 - .5 * (s / r) ** 2 - (x > a ? .12 : 0); c = q.map(v => v * k); } } if (Math.abs(y - 45) < 1 && Math.abs(x - 96) < 4) c = [150, 70, 70]; d.set([c[0], c[1], c[2], 255], (y * N + x) * 4); }
+  return d;
+}
+export const JOINTS = [[5, .408, .329], [6, .591, .34], [7, .361, .466], [8, .646, .484], [11, .448, .527], [12, .556, .527], [13, .441, .715], [14, .566, .714], [15, .437, .899], [16, .564, .891]];
+/** Did the detector see the figure? */
+export const passes = k => JOINTS.filter(([i, x, y]) => k[i]?.s > .25 && Math.abs(k[i].x - x) < .06 && Math.abs(k[i].y - y) < .06).length >= 8;
+async function probe() { cx.putImageData(new ImageData(figure(), SIZE, SIZE), 0, 0); const k = await infer(); return passes(k); }
+const limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('too slow')), ms))]);
+async function useThread() {
+  if (typeof Worker === 'undefined') throw Error('no worker'); const w = new Worker('js/eye.js'), fail = e => { for (const [, no] of asks.values()) no(e); asks.clear(); };
+  w.onmessage = ({ data }) => { const a = asks.get(data.id); asks.delete(data.id); if (a) data.e ? a[1](Error('eye ' + data.e)) : a[0](data.d); }; w.onerror = e => { e.preventDefault?.(); fail(Error('eye ' + (e.message || 'failed'))); }; worker = w;
+  try { if (!await limit(probe(), 45000)) throw Error('thread sees nothing'); const t = performance.now(); await probe(); vision.ms = performance.now() - t; } catch (e) { worker = null; w.terminate(); asks.clear(); throw e; }
+  vision.by = 'thread'; const m = model; model = null; if (m) try { m.dispose(); } catch { }
+}
+async function useChip() {
+  await script('lib/tf.min.js'); await script('lib/movenet.js'); let ok = false; try { ok = await tf.setBackend('webgl'); } catch { } await tf.ready(); if (!ok || tf.getBackend() !== 'webgl') throw Error('no graphics chip for the detector');
+  try { model = await unpack(window.MOVENET); window.MOVENET = null; if (!await probe()) throw Error('the graphics chip counts wrongly'); let ms = 1e9; for (let i = 0; i < 3; i++) { const t = performance.now(); await probe(); ms = Math.min(ms, performance.now() - t); } vision.ms = ms; } catch (e) { model = null; throw e; }
+  vision.by = 'chip'; try { tf.backend().gpgpu.gl.canvas.addEventListener('webglcontextlost', () => rescue('lost')); } catch { }
+}
 export function load() {
   return ready ||= (async () => {
-    await script('lib/tf.min.js'); await script('lib/movenet.js');
-    await tf.ready();
-    model = await unpack(window.MOVENET); window.MOVENET = null;
-    await infer();
+    if (saved() === 'thread') try { await useThread(); return; } catch (e) { console.warn(e); }
+    try { await useChip(); } catch (e) { console.warn(e); await useThread(); keepPick('thread'); return; }
+    if (vision.ms > 160 && saved() !== 'chip') { const chip = vision.ms, m = model; model = null; try { await useThread(); if (vision.ms < chip * 1.3) { keepPick('thread'); m.dispose(); return; } worker.terminate(); worker = null; } catch (e) { console.warn(e); } model = m; vision.ms = chip; vision.by = 'chip'; }          // about as fast on the processor: then the graphics chip belongs to the game
   })().catch(e => { ready = null; throw e; });
 }
+let rescuing = false, dud = 0;
+/** The graphics chip gave up in the middle of a match */
+function rescue(why) { if (rescuing || worker) return; rescuing = true; console.warn('detector', why); const m = model; model = null; useThread().then(() => { unloadCrowd(); }, e => { console.warn(e); model = m; }).finally(() => { rescuing = false; }); }
 function unpack({ json, bin }) {
   const raw = atob(bin), buf = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
   return tf.loadGraphModel({ load: async () => ({ modelTopology: json.modelTopology, weightSpecs: json.weightsManifest[0].weights, weightData: buf.buffer, format: json.format, signature: json.signature }) });
@@ -25,8 +55,9 @@ function unpack({ json, bin }) {
 // The two detectors share one graphics chip, so they take turns.
 let turn = Promise.resolve(); const alone = f => { const r = turn.then(f, f); turn = r.catch(() => { }); return r; };
 async function infer() {
+  if (worker) { const px = copyOf(cv, rc, rx).getImageData(0, 0, SIZE, SIZE).data, id = ++askId, d = await limit(new Promise((ok, no) => { asks.set(id, [ok, no]); worker.postMessage({ id, px }, [px.buffer]); }), 45000); return Array.from({ length: 17 }, (_, i) => ({ y: d[i * 3], x: d[i * 3 + 1], s: d[i * 3 + 2] })); }
   const out = tf.tidy(() => model.execute(tf.browser.fromPixels(cv).expandDims(0).toInt()));
-  const d = await out.data(); out.dispose();
+  const d = await out.data(); out.dispose(); if (d.every(v => !(v > 1e-6))) { if (++dud > 5) { dud = 0; rescue('answers nothing'); } } else dud = 0;
   return Array.from({ length: 17 }, (_, i) => ({ y: d[i * 3], x: d[i * 3 + 1], s: d[i * 3 + 2] }));
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -92,9 +123,9 @@ function armband(k, c, W, H) {
 }
 
 let si = 0, busy = false, readAt = 0;
-export const vision = { last: null, at: 0, ms: 0, crowd: 'off', people: [] };       // crowd: how well everyone() keeps up on this phone: 'on' | 'slow' | 'off'
+export const vision = { last: null, at: 0, ms: 0, by: null, get weak() { return !!worker || vision.ms > 140 && saved() !== 'chip'; }, crowd: 'off', people: [] };       // crowd: how well everyone() keeps up on this phone: 'on' | 'slow' | 'off'
 export async function look(src, zoom = 1) {
-  if (!model || busy) return vision.last;                             // one look at a time; everyone() may still be finishing, then this waits its turn
+  if (!(model || worker) || busy) return vision.last;                             // one look at a time; everyone() may still be finishing, then this waits its turn
   const W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height;
   if (!W) return null;
   busy = true;
@@ -113,7 +144,7 @@ export async function look(src, zoom = 1) {
       else if (body.len > .55 && si > 0) si--;
     } else {
       si = (si + 1) % SCALES.length;                                 // nobody: try the next distance
-      if (t - vision.at > 450) vision.last = null;
+      if (t - vision.at > Math.max(450, vision.ms * 2.4)) vision.last = null;
     }
     return body;
   }); } finally { busy = false; }
@@ -125,7 +156,7 @@ const LONGS = [256, 320, 384], SHEET = 720; let multi = null, multiReady = null,
 const sheet = document.createElement('canvas'), gx = sheet.getContext('2d', onChip), read = document.createElement('canvas'), sx = read.getContext('2d', { willReadFrequently: true }), small = document.createElement('canvas'), mx = small.getContext('2d', onChip), tracker = createTracker(); let looks = 0, warm = new Set();
 const fit = (vw, vh, l) => { const g = LONGS[l] / Math.max(vw, vh); return [Math.max(64, Math.round(vw * g / 32) * 32), Math.max(64, Math.round(vh * g / 32) * 32)]; };
 /** 9 MB of weights. Call it in the lobby, so the short stall while they are unpacked does not fall into the match. everyone() does it otherwise. */
-export function loadCrowd(src) { return multiReady ||= (async () => { await load(); await script('lib/multipose.js'); multi = await alone(() => unpack(window.MULTIPOSE)); window.MULTIPOSE = null; const W = src?.videoWidth || 1280, H = src?.videoHeight || 720, prep = async l => { [small.width, small.height] = fit(W, H, l); await alone(find); const t = performance.now(); await alone(find); warm.add(l); return performance.now() - t; };
+export function loadCrowd(src) { return multiReady ||= (async () => { await load(); if (vision.weak) throw Error('this phone looks at one player at a time'); await script('lib/multipose.js'); multi = await alone(() => unpack(window.MULTIPOSE)); window.MULTIPOSE = null; const W = src?.videoWidth || 1280, H = src?.videoHeight || 720, prep = async l => { [small.width, small.height] = fit(W, H, l); await alone(find); const t = performance.now(); await alone(find); warm.add(l); return performance.now() - t; };
   warm.clear(); level = 1; const c = await prep(1); if (c < 22) { await prep(2); level = 2; } else if (c > 45) { await prep(0); if (c > 60) level = 0; }       // every size is prepared here, in its real shape: the first use of a new one stops the picture for a moment
   vision.crowd = 'on'; given = false; costs = []; })().catch(e => { multiReady = null; vision.crowd = 'off'; throw e; }); }
 /** Gives the memory back, for example when leaving a room. */
@@ -155,4 +186,4 @@ function pace(ms) {
   vision.crowdMs = ms; due = performance.now() + Math.max(180 - ms, ms * 3.5); costs.push(ms); if (costs.length < 6) return; const c = costs.sort((a, b) => a - b)[3]; costs = [];
   if (c > 60 && level > 0) level--; else if (c < 22 && warm.has(level + 1)) level++; const gap = Math.max(200, c * 5); vision.crowd = gap <= 450 ? 'on' : gap <= 2500 ? 'slow' : 'off'; if (vision.crowd === 'off') { given = true; vision.people = []; const m = multi; multi = null; alone(() => m?.dispose()); }
 }
-export const _test = { reset() { si = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };
+export const _test = { rescue, probe, get by() { return vision.by; }, reset() { si = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };

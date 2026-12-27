@@ -60,7 +60,7 @@ function people(me) {
   const wall = performance.now(), b = Vis.vision.last, many = seen.length > 0 && wall - seenAt < HOLD, now = many ? seen : b; if (now === drawn && b === drawnB && wall - drawnAt < 250) return; drawn = now; drawnB = b; drawnAt = wall; let list = [];
   const quick = b?.k && b.box && wall - b.t < 450 ? { k: whole(b), q: b.q, at: b.at } : null, aimedAt = many && quick && same(quick, seen);      // the crosshair's own detector is faster and finer, so that person follows it
   if (many) list = seen.flatMap(s => { const p = X.st.players.find(p => p.id === names.get(s.id)); const c = !p && camps.get(s.id); const f = s === aimedAt ? quick : s, g = { id: s.id, points: points(f), q: f.q, t: f.at || f.t }; return p ? [{ ...g, ...look(p, me) }] : c && c.out !== null ? [{ ...g, team: c.team, out: c.out, mate: c.team === me.team, label: '', progress: 1 }] : []; });   // no sure name, but surely that team
-  else if (b?.k && b.box && b.sig && wall - b.t < Math.min(HOLD, Math.max(700, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others()); if (p) list = [{ id: 0, points: points({ k: whole(b) }), q: b.q, t: b.at, ...look(p, me) }]; }
+  else if (b?.k && b.box && b.sig && wall - b.t < Math.max(Math.min(HOLD, 700), Math.min(1800, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others()); if (p) list = [{ id: 0, points: points({ k: whole(b) }), q: b.q, t: b.at, ...look(p, me) }]; }
   if (!list.length) return clear(); marked = true; shown = list; W.showBodies(list); tip(isTeams(X.st.mode) ? 'colors' : 'colors_ffa');
 }
 /** Second opinion for a shot when the clothes alone do not say who was hit: the named person around the crosshair */

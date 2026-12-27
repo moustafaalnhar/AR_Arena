@@ -10,11 +10,11 @@ const noise = (() => {                                                  // smoot
 })();
 const over = { transparent: true, depthWrite: false, toneMapped: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };   // colour adds light, alpha hides what is behind: fire and smoke in one pass
 /* Fire: uA is its age 0..1, uK how much of it turns to smoke, uM 1 draws the pressure ring, 2 a soft glow */
-const VS = `uniform float uS,uP; varying vec2 vP; void main(){ vP=position.xy*2.; vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.); m.xyz*=1.-min(.4,uP/max(.01,-m.z)); m.xy+=position.xy*uS; gl_Position=projectionMatrix*m; }`;
+const VS = `uniform float uS,uP; varying vec2 vP; void main(){ vP=position.xy*2.; vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.); m.xyz*=1.-min(.4,uP/max(.01,-m.z)); m.xy+=position.xy*min(uS,-m.z*.62); gl_Position=projectionMatrix*m; }`;
 const FS = `precision highp float; uniform sampler2D uN; uniform float uA,uR,uK,uM; varying vec2 vP;
 void main(){ float r=length(vP), a=uA; if(r>1.) discard;
  if(uM>1.5){ float g=pow(1.-r,2.4)*pow(1.-a,1.6); gl_FragColor=vec4(vec3(1.,.52,.18)*g*.5,0.); return; }
- if(uM>.5){ float R=.96*(1.-pow(1.-a,2.6)), w=.02+.07*a, g=exp(-pow((r-R)/w,2.))*pow(1.-a,2.)*(1.-smoothstep(.85,1.,r)); gl_FragColor=vec4(vec3(1.,.9,.78)*g*.42,g*.08); return; }
+ if(uM>.5){ float R=.96*(1.-pow(1.-a,2.6)), w=.02+.07*a, e=(r-R)/w, g=exp(-e*e)*pow(1.-a,2.)*(1.-smoothstep(.85,1.,r)); gl_FragColor=vec4(vec3(1.,.9,.78)*g*.42,g*.08); return; }
  float c=cos(uR*6.283), s=sin(uR*6.283); vec2 p=mat2(c,-s,s,c)*vP, q=p*.3+vec2(uR*3.1,uR*7.7);
  vec2 w=vec2(texture2D(uN,q*1.2+a*.05).r,texture2D(uN,q*1.2+.37-a*.05).r)-.5;
  float n=texture2D(uN,q*(1.5-a*.45)+w*.34).r*.62+texture2D(uN,q*3.7+w*.5+a*.09).r*.38;
@@ -48,9 +48,10 @@ export function arc(a, b) { const d = b.clone().sub(a), l = d.length(), n = Math
 let lightAt = new V(), lightT = 0, lightL = 1, lightK = 0;
 /** What the scene light should do now: { p, i } or null */
 export const light = () => lightT > 0 ? { p: lightAt, i: lightK * (lightT / lightL) ** 2 } : null;
-let light2 = false; export const lite = v => { light2 = v; };
+let lite2 = false; export const lite = v => { lite2 = v; };
 /** An explosion. k: radius of what blew up, in metres. big: a chain of blasts */
 export function boom(p, k, big = false) {
+  const lots = pool.filter(f => f.life > 0).length, light2 = lite2 || lots > 9; big = big && lots < 14;                 // many at once cover the whole screen several times over: then each gets by with less
   const j = s => new V(rand(-s, s), rand(-s, s), rand(-s, s)); gas(p, k * 5.5 + .8, .2, { mode: 2, near: k }); gas(p, k * 2.8 + .3, rand(1, 1.25), { near: k * 1.2, v: new V(0, .35, 0) }); if (!light2) gas(p.clone().add(j(k * .8)), k * 2.1 + .2, rand(.75, 1), { near: k * 1.4, wait: .05, v: j(.4).add(new V(0, .5, 0)) }); if (!light2) gas(p, k * 4.6 + .8, .4, { mode: 1, near: k });
   sparks(p, Math.round((16 + k * 34) * (light2 ? .5 : 1)), { v: 7 + k * 7, life: .75, w: .008 + k * .005, len: .035 }); sparks(p, 10, { v: 3 + k * 3, life: 1.1, g: 5, w: .012, len: .016 });
   if (big) for (let i = 1; i < (light2 ? 3 : 6); i++) { gas(p.clone().add(j(k * 1.1)), k * rand(1.9, 3), rand(.8, 1.2), { near: k * 1.5, wait: i * .13 + rand(0, .05), v: j(.5).add(new V(0, .5, 0)) }); }

@@ -1,4 +1,4 @@
-import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js';
+import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js'; import { clips as film } from './clips.js';
 import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS, SQUAD } from './rules.js'; import { POWERS, ICONS } from './drones.js'; import { PERKS, LEVELS, HELP, deal, boosted, pace } from './perks.js'; import * as Train from './ui-train.js'; import * as Health from './health.js'; Health.listen();
 import * as Sign from './ui-sign.js'; import { U, el, btn, grip, ico, fill, medal, stage, stageTrooper, toast, dismiss, ask } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
 import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Ping from './ui-ping.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, haptics, setVolume, music, unlock, snd, buzz } from './audio.js';
@@ -150,7 +150,7 @@ const chips = new Map(); function drawPowers() {
   const lo = HEAT[G.threat - 1], hi = HEAT[G.threat]; txt('thT', t('threat', G.threat)); $('thB').style.transform = `scaleX(${hi ? (G.heat - lo) / (hi - lo) : 1})`; $('threat').dataset.hot = G.threat > 6 ? 2 : G.threat > 3 ? 1 : 0;
 }
 function target() {                                                   // who is under the crosshair right now
-  const b = Vis.vision.last; if (!b || performance.now() - b.t > Math.min(1000, Math.max(400, Vis.vision.ms * 2.5))) return null;
+  const b = Vis.vision.last; if (!b || performance.now() - b.t > Math.min(1800, Math.max(400, Vis.vision.ms * 2.5))) return null;
   const v = $('cam'), size = b.len * b.side / Math.min(v.videoWidth, v.videoHeight); let zone = b.zone;
   if (b.q) { const z = Battle.toScreen(0, 0).s, S = b.side * z, cx = innerWidth / 2, cy = innerHeight / 2; zone = Vis.classify(b.k.map(p => { const [x, y] = W.carry(cx + (p.x - .5) * S, cy + (p.y - .5) * S, b.q); return { x: (x - cx) / S + .5, y: (y - cy) / S + .5, s: p.s }; }))?.zone || null; }     // the answer is about an older picture: move that body to where it is on the screen now
   return zone ? { b: zone === b.zone ? b : { ...b, zone }, far: size < .16, near: size > .27 } : null;
@@ -268,7 +268,7 @@ function quit() { stopRewards(); hush(); Clips.stop(); Vis.unloadCrowd(); Battle
 
 /* Range and matches share the player detector */
 Vis.setStamp(W.facing);
-async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd($('cam')).catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); msg(t('e_ai'), '', 6000); return false; } }
+async function startAI() { msg(t('loadingAI'), '', 60000); try { await Vis.load(); msg('', '', 0); if (!aiOn) { aiOn = true; aiLoop(); } if (room) Vis.loadCrowd($('cam')).catch(e => console.warn(e)); return true; } catch (e) { console.warn(e); Health.oops(e); msg(t('e_ai'), '', 6000); return false; } }
 async function aiLoop() { while (aiOn) { if (!cam.on || document.hidden || G?.paused || G?.coop) { await new Promise(r => setTimeout(r, 200)); continue; } try { await Vis.look($('cam'), zoomOf()); } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 500)); } if (scan) scanStep(); await new Promise(r => setTimeout(r, Vis.vision.last ? Math.max(16, Math.min(60, Vis.vision.ms * .5)) : 70)); } }           // the game gets the graphics chip back between two looks
 async function range() {
   await sensors(); await ready; if (!cam.on) return needCam(range); W.clearField(); G = reset('range'); G.live = true; show('hud'); stayAwake(true);
@@ -410,12 +410,16 @@ $('pause').onclick = () => { sfx.click(); if (scan) { scan = null; G = null; msg
 
 let heads = {};                                                       // who was in the lobby a moment ago, for the coming and going sounds
 
+/* Every kind of drone is built before it is needed: one piece at a time in the lobby, or between two waves. Built in the middle of a fight, it stops the picture for a moment. */
+let prepAt = 0, prepped = false; function prepare(ts) { if (prepped || ts < prepAt) return; prepAt = Math.max(prepAt, 4000); if (screen === 'home' ? ts < prepAt + 400 : !(screen === 'hud' && G?.live && !W.drones.length)) return; prepAt = ts + (screen === 'home' ? 450 : 250); prepped = !W.prebuild(); }
 /* Loop */
 let lightAt = 0, hitStop = 0, loud = 0;                 // loud: shots of the lobby figure that may be heard
+let drawn = false; film.setup({ fresh: () => drawn });            // a skipped frame leaves the 3D layer empty, so a clip must not take its picture then
 function frame(ts) {
+  drawn = ts - last > 10.4; if (!drawn) return void requestAnimationFrame(frame);                 // a 120 Hz screen would draw everything twice as often as the game needs, and only heat the phone until it slows down
   const raw = (ts - last) / 1000, dt = Math.min(.05, raw); last = ts; W.pose(); if (screen === 'home') { const d = W.drift(Math.min(.05, raw)), h = $('home').style; h.setProperty('--dx', d.x.toFixed(3)); h.setProperty('--dy', d.y.toFixed(3)); if (W.trooperShot() && loud-- > 0) sfx[primary()]?.(); } if (screen === 'hud' && !G?.paused) { W.adapt(raw); if (S.gfx === 'auto' && S.q2 !== W.quality()) { S.q2 = W.quality(); save(); } } if (!G?.paused) now += dt * 1000; if (cam.on && ts - lightAt > 2000) { lightAt = ts; W.matchLight($('cam')); }
   if (hitStop > 0) { hitStop -= dt; tickFrame(dt * .06); } else tickFrame(dt);                 // a few hundredths of a second of near-freeze sells the kill
-  Tips.tick(); W.shakeStep(dt, [$('cam'), $('gl')]); W.render(); requestAnimationFrame(frame);
+  Tips.tick(); W.shakeStep(dt, [$('cam'), $('gl')]); W.render(); prepare(ts); requestAnimationFrame(frame);
 }
 function tickFrame(dt) {
   if (!G) { if (screen !== 'hud') W.step(dt, false, () => { }); return; }
