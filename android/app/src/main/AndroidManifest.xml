@@ -31,6 +31,14 @@
                 <data android:scheme="com.ararena.game" android:host="link" />
             </intent-filter>
 
+            <!-- An invitation to a room opens here. The website vouches for the app in /.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="ararenas.online" android:pathPrefix="/play" />
+            </intent-filter>
+
         </activity>
 
         <provider

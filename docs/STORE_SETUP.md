@@ -111,6 +111,9 @@ Create exactly these ids in both shops. The game always shows the price the shop
 | `gun_sword` | 20.00 | One-time product | Non-Consumable | Damascus sword |
 | `skin_sultan` | 5.00 | One-time product | Non-Consumable | Sultan skin |
 | `set_sword` | 21.00 | One-time product | Non-Consumable | Damascus sword and Sultan skin |
+| `gun_katana` | 16.00 | One-time product | Non-Consumable | Katana |
+| `skin_sakura` | 5.00 | One-time product | Non-Consumable | Cherry blossom skin |
+| `set_katana` | 17.00 | One-time product | Non-Consumable | Katana and Cherry blossom skin |
 | `skins_epic` | 5.00 | One-time product | Non-Consumable | Mosaic, Babil and Damascus skins |
 
 Google has one type for all of them; the server consumes the LP packs so they can be bought again. Check the Apple type twice before saving: a wrong one breaks buying again or restoring. Leave multi-quantity (Google) and Family Sharing (Apple) off. There are no random boxes, so no odds have to be published.

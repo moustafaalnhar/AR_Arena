@@ -72,4 +72,5 @@ export default {
   magnum: '野狼', dmr: '猛虎', frost: '寒冰', launcher: '火山', rail: '火星', magnum_d: '重型手枪', dmr_d: '精确射手步枪', frost_d: '冰冻枪', launcher_d: '榴弹发射器', rail_d: '轨道炮', s_sadu: '萨杜织纹', s_leopard: '豹纹', s_arcade: '街机', s_koi: '锦鲤', s_porcelain: '青花瓷', s_peacock: '孔雀', s_mecha: '机甲', s_stained: '彩色玻璃', s_galaxy: '银河', s_thunder: '风暴', guns: '武器', only_gun: '仅武器', only_skin: '仅皮肤', both: '两者', save_n: '一起购买省 {0}%',
   mate_when: '它从第6波开始加入战斗。',
   sandstorm: '沙暴', cobra: '眼镜蛇', viper: '蝰蛇', avalanche: '雪崩', ghost: '幽灵', eclipse: '日蚀', owl: '猫头鹰', sword: '大马士革剑', sandstorm_d: '重型突击步枪', cobra_d: '卡宾枪', viper_d: '三连发步枪', avalanche_d: '弹链机枪', ghost_d: '消音狙击枪', eclipse_d: '重型狙击枪', owl_d: '速射狙击枪', sword_d: '远处斩击，近身一击必杀', s_snake: '蛇鳞', s_venom: '剧毒', s_oasis: '绿洲', s_crystal: '紫水晶', s_lantern: '灯笼', s_solar: '日食光环', s_butterfly: '蝴蝶', s_sultan: '苏丹',
+  katana: '武士刀', katana_d: '快速斩击，近身一击必杀', s_sakura: '樱花', s_kintsugi: '金色裂纹', s_wave: '海浪',
 };

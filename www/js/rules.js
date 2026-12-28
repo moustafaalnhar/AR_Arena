@@ -23,9 +23,10 @@ export const WEAPONS = {
   eclipse: { dmg: 92, cd: 1850, mag: 5,  reload: 3400, auto: false, spread: .8,  zoom: 6,   like: 'sniper', scope: true },
   owl:     { dmg: 48, cd: 620,  mag: 10, reload: 2300, auto: false, spread: .9,  zoom: 5,   like: 'rifle', scope: true },
   sword:   { dmg: 60, cd: 720,  mag: 6,  reload: 1800, auto: false, spread: 9,   zoom: 1.3, close: true },       // every swing throws a cut through the air; close up it ends the fight
+  katana:  { dmg: 44, cd: 500,  mag: 8,  reload: 1500, auto: false, spread: 8,   zoom: 1.3, close: true, like: 'sword' },       // lighter and quicker than the Damascus sword
   pistol:  { dmg: 22, cd: 230,  mag: 12, reload: 1200, auto: false, spread: 1.6, zoom: 1.4 },
 };
-export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper', 'blaster', 'zap', 'crossbow', 'minigun', 'magnum', 'dmr', 'frost', 'launcher', 'rail', 'sandstorm', 'cobra', 'viper', 'avalanche', 'ghost', 'eclipse', 'owl', 'sword'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
+export const PRIMARY = ['rifle', 'smg', 'lmg', 'shotgun', 'sniper', 'blaster', 'zap', 'crossbow', 'minigun', 'magnum', 'dmr', 'frost', 'launcher', 'rail', 'sandstorm', 'cobra', 'viper', 'avalanche', 'ghost', 'eclipse', 'owl', 'sword', 'katana'], SIDEARM = 'pistol', MAINS = [...PRIMARY, SIDEARM];               // new players carry the pistol alone
 export const like = w => WEAPONS[w]?.like || w;
 export const GADGETS = {
   shield:  { cd: 20000 }, ammo: { cd: 18000 }, flash: { cd: 25000 },

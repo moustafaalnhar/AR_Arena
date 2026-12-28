@@ -72,4 +72,5 @@ export default {
   magnum: '늑대', dmr: '호랑이', frost: '얼음', launcher: '화산', rail: '화성', magnum_d: '핸드 캐논', dmr_d: '지정사수 소총', frost_d: '냉동총', launcher_d: '유탄 발사기', rail_d: '레일건', s_sadu: '사두 직물', s_leopard: '표범', s_arcade: '오락실', s_koi: '비단잉어', s_porcelain: '도자기', s_peacock: '공작', s_mecha: '메카', s_stained: '스테인드글라스', s_galaxy: '은하', s_thunder: '폭풍', guns: '무기', only_gun: '무기만', only_skin: '스킨만', both: '둘 다', save_n: '함께 사면 {0}% 할인',
   mate_when: '6번째 웨이브부터 전투에 합류합니다.',
   sandstorm: '모래폭풍', cobra: '코브라', viper: '독사', avalanche: '눈사태', ghost: '유령', eclipse: '일식', owl: '올빼미', sword: '다마스쿠스 검', sandstorm_d: '중돌격소총', cobra_d: '카빈', viper_d: '3점사 소총', avalanche_d: '벨트식 기관총', ghost_d: '소음 저격총', eclipse_d: '중저격총', owl_d: '속사 저격총', sword_d: '멀리서 베고, 가까이서는 한 방', s_snake: '뱀', s_venom: '맹독', s_oasis: '오아시스', s_crystal: '자수정', s_lantern: '등불', s_solar: '태양 고리', s_butterfly: '나비', s_sultan: '술탄',
+  katana: '카타나', katana_d: '빠른 베기, 가까이서는 한 방', s_sakura: '벚꽃', s_kintsugi: '황금 균열', s_wave: '파도',
 };

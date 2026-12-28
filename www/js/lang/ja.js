@@ -72,4 +72,5 @@ export default {
   magnum: '狼', dmr: '虎', frost: '氷', launcher: '火山', rail: '火星', magnum_d: 'ハンドキャノン', dmr_d: 'マークスマンライフル', frost_d: '冷凍銃', launcher_d: 'グレネードランチャー', rail_d: 'レールガン', s_sadu: 'サドゥ織', s_leopard: 'ヒョウ柄', s_arcade: 'アーケード', s_koi: '錦鯉', s_porcelain: '磁器', s_peacock: '孔雀', s_mecha: 'メカ', s_stained: 'ステンドグラス', s_galaxy: '銀河', s_thunder: '嵐', guns: '武器', only_gun: '武器のみ', only_skin: 'スキンのみ', both: '両方', save_n: '両方まとめて{0}%お得',
   mate_when: 'ウェーブ6から戦闘に加わります。',
   sandstorm: '砂嵐', cobra: 'コブラ', viper: 'バイパー', avalanche: '雪崩', ghost: 'ゴースト', eclipse: '日食', owl: 'フクロウ', sword: 'ダマスカスの剣', sandstorm_d: '重アサルトライフル', cobra_d: 'カービン', viper_d: '三点バーストライフル', avalanche_d: 'ベルト給弾式機関銃', ghost_d: '消音スナイパー', eclipse_d: '重スナイパー', owl_d: '速射スナイパー', sword_d: '遠くから斬り、近くなら一撃', s_snake: 'ヘビ', s_venom: '猛毒', s_oasis: 'オアシス', s_crystal: 'アメジスト', s_lantern: 'ランタン', s_solar: '太陽の輪', s_butterfly: '蝶', s_sultan: 'スルタン',
+  katana: '刀', katana_d: '素早い斬撃、近くなら一撃', s_sakura: '桜', s_kintsugi: '金継ぎ', s_wave: '波',
 };

@@ -1,4 +1,4 @@
-// Twenty-two original firearms and a sword, modelled in code to real-world proportions. Coordinates are metres: f = forward from the grip, y = up, x = right.
+// Twenty-two original firearms and two swords, modelled in code to real-world proportions. Coordinates are metres: f = forward from the grip, y = up, x = right.
 import * as T from '../lib/three.module.min.js';
 import { mergeGeometries } from '../lib/geoutils.js';
 import { SKIN_LIST, surf, finish, skinId } from '../lib/skins.js';
@@ -382,6 +382,24 @@ const BUILD = {
     const S = [[.05, .0205, .0135], [.03, .021, .0142], [.0, .0235, .0152], [-.03, .0215, .0144], [-.055, .0205, .0138], [-.068, .022, .0145]]; k.loft(S.map(([s, l, w]) => { const [f, y] = P(s, 0); return { f, y, l, w, n: 2.6, a: A }; }), 'grip', 32, 5); for (let i = 0; i < 8; i++) { const [f, y] = P(.04 - i * .0135, 0), r = .0222 + .002 * Math.cos((i - 3) * .7); k.loft([0, 1].map(q => ({ f: f - q * .0006, y: y - q * .0024, l: r, w: r * .655, n: 2.6, a: A + .12 })), 'trim', 28, 1); }
     k.loft([[-.066, 0, .0235, .0155], [-.074, .001, .0245, .0162], [-.086, .006, .023, .0158], [-.098, .016, .018, .0135], [-.103, .028, .0115, .0105]].map(([s, e, l, w]) => { const [f, y] = P(s, e); return { f, y, l, w, n: 2.6, a: A + e * 12 }; }), 'P', 32, 5); { const [f, y] = P(-.1035, .036); k.ball(f, y, .008, 'trim'); const [a, b] = P(-.086, .004); for (const q of [-1, 1]) k.cup(a, b, q * .0155, .0066); }
     k.in('trigger').in('body'); const g = k.done('sword'); g.data.sight = 0; g.data.lie = -1.33; const [f, y] = P(.62, -.05); mark(g, 'muzzle', f, y); mark(g, 'port', f, y); return g;
+  },
+  /* Katana: a slim, slightly curved blade with a cut-off tip. The finish covers the back of the blade; the edge stays polished, with a wavy temper line */
+  katana() {
+    const k = kit(), P = (s, e, r) => [-.056 + s * .237 + e * .971, -.025 + s * .971 - e * .237, r], A = -.24, bend = s => -.058 * Math.max(0, (s - .06) / .86) ** 1.7, B0 = .058, B1 = .93, N = 16, at = i => B0 + (B1 - B0) * i / N, wide = t => .0345 - .0095 * t;
+    const edge = [], back = [], mid = []; for (let i = 0; i <= N; i++) { const s = at(i), t = i / N, w = wide(t); edge.push([s, bend(s) + w * .5]); back.push([s, bend(s) - w * .5]); mid.push([s, bend(s) + w * .02]); }
+    const tip = [B1 + .046, bend(B1) - wide(1) * .5 - .0052], line = L => L.map(([s, e]) => P(s, e)); k.prof([...line(edge), P(B1 + .026, bend(B1) + wide(1) * .16, .012), P(...tip), ...line(back).reverse()], .0056, 'bare', { b: .0024 });
+    k.prof([...line(mid), P(B1 + .018, bend(B1) - wide(1) * .14), P(tip[0] - .008, tip[1] + .0012), ...line(back.map(([s, e]) => [s, e + .0012])).reverse()], .0072, 'P', { b: .0012 });
+    { const top = [], low = [], M = 70; for (let i = 0; i <= M; i++) { const t = i / M, s = B0 + .004 + (B1 - B0) * t, w = wide(t), e = bend(s) + w * .2 + Math.sin(i * 1.05) * .0016 + Math.sin(i * .43) * .0012; top.push(P(s, e)); low.push(P(s, e + .0013)); } k.prof([...top, ...low.reverse()], .0061, 'white', { b: 0 }); }
+    k.in('edge').prof([...edge.slice(0, N).map(([s, e]) => P(s, e - .0012)), ...edge.slice(0, N).map(([s, e]) => P(s, e + .001)).reverse()], .0018, 'hot', { b: .0003 }).in('body');
+    // collar, round guard with four openings and a raised rim
+    k.prof([P(.044, -.0175, .002), P(.044, .0175, .002), P(.072, .016, .003), P(.072, -.0165, .003)], .0125, 'trim', { b: .002 });
+    { const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0, .971, -.237)), [f, y] = P(.045, 0), place = (h, m) => { h.applyQuaternion(q); h.translate(0, y, -f); k.raw(h, m); }, disc = new T.Shape(); disc.absarc(0, 0, .0405, 0, 6.2832); for (let i = 0; i < 4; i++) { const a = i * 1.5708 + .785, h = new T.Path(); h.absellipse(Math.cos(a) * .0255, Math.sin(a) * .0255, .0085, .0052, 0, 6.2832, false, a + 1.5708); disc.holes.push(h); } const d = new T.ExtrudeGeometry(disc, { depth: .0036, bevelEnabled: true, bevelThickness: .0008, bevelSize: .0008, bevelOffset: -.0008, bevelSegments: 2, curveSegments: 40 }); d.rotateX(Math.PI / 2); place(d, 'P'); const r = new T.TorusGeometry(.0405, .0026, 10, 56); r.rotateX(Math.PI / 2); r.translate(0, -.0018, 0); place(r, 'trim'); }
+    // long handle: skin below, crossed silk wrap above it, cap at the end
+    const S = [[.038, .0195, .0132], [.0, .0195, .0132], [-.06, .0188, .0128], [-.12, .019, .0129], [-.172, .0198, .0134]]; k.loft(S.map(([s, l, w]) => { const [f, y] = P(s, -.006 * Math.max(0, -s / .17) ** 2); return { f, y, l, w, n: 2.5, a: A }; }), 'white', 32, 6);
+    for (let i = 0; i < 11; i++) for (const q of [-1, 1]) { const s0 = .03 - i * .0188, L = 9, off = s => -.006 * Math.max(0, -s / .17) ** 2; for (let j = 0; j < L; j++) { const a = (j / (L - 1) - .5) * Math.PI, s = s0 + q * (j / (L - 1) - .5) * .0188, [f, y] = P(s, off(s) + Math.sin(a) * .0196); for (const x of [-1, 1]) k.ball(f, y, .0046, 'grip', x * Math.cos(a) * .0132, [.42, 1.05, .9]); } }
+    for (const x of [-1, 1]) for (const s of [-.028, -.104]) { const [f, y] = P(s, -.001); k.ball(f, y, .0062, 'trim', x * .0128, [.45, 1.7, .8]); }
+    k.loft([[-.168, .0212, .0146], [-.176, .0216, .0149], [-.186, .02, .0138], [-.19, .015, .0105]].map(([s, l, w]) => { const [f, y] = P(s, -.0065); return { f, y, l, w, n: 2.5, a: A }; }), 'P', 32, 5).loft([[.043, .0216, .0148], [.034, .0214, .0146]].map(([s, l, w]) => { const [f, y] = P(s, 0); return { f, y, l, w, n: 2.5, a: A }; }), 'trim', 32, 2);
+    k.in('trigger').in('body'); const g = k.done('katana'); g.data.sight = 0; g.data.lie = -1.33; const [f, y] = P(.66, -.03); mark(g, 'muzzle', f, y); mark(g, 'port', f, y); return g;
   },
 };
 const built = {};
