@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "my.ararenas",
+      "sha256_cert_fingerprints": ["98:3F:86:4F:BE:CB:AF:6C:03:0C:1C:D9:2D:E5:03:BE:CF:7A:2A:FC:61:75:AA:5E:C1:9F:BE:52:36:0D:F4:BF"]
+    }
+  }
+]
