@@ -3,7 +3,7 @@ import { APP, CHANNEL, SERVER } from './config.js';
 const native = () => !!globalThis.Capacitor?.isNativePlatform?.(), ios = () => globalThis.Capacitor?.getPlatform?.() === 'ios';
 export const place = () => !native() ? 'web' : ios() ? 'ios' : 'android' + (CHANNEL === 'play' ? 'play' : '');
 /** Where a newer copy comes from; null: loading the page again is enough */
-export const source = () => !native() ? null : ios() ? 'https://ararenas.online/' : CHANNEL === 'play' ? 'https://play.google.com/store/apps/details?id=com.ararena.game' : 'https://ararenas.online/get/AR-Arenas.apk';
+export const source = () => !native() ? null : ios() ? 'https://ararenas.online/' : CHANNEL === 'play' ? 'https://play.google.com/store/apps/details?id=my.ararenas' : 'https://ararenas.online/get/AR-Arenas.apk';
 /** 'must': too old to play with others. 'can': there is a newer one. null: fine, or nobody can say. */
 export async function age(get = fetch) { try { const r = await (await get(SERVER + '/v1/app', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' })).json(); return !r.ok ? null : APP < r.oldest ? 'must' : APP < r.latest ? 'can' : null; } catch { return null; } }
 

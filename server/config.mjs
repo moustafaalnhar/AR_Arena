@@ -23,6 +23,6 @@ export function readConfig(env = process.env) {
     origins: ['https://localhost', 'capacitor://localhost', 'https://ararenas.online', 'https://www.ararenas.online', ...(/^https:\/\/[^/]+$/.test(url) ? [url] : []), ...(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean)],
     signIn: wantG || wantA ? { publicUrl: url, secret: env.TICKET_SECRET, google: wantG ? { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET, scope: env.GOOGLE_SCOPE } : null, apple: wantA ? { id: env.APPLE_SERVICES_ID, team: env.APPLE_TEAM_ID, keyId: env.APPLE_KEY_ID, key } : null } : null,
     apple: env.APPLE_APP_ID ? { bundleId: id, appId: env.APPLE_APP_ID, allowSandbox } : null,
-    google: account ? { packageName: id, account, pushAudience: env.GOOGLE_PUSH_AUDIENCE, pushEmail: env.GOOGLE_PUSH_EMAIL, allowSandbox } : null,
+    google: account ? { packageName: env.GOOGLE_PACKAGE || 'my.ararenas', account, pushAudience: env.GOOGLE_PUSH_AUDIENCE, pushEmail: env.GOOGLE_PUSH_EMAIL, allowSandbox } : null,
   };
 }

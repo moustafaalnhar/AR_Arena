@@ -23,7 +23,8 @@ curl http://127.0.0.1:8787/healthz                  # {"ok":true}
 | `HOST`, `PORT` | | Default `127.0.0.1` and `8787`. |
 | `TRUST_PROXY` | behind a proxy | How many proxies stand in front, usually `1`. Without it every player seems to have the proxy's address and shares one rate limit. Leave at `0` if there is no proxy, or callers could invent their address. |
 | `ALLOWED_ORIGINS` | web build | Comma list of web pages that may call the server, for example `https://name.github.io`. The two apps are always allowed. |
-| `APP_ID` | | Default `com.ararena.game`. Must equal the package name and bundle id. |
+| `APP_ID` | | Default `com.ararena.game`. Must equal the bundle id of the iPhone app. |
+| `GOOGLE_PACKAGE` | | Default `my.ararenas`. Must equal the package name in Google Play. |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` or `GOOGLE_SERVICE_ACCOUNT_FILE` | Android sales | The service account key: its content, or a path to it. |
 | `GOOGLE_PUSH_AUDIENCE` and `GOOGLE_PUSH_EMAIL` | recommended | The audience and the service account of the Pub/Sub push subscription. Set both or neither. |
 | `APPLE_APP_ID` | iPhone sales | The app's numeric Apple ID. Setting it is what turns Apple purchases on. |

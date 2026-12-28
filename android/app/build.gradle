@@ -4,7 +4,8 @@ android {
     namespace = "com.ararena.game"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.ararena.game"
+        // The name in Google Play is my.ararenas, given when the app was created there, and can never change. The APK from the website keeps its old name, so it still updates.
+        applicationId System.getenv('APP_PACKAGE') ?: "com.ararena.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Every build from GitHub gets a higher number, so a phone accepts it as an update

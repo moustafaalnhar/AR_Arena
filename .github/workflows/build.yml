@@ -27,7 +27,8 @@ jobs:
           if [ -n "$PLAY_KEY" ]; then echo "$PLAY_KEY" | base64 -d > $PLAY_KEY_FILE; echo real=1 >> $GITHUB_OUTPUT
           else bash tools/upload-key.sh $RUNNER_TEMP/try > /dev/null; PLAY_KEY_FILE=$RUNNER_TEMP/try/upload.p12; export PLAY_KEY_PASSWORD=$(cat $RUNNER_TEMP/try/password.txt); echo "No PLAY_KEY secret yet: this is only a trial"; fi
           sed -i "s/CHANNEL = 'apk'/CHANNEL = 'play'/" android/app/src/main/assets/public/js/config.js; grep -q "CHANNEL = 'play'" android/app/src/main/assets/public/js/config.js
-          (cd android && bash ./gradlew bundleRelease --no-daemon); rm -f $RUNNER_TEMP/upload.p12
+          (cd android && APP_PACKAGE=my.ararenas bash ./gradlew bundleRelease --no-daemon); rm -f $RUNNER_TEMP/upload.p12
+          unzip -p android/app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml | grep -aq 'my\.ararenas'          # the name that Google Play expects
           mv android/app/build/outputs/bundle/release/app-release.aab AR-Arenas-google-play.aab; jarsigner -verify AR-Arenas-google-play.aab | grep "jar verified"; ls -l AR-Arenas-google-play.aab
       - if: steps.play.outputs.real
         uses: actions/upload-artifact@v4
