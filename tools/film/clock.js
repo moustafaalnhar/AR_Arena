@@ -13,7 +13,7 @@
   const F = window.FILM = { n: 0, t0: 0, list: [], people: () => F.list, each: null, paint: null, now, wait: ms => new Promise(r => real.st(r, ms)),
     freeze() { fixed = now(); F.t0 = fixed; F.anim(0); },
     anim(ms) { for (const a of document.getAnimations()) { try { if (a.playState !== 'paused') { a.pause(); if (!a._f) { a._f = 1; a.currentTime = 0; } } const e = a.effect?.getComputedTiming().endTime; a.currentTime = (a.currentTime || 0) + ms; if (e !== Infinity && a.currentTime >= e) a.finish(); } catch { } } },
-    async step(ms) { fixed += ms; F.n++; due(); await 0; F.each?.((fixed - F.t0) / 1000, ms / 1000); draw(); F.anim(ms); F.camera(); await F.wait(0); },
+    async step(ms) { fixed += ms; F.n++; due(); await 0; F.each?.((fixed - F.t0) / 1000, ms / 1000); if (!F.mute) draw(); F.anim(ms); F.camera(); await F.wait(0); },
     camera() { const c = document.getElementById('bg'), cam = document.getElementById('cam'); if (!c || !cam) return; if (!F.gc) { c.width = 988 * 2; c.height = 568 * 2; F.gc = c.getContext('2d'); F.gc.imageSmoothingQuality = 'high'; } F.paint?.(F.gc, c.width, c.height); const s = getComputedStyle(cam); c.style.transform = s.transform; c.style.translate = cam.style.translate; c.style.filter = s.filter;
       if (F.feed && F.n % 8 === 0) F.fc.drawImage(c, 0, 0, F.feed.width, F.feed.height); },
   };
