@@ -1,5 +1,5 @@
 // Shown on the privacy page and the page for deleting an account. Google Play wants a working e-mail address in both. Also fill in SITE in index.html.
-const CONTACT = { name: '', email: '' };
+const CONTACT = { name: 'AR Arenas', email: 'support@ararenas.online' };
 {
   const pick = l => { document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; document.getElementById('lang').textContent = l === 'ar' ? 'English' : 'العربية'; };
   let l = (navigator.language || '').startsWith('ar') ? 'ar' : 'en'; try { l = localStorage.getItem('ararena.site') || l; } catch { } const q = new URLSearchParams(location.search).get('lang'); if (q === 'ar' || q === 'en') l = q; pick(l === 'ar' ? 'ar' : 'en');
