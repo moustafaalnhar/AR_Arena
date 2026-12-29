@@ -59,12 +59,16 @@ function same(b, list) {
 function people(me) {
   const wall = performance.now(), b = Vis.vision.last, many = seen.length > 0 && wall - seenAt < HOLD, now = many ? seen : b; if (now === drawn && b === drawnB && wall - drawnAt < 250) return; drawn = now; drawnB = b; drawnAt = wall; let list = [];
   const quick = b?.k && b.box && wall - b.t < 450 ? { k: whole(b), q: b.q, at: b.at } : null, aimedAt = many && quick && same(quick, seen);      // the crosshair's own detector is faster and finer, so that person follows it
-  if (many) list = seen.flatMap(s => { const p = X.st.players.find(p => p.id === names.get(s.id)); const c = !p && camps.get(s.id); const f = s === aimedAt ? quick : s, g = { id: s.id, points: points(f), q: f.q, t: f.at || f.t }; return p ? [{ ...g, ...look(p, me) }] : c && c.out !== null ? [{ ...g, team: c.team, out: c.out, mate: c.team === me.team, label: '', progress: 1 }] : []; });   // no sure name, but surely that team
-  else if (b?.k && b.box && (b.sig || b.peek) && wall - b.t < Math.max(Math.min(HOLD, 700), Math.min(1800, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others(), b.band, b); if (p) list = [{ id: 0, points: points({ k: whole(b) }), q: b.q, t: b.at, ...look(p, me) }]; }
+  if (many) list = seen.flatMap(s => { const p = X.st.players.find(p => p.id === names.get(s.id)); const c = !p && camps.get(s.id); const f = s === aimedAt ? quick : s, g = { id: s.id, of: p?.id, points: points(f), q: f.q, t: f.at || f.t }; return p ? [{ ...g, ...look(p, me) }] : c && c.out !== null ? [{ ...g, team: c.team, out: c.out, mate: c.team === me.team, label: '', progress: 1 }] : []; });   // no sure name, but surely that team
+  if (many && quick && b.peek && !aimedAt) { const p = named(b); if (p && !list.some(x => x.of === p.id)) list.push({ id: 0, of: p.id, points: points(quick), q: quick.q, t: quick.at, ...look(p, me) }); }          // a head behind a wall that only the crosshair's detector found
+  else if (!many && b?.k && b.box && (b.sig || b.peek) && wall - b.t < Math.max(Math.min(HOLD, 700), Math.min(1800, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others(), b.band, b); if (p) list = [{ id: 0, points: points({ k: whole(b) }), q: b.q, t: b.at, ...look(p, me) }]; }
   if (!list.length) return clear(); marked = true; shown = list; W.showBodies(list); tip(isTeams(X.st.mode) ? 'colors' : 'colors_ffa');
 }
 /** Second opinion for a shot when the clothes alone do not say who was hit: the named person around the crosshair */
-export const named = b => Vis.identify(b.sig, others(), b.band, b) || atCrosshair();
+export function named(b) {
+  const near = seen.length && performance.now() - seenAt < 500, s = near && b.box && b.k ? same({ k: whole(b), q: b.q }, seen) : null, sure = s && names.get(s.id); if (sure) return others().find(p => p.id === sure) || null;
+  const p = Vis.identify(b.sig, others(), b.band, b) || atCrosshair(); if (p && near && seen.some(x => x !== s && names.get(x.id) === p.id && (s || b.peek))) return null; return p;          // that player stands somewhere else in the picture
+}
 export function atCrosshair() {
   if (performance.now() - seenAt > 500) return null; const cx = innerWidth / 2, cy = innerHeight / 2;
   for (const s of seen) { const id = names.get(s.id), q = points(s).filter(p => p.s > .3).map(p => { const [x, y] = W.carry(p.x, p.y, s.q); return { x, y }; }); if (id === undefined || q.length < 4) continue; const x = q.map(p => p.x), y = q.map(p => p.y); if (cx > Math.min(...x) && cx < Math.max(...x) && cy > Math.min(...y) && cy < Math.max(...y)) return X.st.players.find(p => p.id === id) || null; } return null;

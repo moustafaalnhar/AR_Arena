@@ -22,7 +22,7 @@ async def main():
     await scan(A,'Omar'); await scan(B,'Ali')
     await A.click('#bStart'); await live(A); await live(B)
     await A.evaluate("()=>__shuaa.trigger()"); await A.wait_for_timeout(700); print('after Ali fires once',await st(B)); await B.evaluate("()=>document.getElementById('g_shield').dispatchEvent(new PointerEvent('pointerdown'))"); await A.wait_for_timeout(900); await A.evaluate("()=>__shuaa.trigger()"); await A.wait_for_timeout(600); print('Omar shielded',await st(A)); await B.evaluate("()=>__shuaa.trigger()"); await B.wait_for_timeout(600); print('Omar fires back',await st(A)); await A.screenshot(path='/tmp/m2.png')
-    for _ in range(12):
+    for _ in range(70):
       if (await st(A))['ph']!='play': break
       await A.evaluate("()=>__shuaa.trigger()"); await A.wait_for_timeout(900)
     await A.wait_for_timeout(2500); print('end',await st(B)); await A.screenshot(path='/tmp/m3.png'); await B.screenshot(path='/tmp/m4.png')

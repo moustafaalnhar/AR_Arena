@@ -61,7 +61,7 @@ const turn = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 /** true: this person stands the way that player's phone points, false: clearly not, null: unknown */
 export function faces(q, p) { if (!q.face || typeof p.to !== 'number' || typeof here.to !== 'number') return null; const d = turn(p.to, here.to + (q.face > 0 ? 180 : 0)); return d < 50 ? true : d > 95 ? false : null; }
 /** Something speaks against it: then only really alike clothes will do. */
-const doubt = (q, p) => p.alive !== false && (q.phone === false || faces(q, p) === false), but = (s, q, p) => s < .85 && doubt(q, p) ? s - .12 : s;
+const doubt = (q, p) => p.alive !== false && (q.phone === false || faces(q, p) === false), but = (s, q, p) => s >= .85 || p.alive === false ? s : doubt(q, p) ? s - .12 : q.phone === null && q.face > 0 ? s - .06 : s;          // turned to us and no phone to be seen in front: a little less
 /** Only a head and a phone, no clothes to go by. It is the one player whose phone has us, or somebody it cannot name, in its sight. */
 export function behind(q, players, me = here.id) {
   const l = players.filter(p => p.id !== me && !p.waiting && p.alive !== false), at = l.filter(p => p.eye === me && me !== null && faces(q, p) !== false); if (at.length === 1) return at[0]; if (at.length || q.phone === false) return null;
