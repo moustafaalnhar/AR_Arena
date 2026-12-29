@@ -54,6 +54,9 @@ function listen() {
   addEventListener('deviceorientation', turn); setTimeout(() => { if (!sensorAt) addEventListener('deviceorientationabsolute', turn); }, 1500);          // some phones only send the second kind
   addEventListener('devicemotion', e => { const a = e.acceleration; if (a && a.x !== null && Math.hypot(a.x, a.y || 0, a.z || 0) > 4.2) dodgeAt = performance.now(); });
 }
+/* Which way the camera points, in degrees from north. Only phones that know north tell it; the others are simply not used for this. */
+let north = null; addEventListener('deviceorientationabsolute', e => { if (e.alpha === null || e.beta === null || !listening) return; const r = Math.PI / 180, a = e.alpha * r, b = e.beta * r, g = e.gamma * r, x = -(Math.cos(a) * Math.sin(g) + Math.cos(g) * Math.sin(a) * Math.sin(b)), y = -(Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.cos(g) * Math.sin(b)); if (Math.hypot(x, y) < .35) return; north = { d: (Math.atan2(x, y) / r + 360) % 360, t: performance.now() }; });
+const heading = () => north && performance.now() - north.t < 1500 ? north.d : null;
 const screen_angle = () => window.screen.orientation?.angle ?? window.orientation ?? 0;
 /* The lobby floats in the real place too, once the player has allowed the camera in an earlier match. It never asks by itself, so Safari, which would ask every time, keeps the skyline. */
 async function peek() { if (!S.cam || cam.on || cam.denied || ('standalone' in navigator && !window.Capacitor?.isNativePlatform?.())) return; listen(); await camera(); }
@@ -159,7 +162,7 @@ function tag(kind, quiet) {                                            // quiet:
   const h = target(); if (!h) return null;
   if (G.cur === 'shotgun' && kind === 'hit' && h.far) return null;
   if (G.kind === 'range') { G.hits++; mark(h.b.zone === 'head' ? '#ffd23f' : undefined); sfx.hit(); G.score += h.b.zone === 'head' ? 150 : h.b.zone === 'torso' ? 100 : 60; return null; }
-  const p = Vis.identify(h.b.sig, st.players.filter(p => p.id !== st.me && !p.waiting), h.b.band) || Battle.atCrosshair();
+  const p = Battle.named(h.b);
   if (!p) { if (!quiet) { msg('', t('who'), 1800); Tips.tip('scan'); } return null; }
   const me = mine(), R = MODES[st.mode]; if (R.teams && p.team === me.team) { if (kind === 'hit' && !quiet) msg('', t('teammate'), 700); return null; } if (R.teams && !p.alive) { if (kind === 'hit' && !quiet) msg('', t('is_down', p.name), 700); return null; }
   if (kind === 'hit') room.send({ t: 'hit', to: p.id, zone: h.b.zone, side: G.cur === SIDEARM, near: h.near }); return p.id;

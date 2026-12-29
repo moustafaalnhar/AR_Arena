@@ -160,6 +160,11 @@ export function won(s, id) {
 
 /* Ammunition in team battles. Each phone counts its own rounds and reports; the host decides who gets whose. */
 /** f: primary rounds left, magazine plus reserve, as a share of the starting three magazines (0 to 1). mags: spare magazines, if the phone says. */
+/** Which way this phone's camera points and who is in its sight: a player's id, '?' for somebody without a name, or null. Only a help for telling people apart. */
+export function signs(m, id, to, eye) {
+  const p = m.players[id]; if (!p) return false; const t = typeof to === 'number' && to >= 0 && to < 360 ? Math.round(to / 15) * 15 % 360 : null, e = eye === '?' || (typeof eye === 'string' && Object.hasOwn(m.players, eye) && eye !== id) ? eye : null;
+  if (p.to === t && p.eye === e) return false; p.to = t; p.eye = e; return true;
+}
 export function ammo(m, id, f, mags) {
   const p = m.players[id]; if (!p || !p.alive || typeof f !== 'number' || !(f >= 0)) return; p.ammo = Math.min(1, f);
   if (typeof mags === 'number' && mags >= 0) p.mags = Math.min(AMMO.max, mags); else if (f < 1) p.mags = Math.min(p.mags, f * (AMMO.mags + 1));
@@ -273,7 +278,7 @@ export function snapshot(m, now) {
     canStart: canStart(m), mustScan: mustScan(m), options: { ...m.options }, uneven: isTeams(m) && n[0] !== n[1],
     coop: m.coop && { wave: m.coop.wave, left: m.coop.left, size: m.coop.size, bosses: [...m.coop.bosses], next: m.coop.next && Math.max(1, left(m.coop.next)) },
     siege: g && { round: g.round, score: [...g.score], attackers: g.attackers, tower: { hp: Math.ceil(g.tower.hp), max: g.tower.max }, charge: g.charge && { in: left(g.charge.at) }, holds: Object.entries(g.holds).map(([id, h]) => ({ id, action: h.action, done: +Math.min(1, h.action === 'repair' ? g.tower.hp / (g.tower.max * SIEGE.repairTo) : (now - h.since) / NEED[h.action]).toFixed(2) })) },
-    players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, old: p.old || undefined, medal: p.medal, band: bandOf(m, p), team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, voice: p.voice, floor: !!p.floor, lootable: down(m, p, now) && !p.looted, mags: +p.mags.toFixed(2), respawnIn: left(p.respawnAt), downIn: p.alive ? 0 : left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
+    players: Object.values(m.players).map(p => ({ id: p.id, name: p.name, old: p.old || undefined, medal: p.medal, band: bandOf(m, p), team: p.team, waiting: p.waiting, hp: p.hp, alive: p.alive, score: p.score, kills: p.kills, deaths: p.deaths, infected: p.infected, sig: p.sig, to: p.to ?? null, eye: p.eye ?? null, voice: p.voice, floor: !!p.floor, lootable: down(m, p, now) && !p.looted, mags: +p.mags.toFixed(2), respawnIn: left(p.respawnAt), downIn: p.alive ? 0 : left(p.respawnAt), shieldIn: left(p.shieldUntil), blindIn: left(p.blindUntil) })) };
 }
 
 /* Handing a match over. The phone that hosts sends pack() to its deputies; if it disappears, one of them goes on from unpack().

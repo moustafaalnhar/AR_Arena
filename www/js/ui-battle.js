@@ -60,10 +60,11 @@ function people(me) {
   const wall = performance.now(), b = Vis.vision.last, many = seen.length > 0 && wall - seenAt < HOLD, now = many ? seen : b; if (now === drawn && b === drawnB && wall - drawnAt < 250) return; drawn = now; drawnB = b; drawnAt = wall; let list = [];
   const quick = b?.k && b.box && wall - b.t < 450 ? { k: whole(b), q: b.q, at: b.at } : null, aimedAt = many && quick && same(quick, seen);      // the crosshair's own detector is faster and finer, so that person follows it
   if (many) list = seen.flatMap(s => { const p = X.st.players.find(p => p.id === names.get(s.id)); const c = !p && camps.get(s.id); const f = s === aimedAt ? quick : s, g = { id: s.id, points: points(f), q: f.q, t: f.at || f.t }; return p ? [{ ...g, ...look(p, me) }] : c && c.out !== null ? [{ ...g, team: c.team, out: c.out, mate: c.team === me.team, label: '', progress: 1 }] : []; });   // no sure name, but surely that team
-  else if (b?.k && b.box && b.sig && wall - b.t < Math.max(Math.min(HOLD, 700), Math.min(1800, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others(), b.band); if (p) list = [{ id: 0, points: points({ k: whole(b) }), q: b.q, t: b.at, ...look(p, me) }]; }
+  else if (b?.k && b.box && (b.sig || b.peek) && wall - b.t < Math.max(Math.min(HOLD, 700), Math.min(1800, Vis.vision.ms * 2.5))) { const p = Vis.identify(b.sig, others(), b.band, b); if (p) list = [{ id: 0, points: points({ k: whole(b) }), q: b.q, t: b.at, ...look(p, me) }]; }
   if (!list.length) return clear(); marked = true; shown = list; W.showBodies(list); tip(isTeams(X.st.mode) ? 'colors' : 'colors_ffa');
 }
 /** Second opinion for a shot when the clothes alone do not say who was hit: the named person around the crosshair */
+export const named = b => Vis.identify(b.sig, others(), b.band, b) || atCrosshair();
 export function atCrosshair() {
   if (performance.now() - seenAt > 500) return null; const cx = innerWidth / 2, cy = innerHeight / 2;
   for (const s of seen) { const id = names.get(s.id), q = points(s).filter(p => p.s > .3).map(p => { const [x, y] = W.carry(p.x, p.y, s.q); return { x, y }; }); if (id === undefined || q.length < 4) continue; const x = q.map(p => p.x), y = q.map(p => p.y); if (cx > Math.min(...x) && cx < Math.max(...x) && cy > Math.min(...y) && cy < Math.max(...y)) return X.st.players.find(p => p.id === id) || null; } return null;
@@ -78,7 +79,7 @@ async function seek() {
   finder ||= import('./marker.js').catch(e => { console.warn(e); return null; }); const F = await finder; if (!F) return; const mine_ = seeker = {};
   while (seeker === mine_) { if (!document.hidden && X.camOn()) { try { const r = await F.findMarker($('cam'), X.zoom()); if (r) { mk = { ...r, at: performance.now() }; misses = 0; } else misses++; } catch (e) { console.warn(e); } } await new Promise(r => setTimeout(r, 90)); }
 }
-export function stop() { seeker = null; mk = null; lookout(false); Who.newcomers(); eyeing = null; clear(); lower(false); W.showTower?.(null); release(); $('siege').hidden = $('act').hidden = true; pipKey = ''; }
+export function stop() { seeker = null; mk = null; lookout(false); Who.newcomers(); eyeing = null; told = ''; eye = null; clear(); lower(false); W.showTower?.(null); release(); $('siege').hidden = $('act').hidden = true; pipKey = ''; }
 export const towerAim = () => X.st?.mode === 'siege' && !!W.towerAim?.();
 // The tower stands three quarters of a metre in front of its marker, so someone close enough to plant a charge would be inside it and see nothing.
 // Its nearest place is therefore 2.4 m away: up close the marker counts as larger than it is, which moves only the drawing, not the rules.
@@ -99,11 +100,11 @@ function wish(me) {
   if (G.res) { const prey = G.prey && performance.now() < G.prey.until && st.players.find(p => p.id === G.prey.id); if (prey?.lootable) return { kind: 'take', of: prey.id, name: prey.name }; const a = aimed(); if (a?.lootable && a.team !== me.team) return { kind: 'hold', of: a.id, name: a.name }; }
   if (g && me.team !== g.attackers && !g.charge && g.tower.hp < g.tower.max * SIEGE.repairTo - 1 && (near()?.size || 0) >= CLOSE_TOWER) return { kind: 'repair' }; return passerBy();
 }
-function aimed() { const h = X.target(); if (!h) return null; const b = h.b, v = $('cam'); if (b.len * b.side / Math.min(v.videoWidth, v.videoHeight) < CLOSE_BODY) return null; return Vis.identify(b.sig, others(), b.band) || atCrosshair(); }
+function aimed() { const h = X.target(); if (!h) return null; const b = h.b, v = $('cam'); if (b.len * b.side / Math.min(v.videoWidth, v.videoHeight) < CLOSE_BODY) return null; return named(b); }
 /* Someone who is not in the game but was taken for a player: aim at them for a moment without shooting, hold the button, and this phone leaves them out until the match ends. The same way back. */
 let eyeing = null; const passerBy = () => {
-  const b = X.target()?.b, wall = performance.now(); if (!b?.sig || X.now - (X.G.shotAt || 0) < 1200) { eyeing = null; return null; } const out = Who.passer(b.sig), p = out ? null : Vis.identify(b.sig, others(), b.band) || atCrosshair(); if (!out && !p) { eyeing = null; return null; }
-  const k = out ? 'out' : p.id; if (eyeing?.k !== k) eyeing = { k, at: wall }; eyeing.sig = b.sig; return wall - eyeing.at < 1300 ? null : { kind: out ? 'player' : 'passer', of: k, name: p?.name };
+  const b = X.target()?.b, wall = performance.now(); if (X.now - (X.G.shotAt || 0) < 1200) { eyeing = null; return null; } if (!b?.sig) { if (eyeing && wall - eyeing.seen > 700) eyeing = null; return null; } const out = Who.passer(b.sig), p = out ? null : named(b); if (!out && !p) { eyeing = null; return null; }
+  const k = out ? 'out' : p.id; if (eyeing?.k !== k) eyeing = { k, at: wall }; eyeing.sig = b.sig; eyeing.seen = wall; return wall - eyeing.at < 1300 ? null : { kind: out ? 'player' : 'passer', of: k, name: p?.name };
 };
 const SITE = ['plant', 'defuse', 'repair'], LABEL = { fuse: 'planted', plant: 'plant', defuse: 'defuse', repair: 'repair', take: 'take_ammo', hold: 'take_ammo', passer: 'passer', player: 'passer_off' }, ICON = { fuse: 'charge', plant: 'charge', defuse: 'cut', repair: 'wrench', take: 'mag', hold: 'mag', passer: 'close', player: 'check' };
 const st = () => X.st; let lostAt = 0, okAt = 0; function action(me) {
@@ -133,8 +134,13 @@ function downed(me) {
   X.txt('downN', num(Math.ceil(left / 1000))); $('downRing').style.strokeDashoffset = RING * (1 - left / MODES[X.st.mode].respawn);
 }
 
+/* Tell the others which way this camera points and whom it has in its sight. That is how a player of whom only the head and the phone show gets a name. */
+let told = '', toldAt = 0, sawAt = 0, eye = null; function signs(me) {
+  const wall = performance.now(), to = X.heading(), b = me.alive ? X.target()?.b : null; if (b) { eye = named(b)?.id || '?'; sawAt = wall; } else if (wall - sawAt > 900) eye = null; Who.stand({ id: me.id, to });
+  const k = `${to === null ? '' : Math.round(to / 15)}|${eye}`; if (k === told || wall - toldAt < 350) return; told = k; toldAt = wall; send({ t: 'signs', to, eye });
+}
 export function step() {
-  const G = X.G, me = X.mine(); if (!me) return; if (!X.busy()) { lookout(true); people(me); } if (!isTeams(X.st.mode)) { if (!X.busy()) action(me); return; } if (G.res) { pips(G); if (me.alive && G.live) tell(G); if (G.live && !G.tipped && X.now - (G.startAt || X.now) > 4000) { G.tipped = true; tip('ammo'); } }
+  const G = X.G, me = X.mine(); if (!me) return; if (!X.busy()) signs(me); if (!X.busy()) { lookout(true); people(me); } if (!isTeams(X.st.mode)) { if (!X.busy()) action(me); return; } if (G.res) { pips(G); if (me.alive && G.live) tell(G); if (G.live && !G.tipped && X.now - (G.startAt || X.now) > 4000) { G.tipped = true; tip('ammo'); } }
   if (X.busy()) return; siege(me); action(me); downed(me);
 }
 /** The same fall in a fight against drones. left: ms until the player is back, 0 = standing */

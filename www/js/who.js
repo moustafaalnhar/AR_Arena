@@ -35,13 +35,37 @@ export function createTracker({ keep = 2500 } = {}) {
       pairs.sort((a, b) => a.v - b.v); const gone = new Set(), got = new Map(); for (const { i, p } of pairs) if (!got.has(i) && !gone.has(p)) { got.set(i, p); gone.add(p); }
       return found.map((f, i) => {
         let p = got.get(i); if (!p) known.push(p = { id: next++, sig: null, reads: [], vx: 0, vy: 0 }); else { const dt = Math.max(.05, (t - p.t) / 1000), a = at(p.box), b = at(f.box); p.vx = p.vx * .6 + (b.x - a.x - sx) / dt * .4; p.vy = p.vy * .6 + (b.y - a.y - sy) / dt * .4; }
-        p.box = f.box; p.t = t; p.sig = blend(p.sig, f.sig, .25); if (f.band !== undefined) p.reads.push(f.band); if (p.reads.length > 6) p.reads.shift();        // undefined: not looked at this time
+        p.box = f.box; p.t = t; p.sig = blend(p.sig, f.peek ? null : f.sig, .25); if (f.band !== undefined) p.reads.push(f.band); if (p.reads.length > 6) p.reads.shift();        // undefined: not looked at this time
         // A colour counts once it was read twice and clearly more often than any other.
         const n = {}; for (const b of p.reads) if (b) n[b] = (n[b] || 0) + 1; const top = Object.entries(n).sort((a, b) => b[1] - a[1]); return { ...f, id: p.id, sig: p.sig, band: top[0]?.[1] >= 2 && top[0][1] > 2 * (top[1]?.[1] || 0) ? top[0][0] : null, young: p.reads.length < 4, t };
       });
     },
     reset() { known = []; },
   };
+}
+
+/* ---- how a player stands: phone up, camera on the others ---- */
+const mean = (k, l) => l.reduce((s, i) => s + k[i].s, 0) / l.length, len2 = (a, b, r) => Math.hypot((a.x - b.x) * r, a.y - b.y);
+/** What the 17 points of one person say. ratio: width / height of the picture they are measured in.
+ *  peek: only the head shows, the rest is behind a wall (measured: a face scores .3 or more even behind a phone, an empty wall under .23; the points below the wall then lie far too close to the head).
+ *  size: shoulder to hip, for a peek worked out from the head. face: 1 towards us, -1 away, 0 unclear. phone: true held up, false hands hang down, null not seen. */
+export function pose(k, ratio = 1) {
+  const f = mean(k, [0, 1, 2, 3, 4]), many = [0, 1, 2, 3, 4].filter(i => k[i].s > .27).length >= 3, sh = { x: (k[5].x + k[6].x) / 2, y: (k[5].y + k[6].y) / 2 }, hp = { x: (k[11].x + k[12].x) / 2, y: (k[11].y + k[12].y) / 2 }, body = len2(sh, hp, ratio), head = Math.max(len2(k[3], k[4], ratio) * 3, len2(k[1], k[2], ratio) * 8), core = mean(k, [5, 6, 11, 12]);
+  const peek = f >= .28 && many && head > 0 && (core < .35 || [5, 6, 11, 12].filter(i => k[i].s > .3).length < 3 || body < head * .62), size = peek ? head : body, face = f >= .28 && (peek || k[5].x > k[6].x) ? 1 : !peek && f < .2 && k[5].x < k[6].x ? -1 : 0, nose = { x: (k[3].x + k[4].x) / 2, y: (k[0].y + k[1].y + k[2].y) / 3 };
+  const w = [9, 10].filter(i => k[i].s > .25), up = w.some(i => k[i].y > nose.y - size * .6 && k[i].y < nose.y + size * 1.15 && Math.abs(k[i].x - nose.x) * ratio < size * .75), down = !peek && w.length === 2 && w.every(i => k[i].s > .35 && k[i].y > hp.y - size * .12);
+  return { peek, size, face, phone: up ? true : down ? false : null, nose };
+}
+// The others tell which way their camera points (0..359, compass) and whom it is on. me: this phone.
+let here = { id: null, to: null }; export const stand = o => { here = { ...here, ...o }; };
+const turn = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+/** true: this person stands the way that player's phone points, false: clearly not, null: unknown */
+export function faces(q, p) { if (!q.face || typeof p.to !== 'number' || typeof here.to !== 'number') return null; const d = turn(p.to, here.to + (q.face > 0 ? 180 : 0)); return d < 50 ? true : d > 95 ? false : null; }
+/** Something speaks against it: then only really alike clothes will do. */
+const doubt = (q, p) => p.alive !== false && (q.phone === false || faces(q, p) === false), but = (s, q, p) => s < .85 && doubt(q, p) ? s - .12 : s;
+/** Only a head and a phone, no clothes to go by. It is the one player whose phone has us, or somebody it cannot name, in its sight. */
+export function behind(q, players, me = here.id) {
+  const l = players.filter(p => p.id !== me && !p.waiting && p.alive !== false), at = l.filter(p => p.eye === me && me !== null && faces(q, p) !== false); if (at.length === 1) return at[0]; if (at.length || q.phone === false) return null;
+  const some = l.filter(p => p.eye === '?' && faces(q, p) !== false); if (some.length === 1 && (l.length === 1 || faces(q, some[0]))) return some[0]; const sure = some.filter(p => faces(q, p)); return sure.length === 1 ? sure[0] : null;
 }
 
 /* ---- people to players ---- */
@@ -55,10 +79,11 @@ export function assign(people, players, me) {
   const out = new Map(), cand = players.filter(p => p.id !== me && !p.waiting); if (!cand.length || !people.length) return out; const count = {}; for (const c of cand) if (c.band) count[c.band] = (count[c.band] || 0) + 1;
   const rows = people.slice(0, 8).map(q => {
     const { n = 0, s: old = {} } = memory.get(q.id) || {}, now = {}, list = [];
+    if (q.peek && !q.sig) { const p = behind(q, players, me); memory.set(q.id, { n: n + 1, s: {} }); return { id: q.id, ready: true, list: p ? [{ id: p.id, s: .95 }] : [] }; }
     for (const c of cand) {
       if (q.band && c.band && q.band !== c.band) continue; const worn = q.band && q.band === c.band; let s;
       if (q.sig && c.sig) s = similarity(q.sig, c.sig) + (worn ? .1 : 0); else if (worn && count[c.band] === 1) s = .85; else continue;                                    // never a name only because nobody else is left: it could be anyone in the street
-      s = old[c.id] === undefined ? s : old[c.id] * .8 + s * .2; now[c.id] = s; list.push({ id: c.id, s });
+      s = but(s, q, c); s = old[c.id] === undefined ? s : old[c.id] * .8 + s * .2; now[c.id] = s; list.push({ id: c.id, s });
     }
     if (list.length && !(q.band && count[q.band]) && passer(q.sig, Math.max(...list.map(x => x.s)))) { list.length = 0; for (const k in now) delete now[k]; }
     memory.set(q.id, { n: n + 1, s: now }); return { id: q.id, ready: n + 1 >= LOOKS, list: list.filter(x => x.s >= SURE - .1).sort((a, b) => b.s - a.s).slice(0, 5) };
@@ -86,7 +111,8 @@ export function sides(people, players, me, teams = true) {
   } return out;
 }
 /** The single question, for a hit at the crosshair: whose clothes are these? Nobody's, if they are not alike enough: people who are not playing walk by too. */
-export function identify(sig, others, band = null) {
-  const n = band ? others.filter(p => p.band === band).length : 0, r = others.filter(p => !(band && p.band && p.band !== band)).map(p => { const worn = band && p.band === band; return { p, worn, s: sig && p.sig ? similarity(sig, p.sig) + (worn ? .1 : 0) : worn && n === 1 ? .85 : 0 }; }).sort((a, b) => b.s - a.s);
+export function identify(sig, others, band = null, q = null) {
+  if (q?.peek && !sig) return behind(q, others);
+  const n = band ? others.filter(p => p.band === band).length : 0, r = others.filter(p => !(band && p.band && p.band !== band)).map(p => { const worn = band && p.band === band; return { p, worn, s: sig && p.sig ? but(similarity(sig, p.sig) + (worn ? .1 : 0), q || {}, p) : worn && n === 1 ? .85 : 0 }; }).sort((a, b) => b.s - a.s);
   return r[0] && r[0].s >= ONCE && (r[0].worn || !passer(sig, r[0].s)) ? r[0].p : null;
 }
