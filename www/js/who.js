@@ -45,8 +45,11 @@ export function createTracker({ keep = 2500 } = {}) {
 }
 
 /* ---- people to players ---- */
-export const SURE = .66, MARGIN = .2, LOOKS = 3;                           // chosen on film of 28 people in mostly dark clothes: a missing name is better than a wrong one
+export const SURE = .66, MARGIN = .2, LOOKS = 3, ONCE = .6;                           // chosen on film of 28 people in mostly dark clothes: a missing name is better than a wrong one
 let memory = new Map(); export const forget = () => { memory = new Map(); };
+// People who are not in the game, marked by the player. Whoever looks more like one of them than like a player gets no name.
+let passers = []; export const newcomers = () => { passers = []; }, passer = (sig, s = SURE) => !!sig && passers.some(x => similarity(sig, x) >= Math.max(ONCE, s - .05));
+export const ignore = sig => { if (sig) passers = [...passers, sig].slice(-8); }, unignore = sig => { passers = passers.filter(x => similarity(sig, x) < ONCE); };
 /** One player for one person at most. A name needs enough likeness AND a clear lead over every other way to share out the names. */
 export function assign(people, players, me) {
   const out = new Map(), cand = players.filter(p => p.id !== me && !p.waiting); if (!cand.length || !people.length) return out; const count = {}; for (const c of cand) if (c.band) count[c.band] = (count[c.band] || 0) + 1;
@@ -54,9 +57,10 @@ export function assign(people, players, me) {
     const { n = 0, s: old = {} } = memory.get(q.id) || {}, now = {}, list = [];
     for (const c of cand) {
       if (q.band && c.band && q.band !== c.band) continue; const worn = q.band && q.band === c.band; let s;
-      if (q.sig && c.sig) s = similarity(q.sig, c.sig) + (worn ? .1 : 0); else if (worn && count[c.band] === 1) s = .85; else if (cand.length === 1 && !c.band) s = .9 - .3 * (people.length > 1); else continue;
+      if (q.sig && c.sig) s = similarity(q.sig, c.sig) + (worn ? .1 : 0); else if (worn && count[c.band] === 1) s = .85; else continue;                                    // never a name only because nobody else is left: it could be anyone in the street
       s = old[c.id] === undefined ? s : old[c.id] * .8 + s * .2; now[c.id] = s; list.push({ id: c.id, s });
     }
+    if (list.length && !(q.band && count[q.band]) && passer(q.sig, Math.max(...list.map(x => x.s)))) { list.length = 0; for (const k in now) delete now[k]; }
     memory.set(q.id, { n: n + 1, s: now }); return { id: q.id, ready: n + 1 >= LOOKS, list: list.filter(x => x.s >= SURE - .1).sort((a, b) => b.s - a.s).slice(0, 5) };
   });
   if (memory.size > 60) for (const k of [...memory.keys()].slice(0, memory.size - 40)) memory.delete(k);
@@ -81,9 +85,8 @@ export function sides(people, players, me, teams = true) {
     const l = Object.entries(m.s).filter(([id]) => byId.has(id)).sort((a, b) => b[1] - a[1]); if (!l.length || l[0][1] < SURE) continue; const near = l.filter(x => x[1] > l[0][1] - MARGIN).map(x => byId.get(x[0])); if (near.every(p => p.team === near[0].team)) out.set(q.id, { team: near[0].team, out: state(near) });
   } return out;
 }
-/** The old single question: whose clothes are these? Used for hits at the crosshair. */
-export function identify(sig, others) {
-  if (others.length === 1) return others[0];
-  const r = others.filter(p => p.sig).map(p => ({ p, s: similarity(sig, p.sig) })).sort((a, b) => b.s - a.s);
-  return r[0] && r[0].s > 0.35 ? r[0].p : null;
+/** The single question, for a hit at the crosshair: whose clothes are these? Nobody's, if they are not alike enough: people who are not playing walk by too. */
+export function identify(sig, others, band = null) {
+  const n = band ? others.filter(p => p.band === band).length : 0, r = others.filter(p => !(band && p.band && p.band !== band)).map(p => { const worn = band && p.band === band; return { p, worn, s: sig && p.sig ? similarity(sig, p.sig) + (worn ? .1 : 0) : worn && n === 1 ? .85 : 0 }; }).sort((a, b) => b.s - a.s);
+  return r[0] && r[0].s >= ONCE && (r[0].worn || !passer(sig, r[0].s)) ? r[0].p : null;
 }

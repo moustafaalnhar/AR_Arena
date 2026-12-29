@@ -73,4 +73,5 @@ export default {
   mate_when: 'Il rejoint le combat à partir de la vague 6.',
   sandstorm: 'Tempête de sable', cobra: 'Cobra', viper: 'Vipère', avalanche: 'Avalanche', ghost: 'Fantôme', eclipse: 'Éclipse', owl: 'Hibou', sword: 'Épée de Damas', sandstorm_d: 'Fusil d’assaut lourd', cobra_d: 'Carabine', viper_d: 'Fusil à trois coups', avalanche_d: 'Mitrailleuse à bande', ghost_d: 'Sniper silencieux', eclipse_d: 'Sniper lourd', owl_d: 'Sniper rapide', sword_d: 'Tranche de loin, tue de près en un coup', s_snake: 'Serpent', s_venom: 'Venin', s_oasis: 'Oasis', s_crystal: 'Améthyste', s_lantern: 'Lanternes', s_solar: 'Éclipse solaire', s_butterfly: 'Papillons', s_sultan: 'Sultan',
   katana: 'Katana', katana_d: 'Coups rapides, tue de près en un coup', s_sakura: 'Fleurs de cerisier', s_kintsugi: 'Fissures dorées', s_wave: 'Vagues',
+  passer: 'Ne joue pas', passer_off: 'Joue', passer_ok: 'Cette personne ne compte plus jusqu’à la fin du match.', passer_undo: 'Cette personne peut de nouveau être touchée.',
 };

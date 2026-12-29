@@ -66,7 +66,7 @@ export const BANDS = ['red', 'blue', 'green', 'yellow', 'orange', 'purple'];
 export function bandOf(m, p) { if (m.options.bands !== 'on' || MODES[m.mode].squad) return null; return isTeams(m) ? BANDS[p.team] : BANDS[p.hue % BANDS.length]; }
 function freeHue(m) { const n = BANDS.map(() => 0); for (const p of Object.values(m.players)) n[p.hue % 6]++; return n.indexOf(Math.min(...n)); }
 /** Must clothes be scanned before the start? Not with two players, and not when bands leave only one player per side. */
-export const mustScan = m => { const ps = active(m); return !MODES[m.mode].squad && ps.length > 2 && !(m.options.bands === 'on' && isTeams(m) && size(m, 0) <= 1 && size(m, 1) <= 1); };
+export const mustScan = m => { const ps = active(m); return !MODES[m.mode].squad && ps.length > 1 && !(m.options.bands === 'on' && isTeams(m) && size(m, 0) <= 1 && size(m, 1) <= 1); };
 /** Back to the lobby after a match. */
 export function toLobby(m) { m.phase = 'lobby'; m.winner = m.siege = m.coop = null; seat(m); }
 const isTeams = m => !!MODES[m.mode].teams, size = (m, t, not) => Object.values(m.players).reduce((n, p) => n + (p !== not && !p.waiting && p.team === t), 0), full = (m, t, not) => m.options.teamSize > 0 && size(m, t, not) >= m.options.teamSize;

@@ -186,4 +186,6 @@ function pace(ms) {
   vision.crowdMs = ms; due = performance.now() + Math.max(180 - ms, ms * 3.5); costs.push(ms); if (costs.length < 6) return; const c = costs.sort((a, b) => a - b)[3]; costs = [];
   if (c > 60 && level > 0) level--; else if (c < 22 && warm.has(level + 1)) level++; const gap = Math.max(200, c * 5); vision.crowd = gap <= 450 ? 'on' : gap <= 2500 ? 'slow' : 'off'; if (vision.crowd === 'off') { given = true; vision.people = []; const m = multi; multi = null; alone(() => m?.dispose()); }
 }
-export const _test = { rescue, probe, get by() { return vision.by; }, reset() { si = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };
+export const _test = {
+  /** For measuring: the bare answers of both detectors for a picture. x, y, side: the square for the first one, in pixels */
+  async raw(src, x, y, side) { cx.drawImage(src, x, y, side, side, 0, 0, SIZE, SIZE); return infer(); }, async rawMany(src, l = 1) { const W = src.width, H = src.height; [small.width, small.height] = fit(W, H, l); mx.drawImage(src, 0, 0, small.width, small.height); return [...await find()]; }, rescue, probe, get by() { return vision.by; }, reset() { si = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };

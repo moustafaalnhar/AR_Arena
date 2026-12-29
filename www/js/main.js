@@ -159,7 +159,7 @@ function tag(kind, quiet) {                                            // quiet:
   const h = target(); if (!h) return null;
   if (G.cur === 'shotgun' && kind === 'hit' && h.far) return null;
   if (G.kind === 'range') { G.hits++; mark(h.b.zone === 'head' ? '#ffd23f' : undefined); sfx.hit(); G.score += h.b.zone === 'head' ? 150 : h.b.zone === 'torso' ? 100 : 60; return null; }
-  const p = Vis.identify(h.b.sig, st.players.filter(p => p.id !== st.me && !p.waiting)) || Battle.atCrosshair();
+  const p = Vis.identify(h.b.sig, st.players.filter(p => p.id !== st.me && !p.waiting), h.b.band) || Battle.atCrosshair();
   if (!p) { if (!quiet) { msg('', t('who'), 1800); Tips.tip('scan'); } return null; }
   const me = mine(), R = MODES[st.mode]; if (R.teams && p.team === me.team) { if (kind === 'hit' && !quiet) msg('', t('teammate'), 700); return null; } if (R.teams && !p.alive) { if (kind === 'hit' && !quiet) msg('', t('is_down', p.name), 700); return null; }
   if (kind === 'hit') room.send({ t: 'hit', to: p.id, zone: h.b.zone, side: G.cur === SIDEARM, near: h.near }); return p.id;
@@ -324,7 +324,7 @@ const hueCol = s => { if (!s) return 'transparent'; s = s.slice(0, 16); const i 
 Ping.watch(() => room); let lobKey = ''; const startScan = p => { scan = { id: p.id, name: p.name, n: 0 }; G = reset('scan'); show('hud'); msg(t('scanAim', p.name), '', 60000); };
 function lobby() {
   if (!st || !room) return; Voice.panel($('vox')); const key = JSON.stringify([S.lang, room.isHost, room.dated, st.mode, st.phase, st.canStart, st.mustScan, st.code, st.options, st.goal, st.players.map(p => [p.id, p.name, p.team, p.waiting, p.sig, p.medal, p.band, p.old, p.voice, Voice.state(p.id)])]); if (key === lobKey && screen === 'lobby') return; lobKey = key;   // redraw only on change, so taps and scrolling are not lost
-  const R = MODES[st.mode], many = !R.squad && st.players.length > 2, must = st.mustScan ?? many, unscanned = p => must && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
+  const R = MODES[st.mode], many = !R.squad && st.players.length > 1, must = st.mustScan ?? many, unscanned = p => must && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
   $('bigCode').textContent = st.code; $('lobMode').textContent = R.teams ? t(st.mode) : `${t('count', st.players.length)} · ${t(st.mode)} · ${t(st.mode + '_d')}`; $('lobMark').hidden = st.mode !== 'siege'; fill($('lobOpts'), Room.options(X)); $('plist').classList.toggle('teams', !!R.teams);
   fill($('plist'), ...(R.teams ? Room.sides(X) : st.players.map(p => {
     const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, Room.bandDot(Room.bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), Ping.tag(p.id)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }

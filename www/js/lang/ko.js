@@ -73,4 +73,5 @@ export default {
   mate_when: '6번째 웨이브부터 전투에 합류합니다.',
   sandstorm: '모래폭풍', cobra: '코브라', viper: '독사', avalanche: '눈사태', ghost: '유령', eclipse: '일식', owl: '올빼미', sword: '다마스쿠스 검', sandstorm_d: '중돌격소총', cobra_d: '카빈', viper_d: '3점사 소총', avalanche_d: '벨트식 기관총', ghost_d: '소음 저격총', eclipse_d: '중저격총', owl_d: '속사 저격총', sword_d: '멀리서 베고, 가까이서는 한 방', s_snake: '뱀', s_venom: '맹독', s_oasis: '오아시스', s_crystal: '자수정', s_lantern: '등불', s_solar: '태양 고리', s_butterfly: '나비', s_sultan: '술탄',
   katana: '카타나', katana_d: '빠른 베기, 가까이서는 한 방', s_sakura: '벚꽃', s_kintsugi: '황금 균열', s_wave: '파도',
+  passer: '참가자 아님', passer_off: '참가자임', passer_ok: '이 사람은 경기가 끝날 때까지 제외됩니다.', passer_undo: '이 사람을 다시 맞힐 수 있습니다.',
 };

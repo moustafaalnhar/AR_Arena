@@ -73,4 +73,5 @@ export default {
   mate_when: 'Ia ikut bertempur mulai gelombang 6.',
   sandstorm: 'Badai pasir', cobra: 'Kobra', viper: 'Ular beludak', avalanche: 'Longsoran salju', ghost: 'Hantu', eclipse: 'Gerhana', owl: 'Burung hantu', sword: 'Pedang Damaskus', sandstorm_d: 'Senapan serbu berat', cobra_d: 'Karabin', viper_d: 'Senapan tiga tembakan', avalanche_d: 'Senapan mesin sabuk', ghost_d: 'Sniper senyap', eclipse_d: 'Sniper berat', owl_d: 'Sniper cepat', sword_d: 'Menebas dari jauh, sekali tebas dari dekat', s_snake: 'Ular', s_venom: 'Bisa', s_oasis: 'Oasis', s_crystal: 'Kecubung', s_lantern: 'Lentera', s_solar: 'Gerhana matahari', s_butterfly: 'Kupu-kupu', s_sultan: 'Sultan',
   katana: 'Katana', katana_d: 'Tebasan cepat, sekali tebas dari dekat', s_sakura: 'Bunga sakura', s_kintsugi: 'Retakan emas', s_wave: 'Ombak',
+  passer: 'Tidak ikut main', passer_off: 'Ikut main', passer_ok: 'Orang ini tidak dihitung sampai pertandingan selesai.', passer_undo: 'Orang ini bisa ditembak lagi.',
 };

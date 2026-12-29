@@ -74,4 +74,5 @@ export default {
   mate_when: 'It joins the fight from wave 6.',
   sandstorm: 'Sandstorm', cobra: 'Cobra', viper: 'Viper', avalanche: 'Avalanche', ghost: 'Ghost', eclipse: 'Eclipse', owl: 'Owl', sword: 'Damascus sword', sandstorm_d: 'Heavy assault rifle', cobra_d: 'Carbine', viper_d: 'Three-shot rifle', avalanche_d: 'Belt-fed machine gun', ghost_d: 'Silent sniper rifle', eclipse_d: 'Heavy sniper rifle', owl_d: 'Fast sniper rifle', sword_d: 'Cuts from afar, one hit up close', s_snake: 'Snake', s_venom: 'Venom', s_oasis: 'Oasis', s_crystal: 'Amethyst', s_lantern: 'Lanterns', s_solar: 'Solar eclipse', s_butterfly: 'Butterflies', s_sultan: 'Sultan',
   katana: 'Katana', katana_d: 'Quick cuts, one hit up close', s_sakura: 'Cherry blossom', s_kintsugi: 'Golden cracks', s_wave: 'Waves',
+  passer: 'Not playing', passer_off: 'Is playing', passer_ok: 'This person is left out until the match ends.', passer_undo: 'This person can be hit again.',
 };

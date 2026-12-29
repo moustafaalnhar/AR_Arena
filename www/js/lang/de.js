@@ -73,4 +73,5 @@ export default {
   mate_when: 'Sie greift ab Welle 6 ein.',
   sandstorm: 'Sandsturm', cobra: 'Kobra', viper: 'Viper', avalanche: 'Lawine', ghost: 'Geist', eclipse: 'Finsternis', owl: 'Eule', sword: 'Damaszener Schwert', sandstorm_d: 'Schweres Sturmgewehr', cobra_d: 'Karabiner', viper_d: 'Dreischuss-Gewehr', avalanche_d: 'Gurt-Maschinengewehr', ghost_d: 'Leises Scharfschützengewehr', eclipse_d: 'Schweres Scharfschützengewehr', owl_d: 'Schnelles Scharfschützengewehr', sword_d: 'Schneidet aus der Ferne, tötet nah mit einem Hieb', s_snake: 'Schlange', s_venom: 'Gift', s_oasis: 'Oase', s_crystal: 'Violetter Kristall', s_lantern: 'Laternen', s_solar: 'Sonnenfinsternis', s_butterfly: 'Schmetterlinge', s_sultan: 'Sultan',
   katana: 'Katana', katana_d: 'Schnelle Hiebe, tötet nah mit einem Schlag', s_sakura: 'Kirschblüte', s_kintsugi: 'Goldene Risse', s_wave: 'Wellen',
+  passer: 'Spielt nicht mit', passer_off: 'Spielt mit', passer_ok: 'Diese Person zählt bis zum Ende des Matches nicht.', passer_undo: 'Diese Person kann wieder getroffen werden.',
 };

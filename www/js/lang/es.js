@@ -73,4 +73,5 @@ export default {
   mate_when: 'Se une a la lucha desde la oleada 6.',
   sandstorm: 'Tormenta de arena', cobra: 'Cobra', viper: 'Víbora', avalanche: 'Avalancha', ghost: 'Fantasma', eclipse: 'Eclipse', owl: 'Búho', sword: 'Espada de Damasco', sandstorm_d: 'Fusil de asalto pesado', cobra_d: 'Carabina', viper_d: 'Fusil de tres disparos', avalanche_d: 'Ametralladora de cinta', ghost_d: 'Francotirador silencioso', eclipse_d: 'Francotirador pesado', owl_d: 'Francotirador rápido', sword_d: 'Corta de lejos y mata de cerca de un golpe', s_snake: 'Serpiente', s_venom: 'Veneno', s_oasis: 'Oasis', s_crystal: 'Amatista', s_lantern: 'Faroles', s_solar: 'Eclipse solar', s_butterfly: 'Mariposas', s_sultan: 'Sultán',
   katana: 'Katana', katana_d: 'Cortes rápidos, mata de cerca de un golpe', s_sakura: 'Flor de cerezo', s_kintsugi: 'Grietas doradas', s_wave: 'Olas',
+  passer: 'No juega', passer_off: 'Sí juega', passer_ok: 'Esta persona no cuenta hasta el final de la partida.', passer_undo: 'Ya se puede volver a dar a esta persona.',
 };
