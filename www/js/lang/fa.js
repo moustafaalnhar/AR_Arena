@@ -73,4 +73,5 @@ export default {
   mate_when: 'از موج 6 به نبرد می‌پیوندد.',
   sandstorm: 'توفان شن', cobra: 'کبرا', viper: 'افعی', avalanche: 'بهمن', ghost: 'شبح', eclipse: 'کسوف', owl: 'جغد', sword: 'شمشیر دمشقی', sandstorm_d: 'تفنگ هجومی سنگین', cobra_d: 'کارابین', viper_d: 'تفنگ سه‌تیر', avalanche_d: 'مسلسل نواری', ghost_d: 'تک‌تیرانداز بی‌صدا', eclipse_d: 'تک‌تیرانداز سنگین', owl_d: 'تک‌تیرانداز سریع', sword_d: 'از دور می‌بُرد و از نزدیک با یک ضربه می‌کشد', s_snake: 'فلس مار', s_venom: 'زهر', s_oasis: 'واحه', s_crystal: 'آمتیست', s_lantern: 'فانوس', s_solar: 'خورشید گرفته', s_butterfly: 'پروانه‌ها', s_sultan: 'سلطان',
   katana: 'کاتانا', katana_d: 'ضربه‌های سریع، از نزدیک با یک ضربه می‌کشد', s_sakura: 'شکوفه گیلاس', s_kintsugi: 'ترک‌های طلایی', s_wave: 'موج‌ها',
+  passer: 'بازی نمی‌کند', passer_off: 'بازی می‌کند', passer_ok: 'این شخص تا پایان مسابقه حساب نمی‌شود.', passer_undo: 'دوباره می‌توان به این شخص زد.',
 };

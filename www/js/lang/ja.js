@@ -73,4 +73,5 @@ export default {
   mate_when: 'ウェーブ6から戦闘に加わります。',
   sandstorm: '砂嵐', cobra: 'コブラ', viper: 'バイパー', avalanche: '雪崩', ghost: 'ゴースト', eclipse: '日食', owl: 'フクロウ', sword: 'ダマスカスの剣', sandstorm_d: '重アサルトライフル', cobra_d: 'カービン', viper_d: '三点バーストライフル', avalanche_d: 'ベルト給弾式機関銃', ghost_d: '消音スナイパー', eclipse_d: '重スナイパー', owl_d: '速射スナイパー', sword_d: '遠くから斬り、近くなら一撃', s_snake: 'ヘビ', s_venom: '猛毒', s_oasis: 'オアシス', s_crystal: 'アメジスト', s_lantern: 'ランタン', s_solar: '太陽の輪', s_butterfly: '蝶', s_sultan: 'スルタン',
   katana: '刀', katana_d: '素早い斬撃、近くなら一撃', s_sakura: '桜', s_kintsugi: '金継ぎ', s_wave: '波',
+  passer: '参加していない', passer_off: '参加している', passer_ok: 'この人は試合終了まで対象外です。', passer_undo: 'この人はまた対象になりました。',
 };

@@ -73,4 +73,5 @@ export default {
   mate_when: 'Ele entra na luta a partir da onda 6.',
   sandstorm: 'Tempestade de areia', cobra: 'Naja', viper: 'Víbora', avalanche: 'Avalanche', ghost: 'Fantasma', eclipse: 'Eclipse', owl: 'Coruja', sword: 'Espada de Damasco', sandstorm_d: 'Fuzil de assalto pesado', cobra_d: 'Carabina', viper_d: 'Fuzil de três tiros', avalanche_d: 'Metralhadora de fita', ghost_d: 'Sniper silencioso', eclipse_d: 'Sniper pesado', owl_d: 'Sniper rápido', sword_d: 'Corta de longe, mata de perto com um golpe', s_snake: 'Serpente', s_venom: 'Veneno', s_oasis: 'Oásis', s_crystal: 'Ametista', s_lantern: 'Lanternas', s_solar: 'Eclipse solar', s_butterfly: 'Borboletas', s_sultan: 'Sultão',
   katana: 'Katana', katana_d: 'Cortes rápidos, mata de perto com um golpe', s_sakura: 'Flor de cerejeira', s_kintsugi: 'Rachaduras douradas', s_wave: 'Ondas',
+  passer: 'Não está jogando', passer_off: 'Está jogando', passer_ok: 'Esta pessoa não conta até o fim da partida.', passer_undo: 'Esta pessoa pode ser atingida de novo.',
 };

@@ -73,4 +73,5 @@ export default {
   mate_when: 'تنضم إلى القتال من الموجة 6.',
   sandstorm: 'عاصفة رملية', cobra: 'كوبرا', viper: 'أفعى', avalanche: 'انهيار ثلجي', ghost: 'شبح', eclipse: 'كسوف', owl: 'بومة', sword: 'سيف دمشقي', sandstorm_d: 'بندقية هجومية ثقيلة', cobra_d: 'كاربين', viper_d: 'بندقية ثلاث طلقات', avalanche_d: 'رشاش بحزام ذخيرة', ghost_d: 'قناصة صامتة', eclipse_d: 'قناصة ثقيلة', owl_d: 'قناصة سريعة', sword_d: 'يقطع من بعيد ويقتل بضربة من قريب', s_snake: 'حراشف أفعى', s_venom: 'سم', s_oasis: 'واحة', s_crystal: 'جمشت', s_lantern: 'فوانيس', s_solar: 'شمس مكسوفة', s_butterfly: 'فراشات', s_sultan: 'سلطان',
   katana: 'كاتانا', katana_d: 'ضربات سريعة وتقتل بضربة من قريب', s_sakura: 'زهر الكرز', s_kintsugi: 'شقوق ذهبية', s_wave: 'أمواج',
+  passer: 'لا يلعب', passer_off: 'يلعب معنا', passer_ok: 'لن تحسب اللعبة هذا الشخص حتى نهاية المباراة.', passer_undo: 'يمكن إصابة هذا الشخص من جديد.',
 };

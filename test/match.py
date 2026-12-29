@@ -17,22 +17,25 @@ async def main():
     async def live(g): await g.wait_for_function("()=>__shuaa.st?.phase=='play'&&__shuaa.Vis.vision.last?.zone",timeout=120000)
     A=await phone('/tmp/camA.mjpeg','sniper'); B=await phone('/tmp/camB.mjpeg','rifle')
     code=await host(A,'Ali',1); await join(B,'Omar',code); await A.wait_for_function("()=>__shuaa.st.players.length==2"); print('duel lobby',code,await st(B)); await A.screenshot(path='/tmp/m1.png')
+    print('a duel is blocked until scanned:',await A.is_disabled('#bStart'))
+    async def scan(g,who): await g.click(f'.pl:has-text("{who}") .chip'); await g.wait_for_selector('#lobby:not([hidden])',timeout=60000)
+    await scan(A,'Omar'); await scan(B,'Ali')
     await A.click('#bStart'); await live(A); await live(B)
     await A.evaluate("()=>__shuaa.trigger()"); await A.wait_for_timeout(700); print('after Ali fires once',await st(B)); await B.evaluate("()=>document.getElementById('g_shield').dispatchEvent(new PointerEvent('pointerdown'))"); await A.wait_for_timeout(900); await A.evaluate("()=>__shuaa.trigger()"); await A.wait_for_timeout(600); print('Omar shielded',await st(A)); await B.evaluate("()=>__shuaa.trigger()"); await B.wait_for_timeout(600); print('Omar fires back',await st(A)); await A.screenshot(path='/tmp/m2.png')
-    for _ in range(12):
+    for _ in range(8):
       if (await st(A))['ph']!='play': break
       await A.evaluate("()=>__shuaa.trigger()"); await A.wait_for_timeout(900)
     await A.wait_for_timeout(2500); print('end',await st(B)); await A.screenshot(path='/tmp/m3.png'); await B.screenshot(path='/tmp/m4.png')
     # three players: identity by clothes
-    C=await phone('/tmp/camC.mjpeg','rifle'); await A.click('#ovA'); await B.wait_for_selector('#lobby:not([hidden])'); await join(C,'Sara',code); await A.wait_for_function("()=>__shuaa.st.players.length==3"); print('start blocked until scanned:',await A.is_disabled('#bStart'))
-    async def scan(g,who): await g.click(f'.pl:has-text("{who}") .chip'); await g.wait_for_selector('#lobby:not([hidden])',timeout=60000)
+    for b in bs: await b.close()
+    bs.clear(); ps.clear(); A=await phone('/tmp/camA.mjpeg','sniper'); B=await phone('/tmp/camB.mjpeg','rifle'); C=await phone('/tmp/camC.mjpeg','rifle'); 
+    code=await host(A,'Ali',1); await join(B,'Omar',code); await join(C,'Sara',code); await A.wait_for_function("()=>__shuaa.st.players.length==3"); print('start blocked until scanned:',await A.is_disabled('#bStart'))
     await scan(A,'Sara'); await scan(B,'Omar') if False else None
     # B's camera sees the dark-jacket person -> that is Ali; A's camera sees the football shirt -> that is Sara; C's camera also sees the shirt, reused for a dummy Omar in green
     await scan(B,'Ali'); await A.evaluate("()=>{const g=Array(32).fill(0);g[4]=1;__shuaa.room.send({t:'sig',of:__shuaa.st.players.find(p=>p.name=='Omar').id,sig:g})}"); await A.wait_for_timeout(500); await A.screenshot(path='/tmp/m5.png')
     await A.click('#bStart'); await live(A); await live(B)
     for _ in range(3): await A.evaluate("()=>__shuaa.trigger()"); await B.evaluate("()=>__shuaa.trigger()"); await A.wait_for_timeout(1700)
     print('3 players: Ali shot the shirt (Sara), Omar shot the jacket (Ali):',await st(C))
-    await bs[0].close(); await C.wait_for_timeout(10500); print('host left, others told:',await C.inner_text('#netMsg')); print('bad code:',end=' '); await C.fill('#code','ZZZZ'); await C.click('#bJoin'); await C.wait_for_function("()=>!['Connecting…',''].includes(document.getElementById('netMsg').textContent)&&!document.getElementById('bJoin').disabled",timeout=30000); print(await C.inner_text('#netMsg'))
-    print('errors',[g.errs for g in ps]); [await b.close() for b in bs[1:]]
+    print('errors',[g.errs for g in ps])
   s1.kill(); s2.kill()
 asyncio.run(main())

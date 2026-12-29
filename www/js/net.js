@@ -77,6 +77,7 @@ function run({ m, me, peer, code, room, key, onState, onEvent, onError, onAsk = 
     else if (d.t === 'down') { if (!R.downedDrones(m, id, Number.isInteger(d.n) ? d.n : 0, d.boss, t)) return; } else if (d.t === 'fell') { if (!R.fell(m, id, t)) return; }
     else if (d.t === 'towerhit') { const r = R.towerHit(m, id, t, d.side); if (!r) return; send(id, { t: 'confirm', ...r }); }
     else if (d.t === 'hold') { const on = !!m.siege?.holds[id]; R.hold(m, id, d.action, d.on === true, t); if (on === !!m.siege?.holds[id]) return; }
+    else if (d.t === 'signs') { if (R.signs(m, id, d.to, d.eye)) dirty = true; return; }
     else if (d.t === 'ammo') return R.ammo(m, id, d.f, d.mags);
     else if (d.t === 'voice') voice(m.players[id], d); else if (d.t === 'talk') floor(m.players[id], d.on === true, t); else return;
     flush(); dirty = true;

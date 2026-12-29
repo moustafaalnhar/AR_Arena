@@ -73,4 +73,5 @@ export default {
   mate_when: '6. dalgadan itibaren savaşa katılır.',
   sandstorm: 'Kum fırtınası', cobra: 'Kobra', viper: 'Engerek', avalanche: 'Çığ', ghost: 'Hayalet', eclipse: 'Tutulma', owl: 'Baykuş', sword: 'Şam kılıcı', sandstorm_d: 'Ağır saldırı tüfeği', cobra_d: 'Karabina', viper_d: 'Üç atışlı tüfek', avalanche_d: 'Şeritli makineli tüfek', ghost_d: 'Sessiz keskin nişancı', eclipse_d: 'Ağır keskin nişancı', owl_d: 'Hızlı keskin nişancı', sword_d: 'Uzaktan keser, yakında tek vuruşta öldürür', s_snake: 'Yılan', s_venom: 'Zehir', s_oasis: 'Vaha', s_crystal: 'Ametist', s_lantern: 'Fenerler', s_solar: 'Güneş tutulması', s_butterfly: 'Kelebekler', s_sultan: 'Sultan',
   katana: 'Katana', katana_d: 'Hızlı kesikler, yakında tek vuruşta öldürür', s_sakura: 'Kiraz çiçeği', s_kintsugi: 'Altın çatlaklar', s_wave: 'Dalgalar',
+  passer: 'Oynamıyor', passer_off: 'Oynuyor', passer_ok: 'Bu kişi maç bitene kadar sayılmaz.', passer_undo: 'Bu kişi yeniden vurulabilir.',
 };

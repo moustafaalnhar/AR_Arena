@@ -54,6 +54,9 @@ function listen() {
   addEventListener('deviceorientation', turn); setTimeout(() => { if (!sensorAt) addEventListener('deviceorientationabsolute', turn); }, 1500);          // some phones only send the second kind
   addEventListener('devicemotion', e => { const a = e.acceleration; if (a && a.x !== null && Math.hypot(a.x, a.y || 0, a.z || 0) > 4.2) dodgeAt = performance.now(); });
 }
+/* Which way the camera points, in degrees from north. Only phones that know north tell it; the others are simply not used for this. */
+let north = null; addEventListener('deviceorientationabsolute', e => { if (e.alpha === null || e.beta === null || !listening) return; const r = Math.PI / 180, a = e.alpha * r, b = e.beta * r, g = e.gamma * r, x = -(Math.cos(a) * Math.sin(g) + Math.cos(g) * Math.sin(a) * Math.sin(b)), y = -(Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.cos(g) * Math.sin(b)); if (Math.hypot(x, y) < .35) return; north = { d: (Math.atan2(x, y) / r + 360) % 360, t: performance.now() }; });
+const heading = () => north && performance.now() - north.t < 1500 ? north.d : null;
 const screen_angle = () => window.screen.orientation?.angle ?? window.orientation ?? 0;
 /* The lobby floats in the real place too, once the player has allowed the camera in an earlier match. It never asks by itself, so Safari, which would ask every time, keeps the skyline. */
 async function peek() { if (!S.cam || cam.on || cam.denied || ('standalone' in navigator && !window.Capacitor?.isNativePlatform?.())) return; listen(); await camera(); }
@@ -159,7 +162,7 @@ function tag(kind, quiet) {                                            // quiet:
   const h = target(); if (!h) return null;
   if (G.cur === 'shotgun' && kind === 'hit' && h.far) return null;
   if (G.kind === 'range') { G.hits++; mark(h.b.zone === 'head' ? '#ffd23f' : undefined); sfx.hit(); G.score += h.b.zone === 'head' ? 150 : h.b.zone === 'torso' ? 100 : 60; return null; }
-  const p = Vis.identify(h.b.sig, st.players.filter(p => p.id !== st.me && !p.waiting)) || Battle.atCrosshair();
+  const p = Battle.named(h.b);
   if (!p) { if (!quiet) { msg('', t('who'), 1800); Tips.tip('scan'); } return null; }
   const me = mine(), R = MODES[st.mode]; if (R.teams && p.team === me.team) { if (kind === 'hit' && !quiet) msg('', t('teammate'), 700); return null; } if (R.teams && !p.alive) { if (kind === 'hit' && !quiet) msg('', t('is_down', p.name), 700); return null; }
   if (kind === 'hit') room.send({ t: 'hit', to: p.id, zone: h.b.zone, side: G.cur === SIDEARM, near: h.near }); return p.id;
@@ -324,7 +327,7 @@ const hueCol = s => { if (!s) return 'transparent'; s = s.slice(0, 16); const i 
 Ping.watch(() => room); let lobKey = ''; const startScan = p => { scan = { id: p.id, name: p.name, n: 0 }; G = reset('scan'); show('hud'); msg(t('scanAim', p.name), '', 60000); };
 function lobby() {
   if (!st || !room) return; Voice.panel($('vox')); const key = JSON.stringify([S.lang, room.isHost, room.dated, st.mode, st.phase, st.canStart, st.mustScan, st.code, st.options, st.goal, st.players.map(p => [p.id, p.name, p.team, p.waiting, p.sig, p.medal, p.band, p.old, p.voice, Voice.state(p.id)])]); if (key === lobKey && screen === 'lobby') return; lobKey = key;   // redraw only on change, so taps and scrolling are not lost
-  const R = MODES[st.mode], many = !R.squad && st.players.length > 2, must = st.mustScan ?? many, unscanned = p => must && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
+  const R = MODES[st.mode], many = !R.squad && st.players.length > 1, must = st.mustScan ?? many, unscanned = p => must && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
   $('bigCode').textContent = st.code; $('lobMode').textContent = R.teams ? t(st.mode) : `${t('count', st.players.length)} · ${t(st.mode)} · ${t(st.mode + '_d')}`; $('lobMark').hidden = st.mode !== 'siege'; fill($('lobOpts'), Room.options(X)); $('plist').classList.toggle('teams', !!R.teams);
   fill($('plist'), ...(R.teams ? Room.sides(X) : st.players.map(p => {
     const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, Room.bandDot(Room.bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), Ping.tag(p.id)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }
@@ -463,7 +466,7 @@ async function checkAge() {
   if (await ask({ title: t('up_t'), body: [el('p', '', t(a === 'must' ? 'up_must' : 'up_b'))], yes: t('up_go'), no: t('later') })) { const u = Health.source(); u ? window.open(u, '_blank') : location.reload(); }
 }
 const people = { get G() { return G; }, get st() { return st; }, get stAt() { return stAt; }, get room() { return room; }, get now() { return now; }, S, save, mine: () => mine(), spec, target, msg, mark, points, txt, zoom: zoomOf, camOn: () => cam.on, busy: () => !!(G?.done || scan), released: () => { held = false; setZoom(false); },
-  teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
+  heading, teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
 snd.on = S.snd; if (holiday) { W.festive(); document.body.classList.add('xmas'); } music.boot(S.music, holiday); W.setGfx(S.gfx, S.q2); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
 /* An invitation: the code is filled in, the player still has to tap Join. In the app the link arrives as an event, or it started the app. */
 const invited = url => { let j; try { j = new URL(url).searchParams.get('join'); } catch { } if (!j || !/^[A-Za-z0-9]{4,6}$/.test(j) || preview || room || G) return; friends('joinroom'); $('code').value = j.toUpperCase(); };

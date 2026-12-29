@@ -56,6 +56,11 @@ test('siege: a lit fuse always burns down, even past the round clock', () => { c
 test('armbands: team colours, or six of their own, and who still has to be scanned', () => {
   const m = R.createMatch('dm'); for (let i = 0; i < 7; i++) R.addPlayer(m, 'p' + i, 'p' + i); const bands = () => S(m, 0).players.map(p => p.band); assert(bands().every(b => b === null)); assert.equal(R.setOptions(m, { bands: 'yes' }), false); assert.equal(R.setOptions(m, { bands: true }), false); assert(R.setOptions(m, { bands: 'on' })); assert.equal(new Set(bands().slice(0, 6)).size, 6); assert(S(m, 0).mustScan);
   const was = bands(); R.removePlayer(m, 'p2', 0); assert.equal(S(m, 0).players.find(p => p.id === 'p3').band, was[3]); R.addPlayer(m, 'new', 'new'); assert.equal(S(m, 0).players.find(p => p.id === 'new').band, was[2]);
-  R.setOptions(m, { mode: 'tdm' }); assert(S(m, 0).players.every(p => p.band === (p.team ? 'blue' : 'red'))); assert(S(m, 0).mustScan); for (const id of Object.keys(m.players).slice(2)) R.removePlayer(m, id, 0); assert(!S(m, 0).mustScan);
+  R.setOptions(m, { mode: 'tdm' }); assert(S(m, 0).players.every(p => p.band === (p.team ? 'blue' : 'red'))); assert(S(m, 0).mustScan); for (const id of Object.keys(m.players).slice(2)) R.removePlayer(m, id, 0); assert(!S(m, 0).mustScan); R.setOptions(m, { bands: 'off' }); assert(S(m, 0).mustScan); R.setOptions(m, { bands: 'on' });
   R.setOptions(m, { teamSize: 1 }); R.addPlayer(m, 'w', 'w'); assert(!S(m, 0).mustScan); assert(!R.setOptions(mk('tdm', 2), { bands: 'on' }));
+});
+
+test('where a phone points and whom it has in its sight: checked, rounded, told to all', () => {
+  const m = R.createMatch('dm'); for (const id of ['a', 'b']) R.addPlayer(m, id, id); assert(R.signs(m, 'a', 183.4, 'b')); assert(!R.signs(m, 'a', 181, 'b')); const p = R.snapshot(m, 0).players[0]; assert.deepEqual([p.to, p.eye], [180, 'b']);
+  assert(R.signs(m, 'a', 'x', '__proto__')); assert.deepEqual([m.players.a.to, m.players.a.eye], [null, null]); assert(R.signs(m, 'a', 359, '?')); assert.deepEqual([m.players.a.to, m.players.a.eye], [0, '?']); R.signs(m, 'a', NaN, 'a'); assert.deepEqual([m.players.a.to, m.players.a.eye], [null, null]); assert(!R.signs(m, 'zz', 1, null));
 });

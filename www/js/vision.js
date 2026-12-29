@@ -1,5 +1,5 @@
 // Finds a person under the crosshair, on the phone itself. No picture ever leaves the device.
-import { similarity, average, identify, createTracker } from './who.js';
+import { similarity, average, identify, createTracker, pose } from './who.js';
 export { similarity, average, identify };
 const SIZE = 192, SCALES = [1, 0.5, 0.25];
 let model = null, ready = null;
@@ -69,12 +69,16 @@ function segDist(p, a, b) {
 export const LIMBS = [[5, 7], [7, 9], [6, 8], [8, 10], [11, 13], [13, 15], [12, 14], [14, 16]];
 // Keypoints (0..1 inside the crop) -> where the crosshair is on this body.
 export function classify(k) {
+  const how = pose(k); if (how.peek) {                                  // behind a wall: the head, and the hands with the phone, are all there is to hit
+    const c = { x: .5, y: .5 }, len = Math.min(.9, how.size), hand = [9, 10].map(i => k[i]).filter(p => p.s > .3 && Math.abs(p.y - how.nose.y) < len * .55 && Math.abs(p.x - how.nose.x) < len * .6); if (len < .05) return null;
+    return { ...how, k: k.map((p, i) => i < 5 || hand.includes(p) || ((i === 5 || i === 6) && p.s > .45) ? p : { ...p, s: 0 }), len, zone: dist(c, how.nose) < len * .4 ? 'head' : hand.some(p => dist(c, p) < len * .22) ? 'limb' : null };
+  }
   const core = [5, 6, 11, 12].map(i => k[i]);
   if (core.filter(p => p.s > 0.3).length < 3 || core.reduce((s, p) => s + p.s, 0) / 4 < 0.35) return null;
   const sh = { x: (k[5].x + k[6].x) / 2, y: (k[5].y + k[6].y) / 2 }, hp = { x: (k[11].x + k[12].x) / 2, y: (k[11].y + k[12].y) / 2 };
   const len = dist(sh, hp), wid = Math.max(dist(k[5], k[6]), len * 0.45);
   if (len < 0.05 || len > 0.9 || wid > len * 2.2) return null;
-  const c = { x: .5, y: .5 }, body = { k, len, zone: null };
+  const c = { x: .5, y: .5 }, body = { ...how, k, len, zone: null };
   const face = [0, 1, 2, 3, 4].map(i => k[i]).filter(p => p.s > 0.3);
   const head = face.length ? { x: face.reduce((s, p) => s + p.x, 0) / face.length, y: face.reduce((s, p) => s + p.y, 0) / face.length } : { x: sh.x + (sh.x - hp.x) * .4, y: sh.y + (sh.y - hp.y) * .4 };
   if (dist(c, head) < len * 0.3) body.zone = 'head';
@@ -122,7 +126,9 @@ function armband(k, c, W, H) {
   } return seen.length === 1 || seen[0] === seen[1] ? seen[0] ?? null : null;
 }
 
-let si = 0, busy = false, readAt = 0;
+let si = 0, busy = false, readAt = 0, closer = 0;
+// Somebody was found, but beside the crosshair: a passer-by must not keep a head behind a wall from being seen. So the next looks go closer to the crosshair, and back again if nobody is there.
+const beside = b => { if (b.zone) return false; const n = b.peek ? pose(b.k).nose : { x: (b.k[5].x + b.k[6].x + b.k[11].x + b.k[12].x) / 4, y: (b.k[5].y + b.k[6].y + b.k[11].y + b.k[12].y) / 4 }; return Math.abs(n.x - .5) > b.len * .8 || Math.abs(n.y - .5) > b.len * 1.6; };
 export const vision = { last: null, at: 0, ms: 0, by: null, get weak() { return !!worker || vision.ms > 140 && saved() !== 'chip'; }, crowd: 'off', people: [] };       // crowd: how well everyone() keeps up on this phone: 'on' | 'slow' | 'off'
 export async function look(src, zoom = 1) {
   if (!(model || worker) || busy) return vision.last;                             // one look at a time; everyone() may still be finishing, then this waits its turn
@@ -130,19 +136,20 @@ export async function look(src, zoom = 1) {
   if (!W) return null;
   busy = true;
   try { return await alone(async () => {
-    const t0 = performance.now(), scale = SCALES[si], side = Math.min(W, H) * scale / zoom;
+    const t0 = performance.now(), scale = SCALES[Math.min(SCALES.length - 1, si + closer)], side = Math.min(W, H) * scale / zoom;
     const x = (W - side) / 2, y = (H - side) / 2; cx.drawImage(src, x, y, side, side, 0, 0, SIZE, SIZE); const q = stamp();
     const body = classify(await infer()), t = performance.now();
     vision.ms = t - t0;
     if (body) {
-      body.side = side; body.t = t; body.at = t0; body.q = q; const old = vision.last, m = b => { const a = b.k[5], c = b.k[12]; return [(a.x + c.x) / 2 * b.side, (a.y + c.y) / 2 * b.side]; }, near = () => { const [ax, ay] = m(old), [bx, by] = m(body), L = body.len * side; return old.side === side && Math.hypot(ax - bx, ay - by) < L * .3 && Math.abs(old.len * old.side - L) < L * .25; };
-      if (old?.sig && t - readAt < 320 && near()) { body.sig = old.sig; body.band = old.band; body.again = true; } else { copyOf(cv, rc, rx); body.sig = signature(body.k); body.band = armband(body.k, rx, SIZE, SIZE); readAt = t; }          // clothes do not change between two looks at the same person
+      body.side = side; body.t = t; body.at = t0; body.q = q; const old = vision.last, m = b => { const a = b.k[b.peek ? 1 : 5], c = b.k[b.peek ? 2 : 12]; return [(a.x + c.x) / 2 * b.side, (a.y + c.y) / 2 * b.side]; }, near = () => { if (old.peek !== body.peek) return false; const [ax, ay] = m(old), [bx, by] = m(body), L = body.len * side; return old.side === side && Math.hypot(ax - bx, ay - by) < L * .3 && Math.abs(old.len * old.side - L) < L * .25; };
+      if (old?.sig && t - readAt < 320 && near()) { body.sig = old.sig; body.band = old.band; body.again = true; } else { copyOf(cv, rc, rx); body.sig = body.peek ? null : signature(body.k); body.band = armband(body.k, rx, SIZE, SIZE); readAt = t; }          // clothes do not change between two looks at the same person
       // Where the crop was, in 0..1 of the video: keypoint k is at box.x + k.x * box.w, box.y + k.y * box.h. side is box.w; box.h differs because videos are not square.
       body.box = { x: x / W, y: y / H, side: side / W, w: side / W, h: side / H };
-      vision.last = body; vision.at = t;
+      const off = beside(body), further = si + closer < SCALES.length - 1; if (off) { closer = further ? closer + 1 : 0; if (old && !beside(old) && t - vision.at < Math.max(450, vision.ms * 2.4)) return old; } else if (closer) { si = Math.min(SCALES.length - 1, si + closer); closer = 0; }          // the one in the sight stays for a moment
+      vision.last = body; vision.at = t; if (off) return body;
       if (body.len < .14 && si < SCALES.length - 1) si++;            // small in frame: look closer next time
       else if (body.len > .55 && si > 0) si--;
-    } else {
+    } else if (closer) { closer = si + closer < SCALES.length - 1 ? closer + 1 : 0; if (t - vision.at > Math.max(450, vision.ms * 5)) vision.last = null; } else {
       si = (si + 1) % SCALES.length;                                 // nobody: try the next distance
       if (t - vision.at > Math.max(450, vision.ms * 2.4)) vision.last = null;
     }
@@ -162,11 +169,11 @@ export function loadCrowd(src) { return multiReady ||= (async () => { await load
 /** Gives the memory back, for example when leaving a room. */
 export function unloadCrowd() { const m = multi; multi = multiReady = null; vision.people = []; vision.crowd = 'off'; tracker.reset(); if (m) return alone(() => m.dispose()); }
 async function find() { const out = tf.tidy(() => multi.execute(tf.browser.fromPixels(small).expandDims(0).toInt())); try { return await out.data(); } finally { out.dispose(); } }
-function decode(d) {
+let RATIO = 1.78; function decode(d) {
   const r = []; for (let p = 0; p < 6; p++) {
-    const o = p * 56, k = Array.from({ length: 17 }, (_, i) => ({ y: d[o + i * 3], x: d[o + i * 3 + 1], s: d[o + i * 3 + 2] })); if (d[o + 55] < .15 || [5, 6, 11, 12].filter(i => k[i].s > .25).length < 3) continue;
+    const o = p * 56, k = Array.from({ length: 17 }, (_, i) => ({ y: d[o + i * 3], x: d[o + i * 3 + 1], s: d[o + i * 3 + 2] })); if (d[o + 55] < .15) continue; const how = pose(k, RATIO); if (!how.peek && [5, 6, 11, 12].filter(i => k[i].s > .25).length < 3) continue; if (how.peek) k.forEach((p, i) => { if (i > 4 && !((i === 9 || i === 10) && how.phone && p.s > .3) && !((i === 5 || i === 6) && p.s > .45)) p.s = 0; });
     const l = k.filter(q => q.s > .2), x0 = Math.min(...l.map(q => q.x)), x1 = Math.max(...l.map(q => q.x)), y0 = Math.min(...l.map(q => q.y)), y1 = Math.max(...l.map(q => q.y)); if (y1 - y0 < .04) continue; const b = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-    if (r.some(q => { const w = Math.min(q.b.x + q.b.w, x1) - Math.max(q.b.x, x0), h = Math.min(q.b.y + q.b.h, y1) - Math.max(q.b.y, y0); return w > 0 && h > 0 && w * h > .6 * Math.min(q.b.w * q.b.h, b.w * b.h); })) continue; r.push({ k, b });
+    if (r.some(q => { const w = Math.min(q.b.x + q.b.w, x1) - Math.max(q.b.x, x0), h = Math.min(q.b.y + q.b.h, y1) - Math.max(q.b.y, y0); return w > 0 && h > 0 && w * h > .6 * Math.min(q.b.w * q.b.h, b.w * b.h); })) continue; r.push({ k, b, how });
   } return r;
 }
 /** Everyone in view: [{ id, k: 17 points in 0..1 of the whole video picture, box: { x, y, w, h }, sig, band, t }]. Call it as often as you like; it decides itself when to look again and otherwise answers with what it saw last. */
@@ -176,8 +183,8 @@ export function everyone(src, zoom = 1) {
   return alone(async () => {
     const t0 = performance.now(); if (!multi) return []; const vw = W / zoom, vh = H / zoom, ox = (W - vw) / 2, oy = (H - vh) / 2, f = Math.min(1, SHEET / Math.max(vw, vh)), sw = Math.round(vw * f), sh = Math.round(vh * f), [iw, ih] = fit(vw, vh, level);
     if (sheet.width !== sw || sheet.height !== sh) { sheet.width = sw; sheet.height = sh; } if (small.width !== iw || small.height !== ih) { small.width = iw; small.height = ih; } gx.drawImage(src, ox, oy, vw, vh, 0, 0, sw, sh); mx.drawImage(sheet, 0, 0, iw, ih); const q = stamp();       // the video is read once, everything else comes from that copy
-    const raw = decode(await find()), close = raw.some((a, i) => raw.some((b, j) => j > i && Math.abs(a.b.x + a.b.w / 2 - b.b.x - b.b.w / 2) * sw < Math.max(a.b.h, b.b.h) * sh * .6)), eyes = raw.length && (looks++ % 3 === 0 || close || raw.length !== vision.people.length || vision.people.some(p => p.young || !p.sig)); if (eyes) copyOf(sheet, read, sx);       // clothes: every look at someone new or when people could be mixed up, otherwise every third
-    const found = raw.map(({ k, b }) => ({ sig: eyes ? signature(k, sx, sw, sh) : null, band: eyes ? armband(k, sx, sw, sh) : undefined, k: k.map(p => ({ x: (ox + p.x * vw) / W, y: (oy + p.y * vh) / H, s: p.s })), box: { x: (ox + b.x * vw) / W, y: (oy + b.y * vh) / H, w: b.w * vw / W, h: b.h * vh / H } }));
+    RATIO = vw / vh; const raw = decode(await find()), close = raw.some((a, i) => raw.some((b, j) => j > i && Math.abs(a.b.x + a.b.w / 2 - b.b.x - b.b.w / 2) * sw < Math.max(a.b.h, b.b.h) * sh * .6)), eyes = raw.length && (looks++ % 3 === 0 || close || raw.length !== vision.people.length || vision.people.some(p => p.young || !p.sig)); if (eyes) copyOf(sheet, read, sx);       // clothes: every look at someone new or when people could be mixed up, otherwise every third
+    const found = raw.map(({ k, b, how }) => ({ peek: how.peek, face: how.face, phone: how.phone, sig: eyes && !how.peek ? signature(k, sx, sw, sh) : null, band: eyes && !how.peek ? armband(k, sx, sw, sh) : undefined, k: k.map(p => ({ x: (ox + p.x * vw) / W, y: (oy + p.y * vh) / H, s: p.s })), box: { x: (ox + b.x * vw) / W, y: (oy + b.y * vh) / H, w: b.w * vw / W, h: b.h * vh / H } }));
     if (!multi) return []; vision.people = tracker.step(found, t0, W / H).map(p => ({ ...p, q })); pace(performance.now() - t0); return vision.people;
   }).catch(e => { console.warn('everyone', e); due = performance.now() + 3000; return []; }).finally(() => { running = false; });
 }
@@ -186,4 +193,6 @@ function pace(ms) {
   vision.crowdMs = ms; due = performance.now() + Math.max(180 - ms, ms * 3.5); costs.push(ms); if (costs.length < 6) return; const c = costs.sort((a, b) => a - b)[3]; costs = [];
   if (c > 60 && level > 0) level--; else if (c < 22 && warm.has(level + 1)) level++; const gap = Math.max(200, c * 5); vision.crowd = gap <= 450 ? 'on' : gap <= 2500 ? 'slow' : 'off'; if (vision.crowd === 'off') { given = true; vision.people = []; const m = multi; multi = null; alone(() => m?.dispose()); }
 }
-export const _test = { rescue, probe, get by() { return vision.by; }, reset() { si = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };
+export const _test = {
+  /** For measuring: the bare answers of both detectors for a picture. x, y, side: the square for the first one, in pixels */
+  async raw(src, x, y, side) { cx.drawImage(src, x, y, side, side, 0, 0, SIZE, SIZE); return infer(); }, manyOf(d, r) { RATIO = r; return decode(d); }, async rawMany(src, l = 1) { const W = src.width, H = src.height; [small.width, small.height] = fit(W, H, l); mx.drawImage(src, 0, 0, small.width, small.height); return [...await find()]; }, rescue, probe, get by() { return vision.by; }, reset() { si = closer = 0; vision.last = null; }, scale: () => SCALES[si], hurry(l) { due = 0; costs = []; level = l; }, armband, tensors: () => tf.memory().numTensors };
