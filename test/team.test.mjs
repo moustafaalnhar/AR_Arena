@@ -59,3 +59,8 @@ test('armbands: team colours, or six of their own, and who still has to be scann
   R.setOptions(m, { mode: 'tdm' }); assert(S(m, 0).players.every(p => p.band === (p.team ? 'blue' : 'red'))); assert(S(m, 0).mustScan); for (const id of Object.keys(m.players).slice(2)) R.removePlayer(m, id, 0); assert(!S(m, 0).mustScan); R.setOptions(m, { bands: 'off' }); assert(S(m, 0).mustScan); R.setOptions(m, { bands: 'on' });
   R.setOptions(m, { teamSize: 1 }); R.addPlayer(m, 'w', 'w'); assert(!S(m, 0).mustScan); assert(!R.setOptions(mk('tdm', 2), { bands: 'on' }));
 });
+
+test('where a phone points and whom it has in its sight: checked, rounded, told to all', () => {
+  const m = R.createMatch('dm'); for (const id of ['a', 'b']) R.addPlayer(m, id, id); assert(R.signs(m, 'a', 183.4, 'b')); assert(!R.signs(m, 'a', 181, 'b')); const p = R.snapshot(m, 0).players[0]; assert.deepEqual([p.to, p.eye], [180, 'b']);
+  assert(R.signs(m, 'a', 'x', '__proto__')); assert.deepEqual([m.players.a.to, m.players.a.eye], [null, null]); assert(R.signs(m, 'a', 359, '?')); assert.deepEqual([m.players.a.to, m.players.a.eye], [0, '?']); R.signs(m, 'a', NaN, 'a'); assert.deepEqual([m.players.a.to, m.players.a.eye], [null, null]); assert(!R.signs(m, 'zz', 1, null));
+});

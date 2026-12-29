@@ -466,7 +466,7 @@ async function checkAge() {
   if (await ask({ title: t('up_t'), body: [el('p', '', t(a === 'must' ? 'up_must' : 'up_b'))], yes: t('up_go'), no: t('later') })) { const u = Health.source(); u ? window.open(u, '_blank') : location.reload(); }
 }
 const people = { get G() { return G; }, get st() { return st; }, get stAt() { return stAt; }, get room() { return room; }, get now() { return now; }, S, save, mine: () => mine(), spec, target, msg, mark, points, txt, zoom: zoomOf, camOn: () => cam.on, busy: () => !!(G?.done || scan), released: () => { held = false; setZoom(false); },
-  teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
+  heading, teams: () => !!MODES[st?.mode]?.teams, name: id => st?.players.find(p => p.id === id)?.name || '', redraw: () => { if (screen === 'lobby') lobby(); } }; Battle.setup(people); Voice.setup(people);
 snd.on = S.snd; if (holiday) { W.festive(); document.body.classList.add('xmas'); } music.boot(S.music, holiday); W.setGfx(S.gfx, S.q2); W.initRenderer($('gl')); booted = true; arm(primary(), true); W.applyDrag(); texts(); show('home'); if (S.lang !== 'en') setLang(S.lang).then(ok => ok && texts());
 /* An invitation: the code is filled in, the player still has to tap Join. In the app the link arrives as an event, or it started the app. */
 const invited = url => { let j; try { j = new URL(url).searchParams.get('join'); } catch { } if (!j || !/^[A-Za-z0-9]{4,6}$/.test(j) || preview || room || G) return; friends('joinroom'); $('code').value = j.toUpperCase(); };

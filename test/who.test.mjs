@@ -1,5 +1,5 @@
 // Following people from look to look, and giving them names only when it is clear.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { createTracker, assign, sides, forget, similarity, identify, ignore, unignore, newcomers, passer, BANDS } from '../www/js/who.js'; import * as R from '../www/js/rules.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createTracker, assign, sides, forget, similarity, identify, ignore, unignore, newcomers, passer, pose, behind, faces, stand, BANDS } from '../www/js/who.js'; import * as R from '../www/js/rules.js';
 const wear = (top, legs) => { const s = Array(32).fill(0); s[top] = 1; if (legs !== undefined) s[16 + legs] = 1; return s; }, mix = (a, b, w) => a.map((v, i) => v * (1 - w) + b[i] * w), RED = wear(0, 8), BLUE = wear(8, 13), GREEN = wear(4, 13), YELL = wear(2, 14);
 const at = (x, y, sig, band = null, h = .4) => ({ k: [], box: { x: x - .05, y: y - h / 2, w: .1, h }, sig, band }), person = (id, sig, band = null) => ({ id, sig, band }), player = (id, sig, o = {}) => ({ id, sig, team: 0, band: null, waiting: false, alive: true, ...o });
 const looks = (people, players, n = 3) => { let m; for (let i = 0; i < n; i++) m = assign(people, players, 'me'); return m; };
@@ -35,4 +35,21 @@ test('someone marked as not playing stays out, the real player does not, and it 
   const me = [player('a', RED)], like = mix(RED, BLUE, .2), real = mix(RED, GREEN, .05); newcomers(); forget(); assert.equal(identify(like, me).id, 'a'); assert.equal(looks([person(1, like)], me).get(1), 'a');
   ignore(like); assert(passer(like)); forget(); assert.equal(identify(like, me), null); assert.equal(looks([person(1, like), person(2, real)], me).get(1), undefined); assert.equal(sides([person(1, like)], me, 'me').size, 0); assert.equal(identify(real, me).id, 'a'); assert.equal(looks([person(1, like), person(2, real)], me).get(2), 'a');
   unignore(like); forget(); assert.equal(identify(like, me).id, 'a'); ignore(like); newcomers(); assert.equal(identify(like, me).id, 'a');
+});
+// Points as the detector gave them for the same man, in the open and behind a wall that hides all below the chin (scores as measured).
+const man = (scores, torso, o = {}) => { const P = [[.5, .3], [.52, .28], [.48, .28], [.54, .29], [.46, .29], [.57, .4], [.43, .4], [.6, .42], [.4, .42], [.53, .33], [.47, .33], [.55, .4 + torso], [.45, .4 + torso], [.55, .8], [.45, .8], [.55, .95], [.45, .95]]; return P.map(([x, y], i) => ({ x: o.back ? 1 - x : x, y: o.hang && (i === 9 || i === 10) ? .4 + torso + .02 : y, s: scores[i] / 100 })); };
+const OPEN = [48, 58, 56, 50, 46, 60, 51, 73, 56, 64, 49, 84, 76, 65, 39, 83, 42], WALL = [55, 47, 58, 51, 45, 34, 28, 35, 20, 39, 30, 43, 33, 25, 30, 22, 22], NONE = [22, 23, 23, 21, 23, 30, 33, 23, 20, 23, 26, 24, 23, 15, 14, 5, 5];
+test('how someone stands: in the open, only a head behind a wall, from behind, hands down', () => {
+  const a = pose(man(OPEN, .26)); assert.deepEqual([a.peek, a.face, a.phone], [false, 1, true]); const b = pose(man(WALL, .08)); assert.deepEqual([b.peek, b.face, b.phone], [true, 1, true]); assert(b.size > .15 && b.size < .35); assert.equal(pose(man(NONE, .08)).peek, false);
+  const c = pose(man([5, 6, 4, 20, 22, 60, 62, 50, 50, 20, 20, 70, 70, 60, 60, 50, 50], .26, { back: true })); assert.deepEqual([c.peek, c.face, c.phone], [false, -1, null]); assert.equal(pose(man(OPEN, .26, { hang: true })).phone, false);
+});
+test('a head behind a wall gets the name of the one whose phone has us in its sight', () => {
+  const q = { peek: true, face: 1, phone: true, sig: null }, P = o => [player('a', RED, { eye: null, to: null, ...o.a }), player('b', BLUE, { eye: null, to: null, ...o.b }), player('d', GREEN, { alive: false, eye: 'me', to: null })]; stand({ id: 'me', to: 0 }); const n = o => behind(q, P(o), 'me')?.id ?? null;
+  assert.equal(n({}), null); assert.equal(n({ a: { eye: 'me' } }), 'a'); assert.equal(n({ a: { eye: 'me' }, b: { eye: 'me' } }), null); assert.equal(n({ a: { eye: 'me', to: 10 }, b: { eye: 'me', to: 170 } }), 'b'); assert.equal(n({ a: { eye: 'me', to: 0 } }), null);           // it points away from us: that head is somebody else
+  assert.equal(n({ a: { eye: '?' } }), null); assert.equal(n({ a: { eye: '?', to: 180 } }), 'a'); assert.equal(n({ a: { eye: '?', to: 180 }, b: { eye: '?', to: 200 } }), null); assert.equal(n({ a: { eye: 'b', to: 180 } }), null);
+  assert.equal(behind(q, [player('a', RED, { eye: '?' })], 'me').id, 'a'); assert.equal(behind(q, [player('a', RED)], 'me'), null); assert.equal(identify(null, P({ b: { eye: 'me' } }), null, q).id, 'b'); forget(); assert.equal(assign([{ id: 7, ...q }], P({ b: { eye: 'me' } }), 'me').get(7), 'b');
+  assert.equal(faces({ face: 1 }, { to: 180 }), true); assert.equal(faces({ face: -1 }, { to: 180 }), false); assert.equal(faces({ face: 1 }, { to: 90 }), null); assert.equal(faces({ face: 0 }, { to: 90 }), null);
+});
+test('hands hanging down or a phone that points elsewhere: only really alike clothes count then', () => {
+  const p = player('a', RED, { to: 0 }), near = mix(RED, BLUE, .3), good = mix(RED, BLUE, .1); stand({ id: 'me', to: 0 }); assert.equal(identify(near, [p], null, { phone: true, face: 0 }).id, 'a'); assert.equal(identify(near, [p], null, { phone: false, face: 0 }), null); assert.equal(identify(near, [p], null, { phone: true, face: 1 }), null); assert.equal(identify(good, [p], null, { phone: false, face: 1 }).id, 'a'); stand({ to: null }); assert.equal(identify(near, [p], null, { phone: true, face: 1 }).id, 'a');
 });
