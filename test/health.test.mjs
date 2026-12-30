@@ -6,3 +6,5 @@ test('errors are counted once per kind, without account, address or web address'
   for (let i = 0; i < 3; i++) assert((await s.call('/v1/oops', b)).ok); const rows = s.db.all('SELECT * FROM oops'); assert.equal(rows.length, 1); assert.equal(rows[0].n, 3); assert.deepEqual(Object.keys(rows[0]).sort(), ['app', 'first', 'key', 'last', 'n', 'phone', 'place', 'stack', 'text']);
   assert.equal((await s.call('/v1/oops', { ...b, text: 'a'.repeat(400) })).code, 'bad_request'); assert.equal((await s.call('/v1/oops', { ...b, name: 'Ali' })).code, 'bad_request'); let last; for (let i = 0; i < 40; i++) last = await s.call('/v1/oops', b); assert.equal(last.status, 429);
 }));
+
+test('a copy from Google Play does not send people to a version that Google has not let through yet', async () => { const old = async () => ({ json: async () => ({ ok: true, latest: APP + 5, oldest: APP + 5 }) }); assert.equal(await age(old, 'play'), null); assert.equal(await age(old, 'apk'), 'must'); });
