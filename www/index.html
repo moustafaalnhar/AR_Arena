@@ -53,6 +53,7 @@ h1,h2,h3{text-wrap:balance}h3{font-size:19px;line-height:1.15;font-weight:700;ma
 .quiet button{padding:3px 8px;line-height:1.15;min-height:44px;font-weight:600;font-size:15px;color:#e2dfd5;background:#ffffff0f}#home{gap:9px}#home .note{font-size:13.5px;line-height:1.3}
 
 /* Lobby: a hologram in the real place. The camera is the background once it has been allowed; until then a dark skyline stands in. */
+#tour{position:fixed;inset:0;z-index:18;overflow:hidden}#tourL{position:absolute;border:2px solid #4df3ff;border-radius:10px;box-shadow:0 0 0 200vmax #02090dc4,0 0 26px #2ad8ff;transition:left .22s,top .22s,width .22s,height .22s}#tourC{position:absolute;width:min(360px,calc(100vw - 24px));background:linear-gradient(#0a2530,#061319);border:1.5px solid #4df3ff;border-top:3px solid var(--hot);padding:14px 16px;display:grid;gap:12px}#tourC p{font-size:18px;line-height:1.35;margin:0;color:var(--ink)}#tourC small{font-size:14px;color:#c4d6da;font-variant-numeric:tabular-nums}#tourC .btn{padding-inline:10px;min-height:46px}#tourC .btn.go{flex:1.6;font-size:18px}.miss{font-size:14px;font-weight:600;color:#ffd23f;white-space:nowrap;align-self:center}@media (orientation:portrait){.camp .png span{display:none}}#bStart[data-wait]{filter:saturate(.45) brightness(.8)}@media (prefers-reduced-motion:reduce){#tourL{transition:none}}
 :root{--cy:#4df3ff;--glass:linear-gradient(#0b2c3ad9,#051820d9)}
 #sky{position:fixed;inset:0;overflow:hidden;display:none;background:radial-gradient(ellipse 80% 46% at 50% 58%,#1d6a80,#0d3545 46%,#0000 84%),linear-gradient(#050d13,#0b2029 55%,#04090d)}body.lobby #sky{display:block}body.lobby.seen #sky :is(i,b){display:none}body.lobby.seen #sky{background:none}
 #sky i{position:absolute;inset:-20%;background:linear-gradient(72deg,#0000 44%,#bff7ff1c 48%,#bff7ff30 50%,#bff7ff1c 52%,#0000 56%),linear-gradient(112deg,#0000 45%,#4df3ff14 49%,#4df3ff26 50%,#4df3ff14 51%,#0000 55%);animation:beams 13s ease-in-out infinite alternate}@keyframes beams{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
@@ -251,6 +252,7 @@ body.downed #cam{filter:grayscale(1) brightness(.62) contrast(1.05)}#hud{--own:v
 <div id="lvUp" hidden><span id="lvN"></span><b id="lvT"></b></div>
 <section class="sheet stack" id="over" hidden><h2 id="ovT"></h2><div class="res" id="ovR"></div><div id="ovW"></div><div id="ovK"></div><div id="ovL"></div><div id="ovBtns"><button class="btn go" id="ovA"></button><button class="btn" id="ovC" data-t="armory"></button><button class="btn alt" id="ovB"></button></div></section>
 <div id="bigMark" hidden></div>
+<div id="tour" role="dialog" aria-modal="true" aria-describedby="tourC" hidden><i id="tourL"></i><div id="tourC" aria-live="polite"></div></div>
 <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" hidden></div><div id="toast" role="status"></div>
 <script type="module" src="js/main.js"></script>
 <style>

@@ -17,7 +17,7 @@ async def main():
     async def live(g): await g.wait_for_function("()=>__shuaa.st?.phase=='play'&&__shuaa.Vis.vision.last?.zone",timeout=120000)
     A=await phone('/tmp/camA.mjpeg','sniper'); B=await phone('/tmp/camB.mjpeg','rifle')
     code=await host(A,'Ali',1); await join(B,'Omar',code); await A.wait_for_function("()=>__shuaa.st.players.length==2"); print('duel lobby',code,await st(B)); await A.screenshot(path='/tmp/m1.png')
-    print('a duel is blocked until scanned:',await A.is_disabled('#bStart'))
+    print('a duel is blocked until scanned:',await A.evaluate("()=>document.getElementById('bStart').hasAttribute('data-wait')"))
     async def scan(g,who): await g.click(f'.pl:has-text("{who}") .chip'); await g.wait_for_selector('#lobby:not([hidden])',timeout=60000)
     await scan(A,'Omar'); await scan(B,'Ali')
     await A.click('#bStart'); await live(A); await live(B)
@@ -29,7 +29,7 @@ async def main():
     # three players: identity by clothes
     for b in bs: await b.close()
     bs.clear(); ps.clear(); A=await phone('/tmp/camA.mjpeg','sniper'); B=await phone('/tmp/camB.mjpeg','rifle'); C=await phone('/tmp/camC.mjpeg','rifle'); 
-    code=await host(A,'Ali',1); await join(B,'Omar',code); await join(C,'Sara',code); await A.wait_for_function("()=>__shuaa.st.players.length==3"); print('start blocked until scanned:',await A.is_disabled('#bStart'))
+    code=await host(A,'Ali',1); await join(B,'Omar',code); await join(C,'Sara',code); await A.wait_for_function("()=>__shuaa.st.players.length==3"); print('start blocked until scanned:',await A.evaluate("()=>document.getElementById('bStart').hasAttribute('data-wait')"))
     await scan(A,'Sara'); await scan(B,'Omar') if False else None
     # B's camera sees the dark-jacket person -> that is Ali; A's camera sees the football shirt -> that is Sara; C's camera also sees the shirt, reused for a dummy Omar in green
     await scan(B,'Ali'); await A.evaluate("()=>{const g=Array(32).fill(0);g[4]=1;__shuaa.room.send({t:'sig',of:__shuaa.st.players.find(p=>p.name=='Omar').id,sig:g})}"); await A.wait_for_timeout(500); await A.screenshot(path='/tmp/m5.png')

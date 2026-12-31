@@ -26,3 +26,8 @@ test('every weapon has its own name, shape, sound and place in the hand', async 
   const [guns, audio, world] = await Promise.all(['../www/js/guns.js', '../www/js/audio.js', '../www/js/world.js'].map(f => import('node:fs').then(x => x.readFileSync(new URL(f, import.meta.url), 'utf8'))));
   for (const w of R.MAINS) { assert.match(guns, new RegExp(`\\b${w}\\(\\)`), w); assert.match(audio, new RegExp(`\\b${w}\\(\\) \\{`), w); assert.match(world, new RegExp(`${R.like(w)}: \\[`), w); }
 });
+
+test('the host is told who is still to be scanned: himself too, but nobody who only watches', () => {
+  const m = R.createMatch('tdm'); for (const id of ['a', 'b', 'c']) R.addPlayer(m, id, id); const S = () => R.unscanned(R.snapshot(m, 0)).map(p => p.id).join(); assert.equal(S(), 'a,b,c'); m.players.b.sig = m.players.c.sig = Array(32).fill(0); assert.equal(S(), 'a'); m.players.a.sig = m.players.b.sig; assert.equal(S(), ''); assert(R.start(m, 0));
+  const n = R.createMatch('tdm'); for (const id of ['a', 'b', 'c']) R.addPlayer(n, id, id); assert(R.setOptions(n, { teamSize: 1 })); assert.equal(n.players.c.waiting, true); n.players.a.sig = n.players.b.sig = Array(32).fill(0); assert.equal(R.unscanned(R.snapshot(n, 0)).length, 0); assert(R.start(n, 0));
+});

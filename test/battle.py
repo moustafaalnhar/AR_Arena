@@ -11,7 +11,7 @@ TIPS=['colors_ffa','ammo','empty','loot','loot_aim','down','colors','marker','pl
 CROWD="""async()=>{const a=__shuaa,v=a.Vis;await v.loadCrowd();v._test.hurry(1);let l=[];for(let i=0;i<200&&l.length<3;i++){l=await v.everyone(document.getElementById('cam'));await new Promise(r=>setTimeout(r,150))}l=[...l].sort((x,y)=>x.box.x-y.box.x);
   const mate=a.st.players.find(p=>p.id!=a.st.me&&p.team==me().team),foes=a.st.players.filter(p=>p.team!=me().team);window.cast=[mate.id,foes[0].id,foes[1].id];cast.forEach((id,i)=>a.room.send({t:'sig',of:id,sig:l[i].sig}));return l.length}"""
 async def crowd(g,ev,wait,shot,lang):
-  n=await ev(CROWD); check(n==3,f'{n} people found at once'); await wait("()=>!document.getElementById('bStart').disabled"); await g.click('#bStart'); await wait("()=>__shuaa.st.phase=='play'")
+  n=await ev(CROWD); check(n==3,f'{n} people found at once'); await wait("()=>!document.getElementById('bStart').disabled&&!document.getElementById('bStart').hasAttribute('data-wait')"); await g.click('#bStart'); await wait("()=>__shuaa.st.phase=='play'")
   # This machine has no graphics chip and needs seconds per look. The film stands still, so its people are kept as fresh as a phone would have them.
   await ev("()=>{__shuaa.S.tips=[];setInterval(()=>__shuaa.Vis.vision.people.forEach(p=>p.t=performance.now()),100);window.rush=setInterval(()=>__shuaa.Vis._test.hurry(1),250)}"); await wait("()=>__shuaa.Battle.known().length==3",90000)
   got=await ev("()=>{const l=[...__shuaa.Vis.vision.people].sort((x,y)=>x.box.x-y.box.x),k=new Map(__shuaa.Battle.known());return l.map(p=>cast.indexOf(k.get(p.id)))}"); check(got==[0,1,2],f'everyone in view has the right name {got}')
@@ -42,11 +42,11 @@ async def run(p,mode,o,lang):
   for _ in range(2): await g.click('[data-k=team_size1]'); await g.wait_for_timeout(200)
   await wait('()=>__shuaa.st.options.teamSize==2'); await wait('()=>__shuaa.st.players.filter(p=>p.waiting).length==1'); check(True,'team size 2: the fifth player watches')
   await g.click('#vox [data-k=vptt]'); await wait("()=>__shuaa.Voice.on()"); await shot('lobby_full'); await g.click('[data-k=team_size1]'); await wait('()=>__shuaa.st.options.teamSize==3&&!__shuaa.st.players.some(p=>p.waiting)')
-  was=await ev("()=>__shuaa.st.players.find(p=>p.name=='Omar').team"); await g.click('.camp.t1 .pp:has-text("Omar")'); await shot('player',300); await g.click('#dlg [data-k=no]'); check(await g.is_hidden('#dlg'),'player card closes'); check(await ev("()=>document.getElementById('bStart').disabled"),'clothes must be scanned first')
+  was=await ev("()=>__shuaa.st.players.find(p=>p.name=='Omar').team"); await g.click('.camp.t1 .pp:has-text("Omar")'); await shot('player',300); await g.click('#dlg [data-k=no]'); check(await g.is_hidden('#dlg'),'player card closes'); check(await ev("()=>document.getElementById('bStart').hasAttribute('data-wait')"),'clothes must be scanned first')
   await ev("()=>{let i=0;for(const p of __shuaa.st.players){const s=Array(32).fill(0);s[i++*2]=1;__shuaa.room.send({t:'sig',of:p.id,sig:s})}}")
   if many: await crowd(g,ev,wait,shot,lang); check(not errs,f'no page errors {errs}'); await b.close(); return
   if mode=='tdm': await ev("async()=>{const a=__shuaa;await a.Vis.load();for(let i=0;i<80&&!a.Vis.vision.last?.sig;i++)await new Promise(r=>setTimeout(r,250));window.foe=a.st.players.find(p=>p.name=='Omar').id;a.room.send({t:'sig',of:foe,sig:a.Vis.vision.last.sig})}")
-  await wait("()=>!document.getElementById('bStart').disabled"); await g.click('#bStart'); await wait("()=>__shuaa.G?.kind=='tag'"); await quiet(); await wait("()=>__shuaa.st.phase=='play'"); await g.wait_for_timeout(1300)
+  await wait("()=>!document.getElementById('bStart').disabled&&!document.getElementById('bStart').hasAttribute('data-wait')"); await g.click('#bStart'); await wait("()=>__shuaa.G?.kind=='tag'"); await quiet(); await wait("()=>__shuaa.st.phase=='play'"); await g.wait_for_timeout(1300)
   res=lambda:ev("()=>[__shuaa.G.mag.rifle,__shuaa.G.res.rifle,__shuaa.G.res.pistol]")
   if mode=='tdm':
     check(await res()==[30,60,24],'a full magazine and two spare ones'); await wait('()=>__shuaa.Vis.vision.last?.zone'); await tip('colors'); await wait("()=>!document.getElementById('msg').textContent"); await shot('hud',300); await quiet()

@@ -74,4 +74,6 @@ export default {
   sandstorm: '沙暴', cobra: '眼镜蛇', viper: '蝰蛇', avalanche: '雪崩', ghost: '幽灵', eclipse: '日蚀', owl: '猫头鹰', sword: '大马士革剑', sandstorm_d: '重型突击步枪', cobra_d: '卡宾枪', viper_d: '三连发步枪', avalanche_d: '弹链机枪', ghost_d: '消音狙击枪', eclipse_d: '重型狙击枪', owl_d: '速射狙击枪', sword_d: '远处斩击，近身一击必杀', s_snake: '蛇鳞', s_venom: '剧毒', s_oasis: '绿洲', s_crystal: '紫水晶', s_lantern: '灯笼', s_solar: '日食光环', s_butterfly: '蝴蝶', s_sultan: '苏丹',
   katana: '武士刀', katana_d: '快速斩击，近身一击必杀', s_sakura: '樱花', s_kintsugi: '金色裂纹', s_wave: '海浪',
   passer: '没有参加', passer_off: '参加了', passer_ok: '这个人在比赛结束前不计入。', passer_undo: '现在可以再次击中这个人。',
+  // The tour, and who still has to be scanned
+  tour: '新手导览', tour_next: '下一步', to_solo: '在这里单人游戏。无人机从四面八方飞来，把它们打下来。', to_ffa: '人人为敌。每位玩家用自己的手机。', to_teams: '红队对蓝队、一起对抗无人机，或者进攻和防守高塔。', to_join: '朋友已经开了房间？在这里输入房间码。', to_gear: '你的武器、皮肤和升级。开局是一把手枪。', to_lp: '玩游戏可以获得等级点（LP），用来购买武器和升级。', to_train: '现在试试看。训练大约一分钟，你不会受伤。', to_code: '朋友用这个房间码加入。', to_side: '点“{0}”换队。每队至少要有一名玩家。', to_scan: '每个人都要扫描一次，你也一样。点名字旁边的“{0}”，对准上衣。由朋友来扫描你。', to_start: '所有人扫描完后在这里开始。注意脚下，远离马路。', to_wait: '由房主开始比赛。注意脚下，远离马路。', scan_need: '需要扫描', scan_me: '你还没有被扫描。请朋友在手机上点你名字旁边的“{0}”。', scan_left: '还没扫描：{0}', start_any: '仍然开始', start_any_d: '没有扫描的玩家不会被击中。',
 };

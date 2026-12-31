@@ -21,7 +21,7 @@ async def main():
       if mode==1 and real: await scan(A,'Omar')
       elif real: await A.click('.ppr:has-text("Omar") .chip'); await A.wait_for_selector('#lobby:not([hidden])',timeout=60000)
       else: await A.evaluate("()=>{"+green+"__shuaa.room.send({t:'sig',of:__shuaa.st.players.find(p=>p.name=='Omar').id,sig:g})}")
-      await A.evaluate("()=>{"+green+"__shuaa.room.send({t:'sig',of:__shuaa.st.me,sig:g})}"); await A.wait_for_function("()=>!document.getElementById('bStart').disabled"); await A.click('#bStart'); await live(A); return A,B
+      await A.evaluate("()=>{"+green+"__shuaa.room.send({t:'sig',of:__shuaa.st.me,sig:g})}"); await A.wait_for_function("()=>!document.getElementById('bStart').disabled&&!document.getElementById('bStart').hasAttribute('data-wait')"); await A.click('#bStart'); await live(A); return A,B
     hp="()=>__shuaa.st.players.find(p=>p.name=='Omar').hp"
     async def fire(g,n=4):
       for _ in range(n): await g.evaluate("()=>__shuaa.trigger()"); await g.wait_for_timeout(500)

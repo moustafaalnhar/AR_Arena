@@ -1,5 +1,5 @@
 import * as W from './world.js'; import * as Vis from './vision.js'; import * as Net from './net.js'; import { clips as film } from './clips.js';
-import * as E from './economy.js'; import { openAccount } from './account.js'; import { SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS, SQUAD } from './rules.js'; import { POWERS, ICONS } from './drones.js'; import { PERKS, LEVELS, HELP, deal, boosted, pace } from './perks.js'; import * as Train from './ui-train.js'; import * as Health from './health.js'; Health.listen();
+import * as E from './economy.js'; import { openAccount } from './account.js'; import { unscanned as unscannedIn, SIDEARM, PRIMARY, WEAPONS, GADGETS, MODES, HP, SHIELD_MS, SQUAD } from './rules.js'; import { POWERS, ICONS } from './drones.js'; import { PERKS, LEVELS, HELP, deal, boosted, pace } from './perks.js'; import * as Train from './ui-train.js'; import * as Tour from './ui-tour.js'; import * as Health from './health.js'; Health.listen();
 import * as Sign from './ui-sign.js'; import { U, el, btn, grip, ico, fill, medal, stage, stageTrooper, toast, dismiss, ask } from './ui-core.js'; import { openArmory, armory, openStore, store, setGadIcon } from './ui-shop.js'; import { playerBar, career, openCareer, rewards, stopRewards, skipRewards } from './ui-career.js';
 import { t, num, setLang, detect, rtl, tag as langTag, LANGS } from './i18n.js'; import * as Battle from './ui-battle.js'; import * as Voice from './ui-voice.js'; import * as Tips from './ui-tips.js'; import * as Room from './ui-room.js'; import * as Ping from './ui-ping.js'; import * as Clips from './ui-clips.js'; import * as Account from './ui-account.js'; import * as Social from './ui-social.js'; import { sfx, haptics, setVolume, music, unlock, snd, buzz } from './audio.js';
 const $ = id => document.getElementById(id), hooks = window.claude, preview = !!hooks || (window.top !== window && !window.Capacitor);
@@ -9,9 +9,9 @@ const icon = g => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="currentC
 const holiday = E.holidayOn(E.dayOf(Date.now() + 108e5));               // hats, snow and carols, 15 December to 7 January; Baghdad time
 
 /* Saved on the phone */
-const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'dm', battle: 'coop', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', vib: true, lefty: false, hints: true, cam: false, near: true, met: false, nagAt: 0, nagN: 0, vol: '60%', gfx: 'auto', q2: 1 };
+const S = { lang: '', name: '', gads: ['shield', 'rocket'], snd: true, music: true, mode: 'dm', battle: 'coop', tips: [], clips: false, trained: false, diff: 'normal', help: 'normal', toured: [], vib: true, lefty: false, hints: true, cam: false, near: true, met: false, nagAt: 0, nagN: 0, vol: '60%', gfx: 'auto', q2: 1 };
 try { const o = JSON.parse(localStorage.shuaa || '{}'); for (const k in S) if (typeof o[k] === typeof S[k]) S[k] = o[k]; } catch { }
-S.gads = S.gads.filter(g => GADGETS[g]).slice(0, 2); if (S.gads.length < 2) S.gads = ['shield', 'rocket']; S.tips = S.tips.filter(x => typeof x === 'string');
+S.toured = Array.isArray(S.toured) ? S.toured.filter(x => typeof x === 'string') : []; S.gads = S.gads.filter(g => GADGETS[g]).slice(0, 2); if (S.gads.length < 2) S.gads = ['shield', 'rocket']; S.tips = S.tips.filter(x => typeof x === 'string');
 const FFA = ['dm', 'infect'], TEAMS = ['coop', 'tdm', 'siege']; if (!FFA.includes(S.mode)) S.mode = 'dm'; if (!TEAMS.includes(S.battle)) S.battle = 'coop'; if (!LANGS.some(l => l.id === S.lang)) S.lang = detect();
 if (!LEVELS[S.diff]) S.diff = 'normal'; if (!HELP[S.help]) S.help = 'normal';
 const save = () => { try { localStorage.shuaa = JSON.stringify(S); } catch { } };
@@ -27,12 +27,23 @@ function refresh() { if (due || !booted) return; due = true; queueMicrotask(() =
 const SCREENS = ['home', 'gear', 'store', 'career', 'friends', 'lobby', 'marker', 'account', 'social', 'hud', 'over'];
 let screen = 'home', earned = false;                     // earned: the results screen is showing rewards, not the pause menu
 function show(s) {
-  if (screen === 'over' && s !== 'over') { stopRewards(); earned = false; } dismiss(); screen = s; music.scene(s === 'hud' ? 'match' : 'menu'); const c = document.body.classList, page = ['store', 'career', 'marker', 'account', 'social'].includes(s); SCREENS.forEach(x => $(x).hidden = x !== s);
+  if (s !== screen) Tour.stop(); if (screen === 'over' && s !== 'over') { stopRewards(); earned = false; } dismiss(); screen = s; music.scene(s === 'hud' ? 'match' : 'menu'); const c = document.body.classList, page = ['store', 'career', 'marker', 'account', 'social'].includes(s); SCREENS.forEach(x => $(x).hidden = x !== s);
   $('title').hidden = $('me').hidden = $('gunTag').hidden = $('heroPad').hidden = s !== 'home'; $('bar').hidden = s !== 'gear' && !page; $('gunName').hidden = s !== 'gear'; c.toggle('lobby', s === 'home' || s === 'friends'); c.toggle('side', s === 'friends'); if (s === 'home') peek(); c.toggle('menu', s !== 'hud'); c.toggle('ar', s === 'gear'); c.toggle('pg', page); c.toggle('solo', G?.kind === 'solo');
   W.showBlaster(s === 'hud'); W.showDisplay(['home', 'gear', 'friends'].includes(s) || (s === 'over' && earned)); if (s !== 'hud') { $('scope').hidden = true; } draw();
 }
+/* The tour: the main screen once for somebody new, and the room once for everybody */
+const mayTour = id => S.hints && S.met && !S.toured.includes(id) && !preview && !Tour.running() && $('dlg').hidden && (!navigator.webdriver || window.SHUAA_TOUR), toured = id => { if (!S.toured.includes(id)) { S.toured.push(id); save(); } };
+function tourHome(again) {
+  if (screen !== 'home' || (!again && (S.trained || !mayTour('home')))) return; toured('home');
+  Tour.run([['#bSolo', 'to_solo'], ['#bFfa', 'to_ffa'], ['#bTeams', 'to_teams'], ['#bJoinRoom', 'to_join'], ['#bGear', 'to_gear'], ['#meLp', 'to_lp'], ['#bTrain', 'to_train']].map(([at, k]) => ({ at, text: t(k) })), { last: t('train'), end: all => all && train() });
+}
+function tourRoom() {
+  if (screen !== 'lobby' || !st || !mayTour('room')) return; toured('room'); const R = MODES[st.mode];
+  Tour.run([['#bigCode', t('to_code')], R.teams && ['#plist', t('to_side', t('join'))], !R.squad && ['#plist', t('to_scan', t('scan'))], room.isHost ? ['#bStart', t('to_start')] : ['#lobNote', t('to_wait')]].filter(Boolean).map(([at, text]) => ({ at, text })));
+}
 function draw() {                                                     // fill the open screen from the profile
-  playerBar(); if (holiday && S.met && screen === 'home' && !acct.profile.skins.includes('noel') && !draw.told) { draw.told = 1; setTimeout(() => screen === 'home' && toast(t('gift_earn')), 1400); } if (screen === 'home' || screen === 'friends') { stageTrooper(primary(), skinOf(primary())); $('gunTag').replaceChildren(el('b', '', t(primary())), el('span', '', t(primary() + '_d'))); }
+  if (screen === 'home' && !S.trained && mayTour('home')) setTimeout(tourHome, 900);
+  playerBar(); if (holiday && S.met && screen === 'home' && !acct.profile.skins.includes('noel') && !draw.told) { draw.told = 1; setTimeout(() => screen === 'home' && !Tour.running() && toast(t('gift_earn')), 1400); } if (screen === 'home' || screen === 'friends') { stageTrooper(primary(), skinOf(primary())); $('gunTag').replaceChildren(el('b', '', t(primary())), el('span', '', t(primary() + '_d'))); }
   if (screen === 'gear') { $('barT').textContent = t('armory'); armory(); } if (screen === 'store') { $('barT').textContent = t('store'); store(); } if (screen === 'career') { $('barT').textContent = t('career'); career(); } if (screen === 'marker') { $('barT').textContent = t('marker'); Room.marker($('markIn')); } if (screen === 'account') { $('barT').textContent = t('account'); Account.draw(); } if (screen === 'social') { $('barT').textContent = t('social'); Social.draw(); } $('barLp').hidden = ['marker', 'account', 'social'].includes(screen); $('bSocial').hidden = !acct.social?.available; Sign.draw(); if (screen === 'home' && begun) Sign.meet();
 }
 function texts() {
@@ -327,18 +338,18 @@ const hueCol = s => { if (!s) return 'transparent'; s = s.slice(0, 16); const i 
 Ping.watch(() => room); let lobKey = ''; const startScan = p => { scan = { id: p.id, name: p.name, n: 0 }; G = reset('scan'); show('hud'); msg(t('scanAim', p.name), '', 60000); };
 function lobby() {
   if (!st || !room) return; Voice.panel($('vox')); const key = JSON.stringify([S.lang, room.isHost, room.dated, st.mode, st.phase, st.canStart, st.mustScan, st.code, st.options, st.goal, st.players.map(p => [p.id, p.name, p.team, p.waiting, p.sig, p.medal, p.band, p.old, p.voice, Voice.state(p.id)])]); if (key === lobKey && screen === 'lobby') return; lobKey = key;   // redraw only on change, so taps and scrolling are not lost
-  const R = MODES[st.mode], many = !R.squad && st.players.length > 1, must = st.mustScan ?? many, unscanned = p => must && p.id !== st.me && !p.sig, X = { st, room, hue: hueCol, scan: startScan, unscanned };
+  const R = MODES[st.mode], many = !R.squad && st.players.length > 1, miss = unscannedIn(st), must = miss.length > 0, unscanned = p => p.id !== st.me && miss.includes(p), X = { st, room, hue: hueCol, scan: startScan, unscanned, mustMe: miss.some(p => p.id === st.me) };
   $('bigCode').textContent = st.code; $('lobMode').textContent = R.teams ? t(st.mode) : `${t('count', st.players.length)} · ${t(st.mode)} · ${t(st.mode + '_d')}`; $('lobMark').hidden = st.mode !== 'siege'; fill($('lobOpts'), Room.options(X)); $('plist').classList.toggle('teams', !!R.teams);
   fill($('plist'), ...(R.teams ? Room.sides(X) : st.players.map(p => {
-    const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, Room.bandDot(Room.bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), Ping.tag(p.id)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }
+    const sw = el('span', 'sw'), r = el('div', 'pl', (many || p.sig) && sw, Room.bandDot(Room.bandOf(st, p)), medal(p.medal), el('span', 'nm', p.name), p.id === st.me && miss.includes(p) && el('span', 'miss', t('scan_need')), Ping.tag(p.id)), v = Voice.state(p.id); sw.style.background = hueCol(p.sig); if (p.voice) { const m = btn('chip sq', 'm' + p.id, () => { if (p.id !== st.me) { sfx.click(); Voice.mute(p.id); } }, ico(v.muted ? 'micoff' : 'mic', v.talking ? 'live' : '')); m.ariaLabel = t(v.muted ? 'unmute' : 'mute'); r.append(m); }
     if (many && p.id !== st.me) r.append(btn('chip', 's' + p.id, () => { sfx.click(); startScan(p); }, t(p.sig ? 'rescan' : 'scan')));
     if (room?.isHost && p.id !== st.me) { const k = btn('chip sq', 'x' + p.id, async () => { sfx.click(); if (await ask({ title: p.name, yes: t('kick'), no: t('cancel') })) room?.kick(p.id); }, ico('close')); k.ariaLabel = t('kick'); r.append(k); }
     return r;
   })));
-  let note = R.teams ? Room.roomNote(X) : st.players.length < R.min ? t('need', R.min) : ''; const full = st.canStart; if (full && must && st.players.some(p => !p.sig)) { note = t('scanWhy'); }
+  let note = R.teams ? Room.roomNote(X) : st.players.length < R.min ? t('need', R.min) : ''; const full = st.canStart; if (full && must) note = miss.some(p => p.id === st.me) ? t('scan_me', t('scan')) : t('scan_left', miss.map(p => p.name).join(', '));
   else if (full) { let two = ''; outer: for (const a of st.players) for (const b of st.players) if (many && a.id < b.id && (!R.teams || a.team !== b.team) && Vis.similarity(a.sig, b.sig) > .72) { two = t('alike', a.name, b.name); break outer; } note = two || note || (room.isHost ? '' : t('waitHost')); }
   if (st.phase !== 'lobby') note = t('late'); { const old = st.players.filter(p => p.old && p.id !== st.me).map(p => p.name); if (old.length) note = t('old_app', old.join(', ')); else if (room.dated) note = t('old_host'); }
-  $('lobNote').textContent = note; $('bStart').hidden = !room.isHost; $('bStart').disabled = !st.canStart || (must && st.players.some(p => !p.sig));
+  $('lobNote').textContent = note; $('bStart').hidden = !room.isHost; $('bStart').disabled = !st.canStart; $('bStart').toggleAttribute('data-wait', full && must); setTimeout(tourRoom, 700);
 }
 function scanStep() {                                                 // average five good looks at the shirt
   const b = Vis.vision.last; if (!b || b.zone !== 'torso' || !b.sig || b.again || b === scan.seen) return; scan.seen = b; (scan.all ||= []).push(b.sig); scan.n++; mark(); sfx.tick();
@@ -444,8 +455,11 @@ let from = 'home'; on('gearDone', () => { const s = screen === 'store' || screen
 $('over').addEventListener('pointerdown', skipRewards);
 function friends(kind) { entry = kind; modes(); $('frT').textContent = t(kind); $('hostPart').hidden = kind === 'joinroom'; if (kind === 'joinroom') $('bMarker').hidden = true; $('noNet').hidden = !preview; $('netForm').hidden = preview; $('pname').value = S.name; $('netMsg').textContent = ''; $('near').replaceChildren(); show('friends'); }
 on('bFfa', () => friends('ffa')); on('bTeams', () => friends('teams')); on('bJoinRoom', () => friends('joinroom')); on('frBack', () => { halt?.(); show('home'); }); on('bNear', lookAround); on('bShow', () => showNear());
-on('bHost', () => connect(true)); on('bJoin', () => connect(false)); on('bStart', () => room?.start()); on('bLeave', quit);
-on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, tune: S.music, setTune: x => { S.music = x; music.set(x); save(); }, more: MORE, info: W.report(), train: () => { quit(); train(); }, pickLang, account: Account.open })); on('bSocial', Social.open);
+on('bHost', () => connect(true)); on('bJoin', () => connect(false)); on('bStart', async () => {
+  const miss = st ? unscannedIn(st) : []; if (!miss.length) return room?.start();                     // says who is missing, and never locks the host out
+  if (await ask({ title: t('scan_left', miss.map(p => p.name).join(', ')), body: [miss.some(p => p.id === st.me) && el('p', '', t('scan_me', t('scan'))), el('p', '', t('start_any_d'))].filter(Boolean), yes: t('start_any'), no: t('close') })) room?.start();
+}); on('bLeave', quit);
+on('lang', () => Room.languages(S.lang, pickLang)); on('mute', () => Room.settings({ lang: S.lang, sound: S.snd, setSound: x => { S.snd = snd.on = x; save(); }, tune: S.music, setTune: x => { S.music = x; music.set(x); save(); }, more: MORE, info: W.report(), train: () => { quit(); train(); }, tour: () => { quit(); S.toured = S.toured.filter(x => x !== 'room'); save(); tourHome(true); }, pickLang, account: Account.open })); on('bSocial', Social.open);
 on('share', async () => { const web = /^https/.test(location.protocol) && location.hostname !== 'localhost', txt = `${t('name')} · ${t('roomcode')}: ${st.code}\n${web ? location.origin + location.pathname : 'https://ararenas.online/play/'}?join=${st.code}`; try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); $('share').textContent = t('copied'); setTimeout(() => $('share').textContent = t('share'), 1200); } } catch { } });
 for (const id of ['fire']) { const f = $(id); let px = 0, py = 0;
   f.onpointerdown = e => { e.preventDefault(); grip(f, e); held = true; px = e.clientX; py = e.clientY; f.classList.add('down'); trigger(); };
@@ -473,4 +487,4 @@ const invited = url => { let j; try { j = new URL(url).searchParams.get('join');
 invited(location.href); { const c = window.Capacitor; if (c?.isNativePlatform?.() && c.nativePromise) { c.nativeCallback('App', 'addListener', { eventName: 'appUrlOpen' }, e => invited(e?.url)); c.nativePromise('App', 'getLaunchUrl', {}).then(r => invited(r?.url), () => { }); } }
 requestAnimationFrame(frame); ready.then(() => { begun = true; if (screen === 'home') draw(); }); checkAge();
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !preview && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => { });
-window.__shuaa = { W, Vis, S, E, ready, get acct() { return acct; }, get screen() { return screen; }, spec, armory: openArmory, openStore, career: openCareer, setLang: pickLang, Battle, Voice, Tips, music, train, get G() { return G; }, get st() { return st; }, get room() { return room; }, get now() { return now; }, tickFrame(dt) { now += dt * 1000; tickFrame(dt); }, trigger, show, cam, swap, reload, setZoom, ...(window.SHUAA_PEER ? { downed, fall: squadFell } : {}) };
+window.__shuaa = { W, Vis, S, E, ready, get acct() { return acct; }, get screen() { return screen; }, spec, armory: openArmory, openStore, career: openCareer, setLang: pickLang, Battle, Voice, Tips, music, train, Tour, tourHome, tourRoom, get G() { return G; }, get st() { return st; }, get room() { return room; }, get now() { return now; }, tickFrame(dt) { now += dt * 1000; tickFrame(dt); }, trigger, show, cam, swap, reload, setZoom, ...(window.SHUAA_PEER ? { downed, fall: squadFell } : {}) };
